@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import {
   TrendingUp, Users, BedDouble, Stethoscope, Pill,
-  Activity, CalendarDays, BarChart3, AlertCircle, ArrowUpRight
+  Activity, CalendarDays, BarChart3, AlertCircle, ArrowUpRight,
+  LayoutGrid, Bed
 } from 'lucide-react';
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line,
@@ -19,6 +20,7 @@ export default function ReportsAnalytics() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [inflowTimeframe, setInflowTimeframe] = useState('monthly'); // 'daily', 'weekly', 'monthly'
+  const [wardViewMode, setWardViewMode] = useState('floorplan'); // 'floorplan' or 'summary'
 
   useEffect(() => {
     async function fetchData() {
@@ -466,38 +468,162 @@ export default function ReportsAnalytics() {
       {/* ── Trend Grid Row 3: Hospital Capacity & Dose Distribution ── */}
       <div className="charts-grid" style={{ gap: 24 }}>
         
-        {/* Trend 5: Ward Occupancy & Bed Utilization */}
+        {/* Trend 5: Ward Occupancy & Bed Utilization Floorplan Heat Map */}
         <div className="chart-card">
-          <div style={{ marginBottom: 16 }}>
-            <h3 style={{ margin: 0 }}>
-              <BedDouble size={16} style={{ display: 'inline', marginRight: 8, verticalAlign: 'text-bottom', color: '#0ea5e9' }} />
-              Ward Capacity & Bed Utilization
-            </h3>
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)' }}>
-              Inpatient room occupancy breakdown across hospital ward classifications
-            </p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+            <div>
+              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <BedDouble size={18} style={{ color: '#0ea5e9' }} />
+                Hospital Ward & Bed Occupancy Heat Map Floorplan
+              </h3>
+              <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)' }}>
+                Spatial department floorplan, bed saturation indicators, and live occupancy status
+              </p>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 4, background: 'var(--search-box-bg, #f1f5f9)', padding: 3, borderRadius: 8, border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
+                <button
+                  type="button"
+                  onClick={() => setWardViewMode('floorplan')}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 6,
+                    border: 'none',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: wardViewMode === 'floorplan' ? 'var(--admin-card-bg, #fff)' : 'transparent',
+                    color: wardViewMode === 'floorplan' ? '#2563eb' : 'var(--admin-text-muted, #64748b)',
+                    boxShadow: wardViewMode === 'floorplan' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                  }}
+                >
+                  Floorplan Map
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWardViewMode('summary')}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 6,
+                    border: 'none',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: wardViewMode === 'summary' ? 'var(--admin-card-bg, #fff)' : 'transparent',
+                    color: wardViewMode === 'summary' ? '#2563eb' : 'var(--admin-text-muted, #64748b)',
+                    boxShadow: wardViewMode === 'summary' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                  }}
+                >
+                  Ward Bars
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/rooms')}
+                title="Open Rooms & Wards Management"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '5px 10px',
+                  borderRadius: 8,
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  background: 'rgba(14, 165, 233, 0.12)',
+                  color: '#0284c7',
+                  border: '1px solid rgba(14, 165, 233, 0.25)',
+                  cursor: 'pointer'
+                }}
+              >
+                Rooms & Wards <ArrowUpRight size={13} />
+              </button>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Scale Legend */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', padding: '8px 12px', background: 'var(--search-box-bg, #f8fafc)', borderRadius: 8, border: '1px solid var(--admin-card-border, #e2e8f0)', marginBottom: 14, fontSize: '0.74rem' }}>
+            <span style={{ fontWeight: 600, color: 'var(--admin-text, #1e293b)' }}>Saturation:</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--admin-text-muted, #64748b)' }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e' }} /> &lt;60% Available
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--admin-text-muted, #64748b)' }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#f59e0b' }} /> 60-84% Moderate
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--admin-text-muted, #64748b)' }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444' }} /> &ge;85% Critical
+            </span>
+            <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ color: '#16a34a', fontWeight: 600 }}>● Bed Free</span>
+              <span style={{ color: '#dc2626', fontWeight: 600 }}>● Bed Occupied</span>
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxHeight: 380, overflowY: 'auto' }}>
             {wardOccupancy.length === 0 ? (
               <p style={{ color: '#94a3b8', textAlign: 'center', padding: 24 }}>No ward data recorded.</p>
             ) : (
               wardOccupancy.map((w) => (
-                <div key={w.ward} style={{ padding: '14px 16px', background: 'var(--search-box-bg, #f8fafc)', border: '1px solid var(--admin-card-border, #e2e8f0)', borderRadius: 10 }}>
+                <div key={w.ward} style={{ padding: '12px 14px', background: 'var(--search-box-bg, #f8fafc)', border: '1px solid var(--admin-card-border, #e2e8f0)', borderRadius: 10 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--admin-text, #1e293b)' }}>{w.ward}</span>
-                    <span className="badge active" style={{ fontSize: '0.75rem' }}>
-                      {w.occupancyRate}% Occupied
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--admin-text, #1e293b)' }}>{w.ward}</span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--admin-text-muted, #64748b)' }}>({w.totalBeds} beds)</span>
+                    </div>
+                    <span style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: 9999,
+                      background: w.occupancyRate > 80 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(34, 197, 94, 0.15)',
+                      color: w.occupancyRate > 80 ? '#ef4444' : '#16a34a'
+                    }}>
+                      {w.occupiedBeds} / {w.totalBeds} Occupied ({w.occupancyRate}%)
                     </span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)', marginBottom: 8 }}>
-                    <span>Active Inpatients: <strong>{w.occupiedBeds}</strong></span>
-                    <span>Available Beds: <strong>{w.availableBeds}</strong> / {w.totalBeds}</span>
-                    <span>Completed Admissions: <strong>{w.totalAdmissions}</strong></span>
+
+                  {/* Ward Saturation Progress Bar */}
+                  <div style={{ height: 5, borderRadius: 3, background: 'rgba(226, 232, 240, 0.6)', overflow: 'hidden', marginBottom: wardViewMode === 'floorplan' && w.rooms?.length ? 10 : 0 }}>
+                    <div style={{
+                      height: '100%',
+                      width: `${Math.max(w.occupancyRate, 0)}%`,
+                      background: w.occupancyRate > 80 ? '#ef4444' : w.occupancyRate > 50 ? '#f59e0b' : '#22c55e',
+                      borderRadius: 3
+                    }} />
                   </div>
-                  <div style={{ height: 6, borderRadius: 3, background: 'rgba(226, 232, 240, 0.6)', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: `${Math.max(w.occupancyRate, 0)}%`, background: w.occupancyRate > 85 ? '#ef4444' : '#3b82f6', borderRadius: 3 }} />
-                  </div>
+
+                  {/* Bed Tiles (Floorplan Heatmap View) */}
+                  {wardViewMode === 'floorplan' && w.rooms && w.rooms.length > 0 && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 8 }}>
+                      {w.rooms.map(room => (
+                        <div
+                          key={room.id}
+                          style={{
+                            padding: '6px 8px',
+                            borderRadius: 6,
+                            background: room.is_occupied ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)',
+                            border: `1px solid ${room.is_occupied ? 'rgba(239, 68, 68, 0.35)' : 'rgba(34, 197, 94, 0.35)'}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 4
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <Bed size={13} style={{ color: room.is_occupied ? '#ef4444' : '#22c55e' }} />
+                            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--admin-text, #1e293b)' }}>
+                              {room.room_number}
+                            </span>
+                          </div>
+                          <span style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: '50%',
+                            background: room.is_occupied ? '#ef4444' : '#22c55e'
+                          }} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))
             )}

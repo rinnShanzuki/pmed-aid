@@ -185,15 +185,34 @@ exports.getDashboardStats = async (req, res) => {
 
     // ── Chart 6: Hospital Bed Occupancy & Ward Capacity ──
     const allRooms = await Room.findAll({
-      include: [{ model: Admission, as: 'admissions' }]
+      include: [{ model: Admission, as: 'admissions' }],
+      order: [['room_number', 'ASC']]
     });
+
+    const roomTypeLabels = {
+      ward: 'General Ward',
+      semi_private: 'Semi-Private Room',
+      private: 'Private Room',
+      icu: 'Intensive Care Unit (ICU)'
+    };
+
     const wardMap = {};
     let totalHospitalBeds = 0;
     let totalOccupiedBeds = 0;
 
     for (const r of allRooms) {
-      const w = r.classification || 'General Ward';
-      if (!wardMap[w]) wardMap[w] = { ward: w, totalBeds: 0, occupiedBeds: 0, totalAdmissions: 0 };
+      const typeKey = r.room_type || 'ward';
+      const w = roomTypeLabels[typeKey] || 'General Ward';
+      if (!wardMap[w]) {
+        wardMap[w] = {
+          ward: w,
+          type: typeKey,
+          totalBeds: 0,
+          occupiedBeds: 0,
+          totalAdmissions: 0,
+          rooms: []
+        };
+      }
       wardMap[w].totalBeds++;
       totalHospitalBeds++;
       if (r.is_occupied) {
@@ -201,6 +220,12 @@ exports.getDashboardStats = async (req, res) => {
         totalOccupiedBeds++;
       }
       wardMap[w].totalAdmissions += (r.admissions ? r.admissions.length : 0);
+      wardMap[w].rooms.push({
+        id: r.id,
+        room_number: r.room_number,
+        room_type: r.room_type,
+        is_occupied: r.is_occupied
+      });
     }
     const wardOccupancy = Object.values(wardMap).map(w => ({
       ...w,
@@ -292,6 +317,9 @@ exports.getDashboardStats = async (req, res) => {
         topDiagnoses,
         topMedications,
         wardOccupancy,
+        totalHospitalBeds,
+        totalOccupiedBeds,
+        overallOccupancyRate,
         adherenceHeatmap: {
           days: adherenceHeatmapDays,
           timeSlots: heatmapTimeSlots,
