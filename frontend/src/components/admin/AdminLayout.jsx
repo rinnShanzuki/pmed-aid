@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import {
   LayoutDashboard, Users, UserCog, Pill, BarChart3,
-  Settings, LogOut, Activity, Menu, X
+  Settings, LogOut, Activity, Menu, X, QrCode
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
 import '../../styles/admin.css';
@@ -13,6 +13,7 @@ const navItems = [
   { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
   { section: 'Management' },
   { to: '/admin/users', icon: UserCog, label: 'User Management' },
+  { to: '/admin/qr-codes', icon: QrCode, label: 'QR Codes & Binding' },
   { to: '/admin/patients', icon: Users, label: 'Patient Management' },
   { section: 'Insights' },
   { to: '/admin/reports', icon: BarChart3, label: 'Reports & Analytics' },

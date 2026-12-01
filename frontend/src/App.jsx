@@ -13,6 +13,7 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
 import PatientManagement from './pages/admin/PatientManagement';
 import PatientRecordAdmin from './pages/admin/PatientRecord';
+import QrManagement from './pages/admin/QrManagement';
 
 import ReportsAnalytics from './pages/admin/ReportsAnalytics';
 import SystemSettings from './pages/admin/SystemSettings';
@@ -166,6 +167,7 @@ export default function App() {
               <Route path="users" element={<UserManagement />} />
               <Route path="patients" element={<PatientManagement />} />
               <Route path="patients/:id" element={<PatientRecordAdmin />} />
+              <Route path="qr-codes" element={<QrManagement />} />
 
               <Route path="reports" element={<ReportsAnalytics />} />
               <Route path="settings" element={<SystemSettings />} />
