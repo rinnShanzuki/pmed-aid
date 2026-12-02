@@ -1,15 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark" class="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#0b1120" />
     <meta name="description" content="PMed-Aid - Hospital Management System" />
     <title>PMed-Aid</title>
+    <script>
+      (function() {
+        try {
+          var saved = localStorage.getItem('pmed_theme') || 'dark';
+          document.documentElement.setAttribute('data-theme', saved);
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+            if (document.body) document.body.classList.add('dark-theme');
+          } else {
+            document.documentElement.classList.remove('dark');
+            if (document.body) document.body.classList.remove('dark-theme');
+          }
+        } catch(e) {}
+      })();
+    </script>
   </head>
-  <body>
+  <body class="dark-theme">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -3,26 +3,35 @@ import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import {
   LayoutDashboard, Users, UserCog, Pill, BarChart3,
-  Settings, LogOut, Activity, Menu, X, QrCode
+  Settings, LogOut, Activity, Menu, X, Bed, ClipboardList,
+  QrCode, ShieldCheck
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
+import ThemeToggle from '../common/ThemeToggle';
 import '../../styles/admin.css';
 
 const navItems = [
   { section: 'Main' },
   { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
-  { section: 'Management' },
+  
+  { section: 'Hospital Management' },
   { to: '/admin/users', icon: UserCog, label: 'User Management' },
+  { to: '/admin/patients', icon: Users, label: 'Patient Records' },
+  { to: '/admin/rooms', icon: Bed, label: 'Rooms & Wards' },
+  { to: '/admin/admissions', icon: ClipboardList, label: 'Admissions & OPD Ledger' },
+  { to: '/admin/inventory', icon: Pill, label: 'Pharmacy Inventory' },
+
+  { section: 'Security & Monitoring' },
   { to: '/admin/qr-codes', icon: QrCode, label: 'QR Codes & Binding' },
-  { to: '/admin/patients', icon: Users, label: 'Patient Management' },
-  { section: 'Insights' },
+  { to: '/admin/audit-logs', icon: ShieldCheck, label: 'Audit Trail & Logs' },
   { to: '/admin/reports', icon: BarChart3, label: 'Reports & Analytics' },
+
   { section: 'Configuration' },
   { to: '/admin/settings', icon: Settings, label: 'System Settings' },
 ];
 
 export default function AdminLayout() {
-  const { user, logout } = useAuth();
+  const { user, requestLogout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -31,9 +40,8 @@ export default function AdminLayout() {
     ? `${user.first_name?.[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase()
     : 'A';
 
-  async function handleLogout() {
-    await logout();
-    navigate('/login', { replace: true });
+  function handleLogout() {
+    requestLogout();
   }
 
   // Close sidebar on route change for mobile
@@ -143,6 +151,7 @@ export default function AdminLayout() {
             <h2 style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--admin-text)' }}>{getPageTitle()}</h2>
           </div>
           <div className="admin-topbar-right">
+            <ThemeToggle />
             <NotificationBell />
             <button className="topbar-icon-btn logout" onClick={handleLogout} title="Log Out">
               <LogOut size={18} />

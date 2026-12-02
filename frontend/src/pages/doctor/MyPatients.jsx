@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { Search, Eye, User } from 'lucide-react';
+import Pagination from '../../components/common/Pagination';
 
 export default function MyPatients() {
   const [patients, setPatients] = useState([]);
   const [search, setSearch] = useState('');
   const [includeInactive, setIncludeInactive] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 7;
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -16,6 +19,15 @@ export default function MyPatients() {
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [search, includeInactive]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, includeInactive]);
+
+  const paginatedPatients = patients.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   return (
     <div className="id-card">
@@ -43,7 +55,7 @@ export default function MyPatients() {
               <tr><td colSpan="5" style={{ textAlign: 'center', padding: 32 }}>Loading...</td></tr>
             ) : patients.length === 0 ? (
               <tr><td colSpan="5" style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>No patients found.</td></tr>
-            ) : patients.map(p => (
+            ) : paginatedPatients.map(p => (
               <tr key={p.id}>
                 <td><strong>{p.first_name} {p.last_name}</strong></td>
                 <td style={{ fontSize: '0.85rem', color: '#64748b' }}>{p.date_of_birth ? new Date(p.date_of_birth).toLocaleDateString() : '—'}</td>
@@ -59,6 +71,13 @@ export default function MyPatients() {
           </tbody>
         </table>
       </div>
+      <Pagination
+        currentPage={currentPage}
+        totalItems={patients.length}
+        itemsPerPage={itemsPerPage}
+        onPageChange={setCurrentPage}
+        itemName="patients"
+      />
     </div>
   );
 }

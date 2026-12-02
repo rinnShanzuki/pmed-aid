@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { QrCode, RefreshCw, Search, Eye, X } from 'lucide-react';
+import Pagination from '../../components/common/Pagination';
 
 export default function QrCodeManagement() {
   const [qrCodes, setQrCodes] = useState([]);
@@ -13,6 +14,12 @@ export default function QrCodeManagement() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
 
   async function fetchQrCodes() {
     try {
@@ -57,6 +64,12 @@ export default function QrCodeManagement() {
     return name.includes(search.toLowerCase());
   });
 
+  const totalItems = filtered.length;
+  const paginatedItems = filtered.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
   return (
     <>
       {success && <div style={{ padding: '12px 16px', background: '#dcfce7', color: '#166534', borderRadius: 8, marginBottom: 16, fontWeight: 600 }}>{success}</div>}
@@ -81,7 +94,7 @@ export default function QrCodeManagement() {
                 <tr><td colSpan="6" style={{ textAlign: 'center', padding: 32 }}>Loading...</td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan="6" style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>No QR codes found. Generate one using the button above.</td></tr>
-              ) : filtered.map(qr => (
+              ) : paginatedItems.map(qr => (
                 <tr key={qr.id}>
                   <td><strong>{qr.patient?.first_name} {qr.patient?.last_name}</strong></td>
                   <td style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{qr.code?.substring(0, 12)}...</td>
@@ -95,6 +108,13 @@ export default function QrCodeManagement() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={totalItems}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            itemName="QR codes"
+          />
         </div>
       </div>
 
@@ -160,7 +180,7 @@ export default function QrCodeManagement() {
   );
 }
 
-const lbl = { display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: 6 };
-const inp = { width: '100%', padding: '10px 14px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: '0.9rem', boxSizing: 'border-box' };
-const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
-const modalBox = { background: '#fff', borderRadius: 16, width: '100%', maxWidth: 540, maxHeight: '90vh', overflow: 'auto' };
+const lbl = { display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--label-color, #475569)', marginBottom: 6 };
+const inp = { width: '100%', padding: '10px 14px', border: '1px solid var(--input-border, #e2e8f0)', borderRadius: 8, fontSize: '0.9rem', boxSizing: 'border-box', background: 'var(--input-bg, #fff)', color: 'var(--text-main, #0f172a)' };
+const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
+const modalBox = { background: 'var(--modal-bg, #fff)', color: 'var(--text-main, #0f172a)', borderRadius: 16, width: '100%', maxWidth: 540, maxHeight: '90vh', overflow: 'auto', border: '1px solid var(--modal-border, rgba(226, 232, 240, 0.8))', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.4)' };

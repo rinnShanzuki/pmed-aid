@@ -10,15 +10,17 @@ import {
   LogOut,
   Menu,
   X,
-  Pill
+  Pill,
+  ClipboardList
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
+import ThemeToggle from '../common/ThemeToggle';
 import { useAuth } from '../../hooks/useAuth';
 import '../../styles/admin.css';
 import '../../styles/infoDesk.css';
 
 export default function InfoDeskLayout() {
-  const { user, logout } = useAuth();
+  const { user, requestLogout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -40,15 +42,15 @@ export default function InfoDeskLayout() {
     setIsSidebarOpen(false);
   }, [location.pathname]);
 
-  const handleLogout = async () => {
-    navigate('/login', { replace: true, state: {} });
-    await logout();
+  const handleLogout = () => {
+    requestLogout();
   };
 
   const navItems = [
     { section: 'Main' },
     { path: '/info-desk', label: 'Dashboard', icon: LayoutDashboard, exact: true },
     { section: 'Management' },
+    { path: '/info-desk/opd', label: 'OPD Management', icon: ClipboardList },
     { path: '/info-desk/admissions', label: 'Admission Management', icon: BedDouble },
     { path: '/info-desk/prescriptions', label: 'Prescription Management', icon: FileSignature },
     { path: '/info-desk/registration', label: 'Patient Records', icon: UserPlus },
@@ -156,6 +158,7 @@ export default function InfoDeskLayout() {
             <h2 style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--admin-text)' }}>{getPageTitle()}</h2>
           </div>
           <div className="admin-topbar-right">
+            <ThemeToggle />
             <NotificationBell />
             <button className="topbar-icon-btn logout" onClick={handleLogout} title="Log Out">
               <LogOut size={18} />

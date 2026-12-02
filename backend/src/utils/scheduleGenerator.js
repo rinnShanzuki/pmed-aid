@@ -19,8 +19,9 @@
  * @param {Date} [startDate] - When to start the schedule (defaults to now)
  * @returns {Array} Array of schedule entry objects
  */
-function generateSchedule(item, startDate = new Date()) {
+function generateSchedule(item, startDate = new Date(), allowPast = false) {
   const entries = [];
+  const actualStart = item.start_date ? new Date(item.start_date) : startDate;
 
   // Calculate total days
   let numDuration = parseInt(item.duration, 10) || 1;
@@ -110,12 +111,12 @@ function generateSchedule(item, startDate = new Date()) {
   // Generate entries for each day
   for (let day = 0; day < totalDays; day++) {
     for (const time of doseTimes) {
-      const scheduledTime = new Date(startDate);
+      const scheduledTime = new Date(actualStart);
       scheduledTime.setDate(scheduledTime.getDate() + day);
       scheduledTime.setHours(time.hour, time.minute, 0, 0);
 
-      // Only skip if scheduled time is from a past calendar day
-      if (scheduledTime < startOfToday) continue;
+      // Only skip if scheduled time is from a past calendar day (unless allowPast is true)
+      if (!allowPast && scheduledTime < startOfToday) continue;
 
       entries.push({
         prescription_item_id: item.id,
@@ -134,12 +135,13 @@ function generateSchedule(item, startDate = new Date()) {
  * Generate schedules for multiple prescription items.
  * @param {Array} items - Array of prescription items
  * @param {Date} [startDate] - Start date for all schedules
+ * @param {boolean} [allowPast] - Whether to allow schedules before today
  * @returns {Array} Combined array of all schedule entries
  */
-function generateSchedulesForItems(items, startDate = new Date()) {
+function generateSchedulesForItems(items, startDate = new Date(), allowPast = false) {
   const allEntries = [];
   for (const item of items) {
-    const entries = generateSchedule(item, startDate);
+    const entries = generateSchedule(item, startDate, allowPast);
     allEntries.push(...entries);
   }
   return allEntries;

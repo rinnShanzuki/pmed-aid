@@ -62,15 +62,15 @@ export default function PatientRecord() {
   }, [id]);
 
   const tabs = [
-    { id: 'info', label: 'Patient Information', icon: <User size={18} /> },
-    { id: 'consultations', label: 'Consultation History', icon: <Stethoscope size={18} /> },
-    { id: 'admissions', label: 'Confinement History', icon: <Bed size={18} /> },
-    { id: 'prescriptions', label: 'Prescription History', icon: <FileText size={18} /> },
-    { id: 'medications', label: 'Medication History', icon: <Pill size={18} /> },
-    { id: 'administrations', label: 'Administration History', icon: <Syringe size={18} /> },
-    { id: 'discharges', label: 'Discharge History', icon: <Activity size={18} /> },
-    { id: 'qrcodes', label: 'QR Binding History', icon: <QrCode size={18} /> },
-    { id: 'timeline', label: 'Record Timeline', icon: <Clock size={18} /> },
+    { id: 'info', label: 'Patient Info', icon: <User size={17} /> },
+    { id: 'consultations', label: 'Consultations', icon: <Stethoscope size={17} /> },
+    { id: 'admissions', label: 'Confinements', icon: <Bed size={17} /> },
+    { id: 'prescriptions', label: 'Prescriptions', icon: <FileText size={17} /> },
+    { id: 'medications', label: 'Medications', icon: <Pill size={17} /> },
+    { id: 'administrations', label: 'Administrations', icon: <Syringe size={17} /> },
+    { id: 'discharges', label: 'Discharges', icon: <Activity size={17} /> },
+    { id: 'qrcodes', label: 'QR Bindings', icon: <QrCode size={17} /> },
+    { id: 'timeline', label: 'Timeline', icon: <Clock size={17} /> },
   ];
 
   const getSorted = (arr, dateField = 'created_at') => {
@@ -111,75 +111,102 @@ export default function PatientRecord() {
 
   return (
     <div className="patient-record-container">
-      {/* Header */}
-      <div className="pr-header">
-        <div className="pr-header-left">
-          <button className="pr-back-icon" onClick={() => navigate('/info-desk/registration')} title="Back to List">
-            <ArrowLeft size={20} />
-          </button>
-          <div>
-            <h2 className="pr-patient-name">{patient.first_name} {patient.last_name}</h2>
-            <div className="pr-patient-meta">
-              <span>Patient ID: {patient.id}</span>
-              <span className="dot">•</span>
-              <span>{patient.age ? `${patient.age} yrs` : patient.date_of_birth}</span>
-              <span className="dot">•</span>
-              <span>{patient.gender}</span>
-              <span className="dot">•</span>
-              <span>{patient.blood_type || 'Unknown Blood Type'}</span>
+      {/* Patient Header Card */}
+      <div className="pr-header-card">
+        <div className="pr-header">
+          <div className="pr-header-left">
+            <button className="pr-back-icon" onClick={() => navigate('/info-desk/registration')} title="Back to Patient Records">
+              <ArrowLeft size={18} />
+            </button>
+            <div className="pr-avatar-initials">
+              {patient.first_name?.[0] || ''}{patient.last_name?.[0] || ''}
+            </div>
+            <div>
+              <h2 className="pr-patient-name">{patient.first_name} {patient.last_name}</h2>
+              <div className="pr-patient-meta">
+                <span className="pr-meta-chip">ID: #{patient.id}</span>
+                <span className="dot">•</span>
+                <span>{patient.age ? `${patient.age} yrs` : patient.date_of_birth}</span>
+                <span className="dot">•</span>
+                <span style={{ textTransform: 'capitalize' }}>{patient.gender}</span>
+                {patient.civil_status && (
+                  <>
+                    <span className="dot">•</span>
+                    <span style={{ textTransform: 'capitalize' }}>{patient.civil_status}</span>
+                  </>
+                )}
+                {patient.patient_type && patient.patient_type !== 'none' && (
+                  <>
+                    <span className="dot">•</span>
+                    <span className="pr-type-badge">
+                      {patient.patient_type === 'pending_admission' ? 'Pending Admission' : patient.patient_type}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-        <div className="pr-header-right" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {activeTab !== 'info' && (
-            <select value={sortOption} onChange={e => setSortOption(e.target.value)} style={{ padding: '8px 12px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: '0.85rem', outline: 'none', background: '#fff', color: '#0f172a' }}>
-              <option value="recent-old">Sort by: Newest First</option>
-              <option value="old-recent">Sort by: Oldest First</option>
-              {activeTab !== 'timeline' && <option value="id-desc">Sort by: ID (High to Low)</option>}
-              {activeTab !== 'timeline' && <option value="id-asc">Sort by: ID (Low to High)</option>}
-            </select>
-          )}
-        </div>
-      </div>
-
-      <div className="pr-body">
-        {/* Sidebar Nav */}
-        <aside className="pr-sidebar">
-          {tabs.map(tab => (
-            <button
-              key={tab.id}
-              className={`pr-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.icon} {tab.label}
-            </button>
-          ))}
-        </aside>
-
-        {/* Main Content Area */}
-        <main className="pr-content">
-          <div className="pr-content-card">
-            {activeTab === 'info' && <TabInformation patient={patient} />}
-            {activeTab === 'consultations' && <TabConsultations consultations={getSorted(consultations)} />}
-            {activeTab === 'admissions' && <TabAdmissions admissions={getSorted(admissions, 'admission_date')} />}
-            {activeTab === 'prescriptions' && <TabPrescriptions prescriptions={getSorted(prescriptions)} />}
-            {activeTab === 'medications' && <TabMedications prescriptions={prescriptions} sortOption={sortOption} />}
-            {activeTab === 'administrations' && <TabAdministrations schedules={getSorted(schedules, 'scheduled_time')} />}
-            {activeTab === 'discharges' && <TabDischarges admissions={getSorted(admissions, 'discharge_date')} />}
-            {activeTab === 'qrcodes' && <TabQrCodes qrCodes={getSorted(qrCodes)} />}
-            {activeTab === 'timeline' && (
-              <TabTimeline
-                consultations={consultations}
-                admissions={admissions}
-                prescriptions={prescriptions}
-                schedules={schedules}
-                qrCodes={qrCodes}
-                sortOption={sortOption}
-              />
+          <div className="pr-header-right" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {activeTab !== 'info' && (
+              <select value={sortOption} onChange={e => setSortOption(e.target.value)} className="pr-sort-select">
+                <option value="recent-old">Sort by: Newest First</option>
+                <option value="old-recent">Sort by: Oldest First</option>
+                {activeTab !== 'timeline' && <option value="id-desc">Sort by: ID (High to Low)</option>}
+                {activeTab !== 'timeline' && <option value="id-asc">Sort by: ID (Low to High)</option>}
+              </select>
             )}
           </div>
-        </main>
+        </div>
+
+        {/* Top Horizontal Tab Navigation Strip */}
+        <div className="pr-tabs-bar">
+          <div
+            className="pr-tabs-scroll"
+            onWheel={(e) => {
+              if (e.deltaY !== 0) {
+                e.currentTarget.scrollLeft += e.deltaY;
+              }
+            }}
+          >
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                className={`pr-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+                title={tab.label}
+                aria-label={tab.label}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
+
+      {/* Main Full-Width Content Area */}
+      <main className="pr-content-full">
+        <div className="pr-content-card">
+          {activeTab === 'info' && <TabInformation patient={patient} />}
+          {activeTab === 'consultations' && <TabConsultations consultations={getSorted(consultations)} />}
+          {activeTab === 'admissions' && <TabAdmissions admissions={getSorted(admissions, 'admission_date')} />}
+          {activeTab === 'prescriptions' && <TabPrescriptions prescriptions={getSorted(prescriptions)} />}
+          {activeTab === 'medications' && <TabMedications prescriptions={prescriptions} sortOption={sortOption} />}
+          {activeTab === 'administrations' && <TabAdministrations schedules={getSorted(schedules, 'scheduled_time')} />}
+          {activeTab === 'discharges' && <TabDischarges admissions={getSorted(admissions, 'discharge_date')} />}
+          {activeTab === 'qrcodes' && <TabQrCodes qrCodes={getSorted(qrCodes)} />}
+          {activeTab === 'timeline' && (
+            <TabTimeline
+              consultations={consultations}
+              admissions={admissions}
+              prescriptions={prescriptions}
+              schedules={schedules}
+              qrCodes={qrCodes}
+              sortOption={sortOption}
+            />
+          )}
+        </div>
+      </main>
     </div>
   );
 }
@@ -198,25 +225,28 @@ function TabInformation({ patient }) {
         <div className="info-group"><label>Date of Birth</label><p>{patient.date_of_birth ? new Date(patient.date_of_birth).toLocaleDateString() : '—'}</p></div>
         <div className="info-group"><label>Gender</label><p style={{ textTransform: 'capitalize' }}>{patient.gender}</p></div>
         <div className="info-group"><label>Civil Status</label><p style={{ textTransform: 'capitalize' }}>{patient.civil_status || '—'}</p></div>
-        <div className="info-group"><label>Blood Type</label><p>{patient.blood_type || '—'}</p></div>
-        <div className="info-group"><label>Contact Number</label><p>{patient.contact_number}</p></div>
+        <div className="info-group"><label>Contact Number</label><p>{patient.contact_number || '—'}</p></div>
+        <div className="info-group"><label>Occupation</label><p>{patient.occupation || '—'}</p></div>
+        <div className="info-group"><label>Place of Birth</label><p>{patient.place_of_birth || '—'}</p></div>
+        <div className="info-group"><label>Religion</label><p>{patient.religion || '—'}</p></div>
+        <div className="info-group"><label>Nationality</label><p>{patient.nationality || '—'}</p></div>
+        <div className="info-group"><label>Next of Kin</label><p>{patient.next_of_kin || '—'}</p></div>
+        <div className="info-group"><label>Relationship</label><p>{patient.relationship || '—'}</p></div>
         <div className="info-group"><label>Email Address</label><p>{patient.user?.email || 'No online account'}</p></div>
         <div className="info-group" style={{ gridColumn: '1 / -1' }}><label>Address</label><p>{patient.address || '—'}</p></div>
-
-        <div className="info-group"><label>Emergency Contact Name</label><p>{patient.emergency_contact_name || '—'}</p></div>
-        <div className="info-group"><label>Emergency Contact Number</label><p>{patient.emergency_contact_number || '—'}</p></div>
-
-        <div className="info-group" style={{ gridColumn: '1 / -1' }}><label>Allergies</label><p>{patient.allergies || 'None recorded'}</p></div>
+        {patient.emergency_contact_address && (
+          <div className="info-group" style={{ gridColumn: '1 / -1' }}><label>Emergency Contact Address</label><p>{patient.emergency_contact_address}</p></div>
+        )}
       </div>
     </div>
   );
 }
 
 function TabConsultations({ consultations }) {
-  if (consultations.length === 0) return <EmptyState title="No Consultation History" />;
+  if (consultations.length === 0) return <EmptyState title="No Consultations Recorded" />;
   return (
     <div>
-      <h3 className="pr-section-title">B. Consultation History</h3>
+      <h3 className="pr-section-title">B. Consultations</h3>
       <div className="pr-list-container">
         {consultations.map(c => (
           <div key={c.id} className="pr-history-card">
@@ -228,7 +258,20 @@ function TabConsultations({ consultations }) {
               <p><strong>Doctor:</strong> Dr. {c.doctor?.first_name} {c.doctor?.last_name}</p>
               <p><strong>Department:</strong> {c.department || '—'}</p>
               <p><strong>Chief Complaint:</strong> {c.chief_complaint || '—'}</p>
-              <p><strong>Diagnosis:</strong> {c.assessment || '—'}</p>
+              <p><strong>Diagnosis:</strong> {c.diagnosis || c.assessment || '—'}</p>
+              {c.vital_signs && (
+                <p>
+                  <strong>V/S:</strong> {[
+                    c.vital_signs.bp && `BP: ${c.vital_signs.bp}`,
+                    c.vital_signs.rr && `RR: ${c.vital_signs.rr}`,
+                    c.vital_signs.wt && `WT: ${c.vital_signs.wt}kg`,
+                    (c.vital_signs.pr || c.vital_signs.hr) && `PR: ${c.vital_signs.pr || c.vital_signs.hr}bpm`,
+                    c.vital_signs.temp && `T: ${c.vital_signs.temp}°C`,
+                    c.vital_signs.ht && `HT: ${c.vital_signs.ht}cm`,
+                    c.vital_signs.o2_sat && `O2 Sat: ${c.vital_signs.o2_sat}%`
+                  ].filter(Boolean).join(' | ') || '—'}
+                </p>
+              )}
             </div>
           </div>
         ))}
@@ -238,10 +281,10 @@ function TabConsultations({ consultations }) {
 }
 
 function TabAdmissions({ admissions }) {
-  if (admissions.length === 0) return <EmptyState title="No Confinement History" />;
+  if (admissions.length === 0) return <EmptyState title="No Confinements Recorded" />;
   return (
     <div>
-      <h3 className="pr-section-title">C. Confinement / Admission History</h3>
+      <h3 className="pr-section-title">C. Confinements & Admissions</h3>
       <div className="pr-list-container">
         {admissions.map(a => (
           <div key={a.id} className="pr-history-card">
@@ -252,8 +295,20 @@ function TabAdmissions({ admissions }) {
             <div className="pr-card-body">
               <p><strong>Admitted:</strong> {new Date(a.admission_date).toLocaleString()}</p>
               <p><strong>Discharged:</strong> {a.discharge_date ? new Date(a.discharge_date).toLocaleString() : 'Ongoing'}</p>
-              <p><strong>Room:</strong> {a.room?.room_number || 'Unassigned'}</p>
-              <p><strong>Attending Doctor:</strong> Dr. {a.doctor?.first_name} {a.doctor?.last_name}</p>
+              <p><strong>Location:</strong> {a.room?.room_number || a.source_ward || 'Unassigned'}</p>
+              <p><strong>Admitting Physician:</strong> {a.doctor
+                ? `Dr. ${a.doctor.first_name} ${a.doctor.last_name}`
+                : a.source_admitting_physician || 'Not linked'}</p>
+              {a.age_at_admission !== null && a.age_at_admission !== undefined && (
+                <p><strong>Age at admission:</strong> {a.age_at_admission}</p>
+              )}
+              {a.source_admitting_clerk && <p><strong>Admitting Clerk (source):</strong> {a.source_admitting_clerk}</p>}
+              {(a.source_disposition || a.discharge_notes) && (
+                <p><strong>Disposition:</strong> {a.source_disposition || a.discharge_notes}</p>
+              )}
+              {(a.source_result || a.condition_at_discharge) && (
+                <p><strong>Outcome:</strong> {a.source_result || a.condition_at_discharge}</p>
+              )}
               {a.notes && <p><strong>Admission Notes:</strong> {a.notes}</p>}
             </div>
           </div>
@@ -266,10 +321,10 @@ function TabAdmissions({ admissions }) {
 function TabPrescriptions({ prescriptions }) {
   const navigate = useNavigate();
 
-  if (prescriptions.length === 0) return <EmptyState title="No Prescription History" />;
+  if (prescriptions.length === 0) return <EmptyState title="No Prescriptions Recorded" />;
   return (
     <div>
-      <h3 className="pr-section-title">D. Prescription History</h3>
+      <h3 className="pr-section-title">D. Prescriptions</h3>
       <div className="pr-list-container">
         {prescriptions.map(p => (
           <div key={p.id} className="pr-history-card">
@@ -333,10 +388,10 @@ function TabMedications({ prescriptions, sortOption }) {
     }
   });
 
-  if (sortedMeds.length === 0) return <EmptyState title="No Medication History" />;
+  if (sortedMeds.length === 0) return <EmptyState title="No Medications Prescribed" />;
   return (
     <div>
-      <h3 className="pr-section-title">E. Medication History</h3>
+      <h3 className="pr-section-title">E. Medications</h3>
       <table className="id-table">
         <thead>
           <tr>
@@ -366,10 +421,14 @@ function TabMedications({ prescriptions, sortOption }) {
 }
 
 function TabAdministrations({ schedules }) {
-  if (schedules.length === 0) return <EmptyState title="No Administration History" />;
+  const administeredSchedules = (schedules || []).filter(
+    s => s.status === 'administered' || s.status === 'completed'
+  );
+
+  if (administeredSchedules.length === 0) return <EmptyState title="No Administrations Recorded" message="No administered medications recorded yet." />;
   return (
     <div>
-      <h3 className="pr-section-title">F. Medication Administration History</h3>
+      <h3 className="pr-section-title">F. Administrations</h3>
       <table className="id-table">
         <thead>
           <tr>
@@ -381,19 +440,22 @@ function TabAdministrations({ schedules }) {
           </tr>
         </thead>
         <tbody>
-          {schedules.map(s => (
-            <tr key={s.id}>
-              <td>{new Date(s.scheduled_time).toLocaleString()}</td>
-              <td><strong>{s.prescriptionItem?.medication_name}</strong></td>
-              <td>{s.actual_administration_time ? new Date(s.actual_administration_time).toLocaleString() : '—'}</td>
-              <td>{s.administeredBy ? `Nurse ${s.administeredBy.last_name}` : '—'}</td>
-              <td>
-                <span className={`badge ${s.status === 'completed' ? 'active' : s.status === 'missed' ? 'danger' : 'pending'}`}>
-                  {s.status}
-                </span>
-              </td>
-            </tr>
-          ))}
+          {administeredSchedules.map(s => {
+            const adminTime = s.administered_at || s.actual_administration_time;
+            return (
+              <tr key={s.id}>
+                <td>{new Date(s.scheduled_time).toLocaleString()}</td>
+                <td><strong>{s.prescriptionItem?.medication_name}</strong></td>
+                <td>{adminTime ? new Date(adminTime).toLocaleString() : '—'}</td>
+                <td>{s.administeredBy ? `Nurse ${s.administeredBy.last_name || s.administeredBy.first_name}` : '—'}</td>
+                <td>
+                  <span className={`badge ${s.status === 'completed' || s.status === 'administered' ? 'active' : s.status === 'missed' ? 'danger' : 'pending'}`} style={{ textTransform: 'capitalize' }}>
+                    {s.status}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -402,10 +464,10 @@ function TabAdministrations({ schedules }) {
 
 function TabDischarges({ admissions }) {
   const discharges = admissions.filter(a => a.status === 'discharged' && a.discharge_date);
-  if (discharges.length === 0) return <EmptyState title="No Discharge History" />;
+  if (discharges.length === 0) return <EmptyState title="No Discharges Recorded" />;
   return (
     <div>
-      <h3 className="pr-section-title">G. Discharge History</h3>
+      <h3 className="pr-section-title">G. Discharges</h3>
       <div className="pr-list-container">
         {discharges.map(d => (
           <div key={d.id} className="pr-history-card">
@@ -428,10 +490,10 @@ function TabDischarges({ admissions }) {
 }
 
 function TabQrCodes({ qrCodes }) {
-  if (qrCodes.length === 0) return <EmptyState title="No QR Code History" />;
+  if (qrCodes.length === 0) return <EmptyState title="No QR Codes Bound" />;
   return (
     <div>
-      <h3 className="pr-section-title">H. QR Binding History</h3>
+      <h3 className="pr-section-title">H. QR Bindings</h3>
       <table className="id-table">
         <thead>
           <tr>
@@ -478,12 +540,16 @@ function TabTimeline({ consultations, admissions, prescriptions, schedules, qrCo
     });
 
     admissions.forEach(a => {
+      const location = a.room?.room_number || a.source_ward || 'Unassigned';
+      const physician = a.doctor
+        ? `Dr. ${a.doctor.last_name}`
+        : (a.source_admitting_physician || 'Not linked');
       list.push({
         id: `adm-${a.id}`,
         type: 'admission',
         date: new Date(a.admission_date),
         title: `Patient Admitted`,
-        desc: `Room: ${a.room?.room_number || 'Unassigned'} | Attending: Dr. ${a.doctor?.last_name}`
+        desc: `Location: ${location} | Admitting physician: ${physician}`
       });
       if (a.discharge_date) {
         list.push({
@@ -507,13 +573,14 @@ function TabTimeline({ consultations, admissions, prescriptions, schedules, qrCo
     });
 
     schedules.forEach(s => {
-      if (s.status === 'completed' && s.actual_administration_time) {
+      const adminTime = s.administered_at || s.actual_administration_time;
+      if ((s.status === 'completed' || s.status === 'administered') && adminTime) {
         list.push({
           id: `admin-${s.id}`,
           type: 'administration',
-          date: new Date(s.actual_administration_time),
+          date: new Date(adminTime),
           title: `Medication Administered: ${s.prescriptionItem?.medication_name}`,
-          desc: `Administered by Nurse ${s.administeredBy?.last_name}`
+          desc: `Administered by Nurse ${s.administeredBy?.last_name || s.administeredBy?.first_name || ''}`
         });
       }
     });

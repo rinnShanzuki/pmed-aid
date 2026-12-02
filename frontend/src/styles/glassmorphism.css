@@ -1,0 +1,384 @@
+/* ==========================================================================
+   PMed-Aid Modern Glassmorphism & Frosted Multi-Toned White Design System
+   Elevates Light Mode into a sleek, luxurious, luminous interface
+   Guarded strictly for light mode via html:not([data-theme="dark"])
+   ========================================================================== */
+
+/* ─── 1. Ambient Multi-Toned Glass Background (Canvas) ─── */
+html:not([data-theme="dark"]) body,
+html:not([data-theme="dark"]) .admin-layout,
+html:not([data-theme="dark"]) .info-desk-layout,
+html:not([data-theme="dark"]) .doctor-layout,
+html:not([data-theme="dark"]) .nurse-layout,
+html:not([data-theme="dark"]) .patient-layout,
+html:not([data-theme="dark"]) .pharmacy-layout,
+html:not([data-theme="dark"]) .admin-main,
+html:not([data-theme="dark"]) .info-desk-main,
+html:not([data-theme="dark"]) .doc-main,
+html:not([data-theme="dark"]) .nurse-main,
+html:not([data-theme="dark"]) .patient-main,
+html:not([data-theme="dark"]) .content-area {
+  background-color: #f7f9fc !important;
+  background-image: 
+    radial-gradient(at 10% 10%, rgba(224, 237, 255, 0.7) 0px, transparent 40%),
+    radial-gradient(at 90% 8%, rgba(243, 232, 255, 0.55) 0px, transparent 40%),
+    radial-gradient(at 50% 45%, rgba(240, 253, 250, 0.45) 0px, transparent 50%),
+    radial-gradient(at 80% 85%, rgba(238, 242, 255, 0.6) 0px, transparent 45%),
+    radial-gradient(at 8% 90%, rgba(236, 253, 245, 0.45) 0px, transparent 40%) !important;
+  background-attachment: fixed !important;
+  background-size: 100% 100% !important;
+}
+
+/* ─── 2. Glassmorphic Topbar ─── */
+html:not([data-theme="dark"]) .admin-topbar,
+html:not([data-theme="dark"]) .topbar {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.75) !important;
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.03), inset 0 -1px 0 rgba(255, 255, 255, 0.8) !important;
+}
+
+html:not([data-theme="dark"]) .topbar-icon-btn {
+  background: rgba(255, 255, 255, 0.8) !important;
+  border: 1px solid rgba(226, 232, 240, 0.85) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), inset 0 1px 0 #ffffff !important;
+  border-radius: 9px !important;
+}
+
+html:not([data-theme="dark"]) .topbar-icon-btn:hover {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07), inset 0 1px 0 #ffffff !important;
+  transform: translateY(-1px);
+}
+
+/* ─── 3. Glassmorphic Stat Cards (Frosted Multi-Toned White) ─── */
+html:not([data-theme="dark"]) .stat-card-responsive,
+html:not([data-theme="dark"]) .stat-card,
+html:not([data-theme="dark"]) .doc-stat-card,
+html:not([data-theme="dark"]) .nurse-stat-card,
+html:not([data-theme="dark"]) .patient-stat-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.68) 100%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  outline: 1px solid rgba(226, 232, 240, 0.7) !important;
+  box-shadow: 
+    0 4px 20px -2px rgba(15, 23, 42, 0.04),
+    0 1px 3px rgba(15, 23, 42, 0.02),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  border-radius: 14px !important;
+  position: relative !important;
+}
+
+html:not([data-theme="dark"]) .stat-card-responsive:hover,
+html:not([data-theme="dark"]) .stat-card:hover,
+html:not([data-theme="dark"]) .doc-stat-card:hover,
+html:not([data-theme="dark"]) .nurse-stat-card:hover,
+html:not([data-theme="dark"]) .patient-stat-card:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.85) 100%) !important;
+  border-color: rgba(255, 255, 255, 1) !important;
+  outline-color: rgba(59, 130, 246, 0.35) !important;
+  box-shadow: 
+    0 18px 36px -8px rgba(37, 99, 235, 0.12),
+    0 4px 12px -2px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 #ffffff !important;
+  transform: translateY(-5px);
+}
+
+/* ─── 4. Glassmorphic Main Content Cards ─── */
+html:not([data-theme="dark"]) .id-card,
+html:not([data-theme="dark"]) .admin-card,
+html:not([data-theme="dark"]) .content-card,
+html:not([data-theme="dark"]) .pr-header-card,
+html:not([data-theme="dark"]) .pr-content-card,
+html:not([data-theme="dark"]) .doc-patient-card,
+html:not([data-theme="dark"]) .alert-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.74) 100%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  outline: 1px solid rgba(226, 232, 240, 0.7) !important;
+  box-shadow: 
+    0 10px 30px -4px rgba(15, 23, 42, 0.04),
+    0 2px 8px -2px rgba(15, 23, 42, 0.02),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  border-radius: 16px !important;
+}
+
+/* ─── 5. Glassmorphic Tables ─── */
+html:not([data-theme="dark"]) .id-table-container,
+html:not([data-theme="dark"]) .admin-table-container,
+html:not([data-theme="dark"]) .auto-scroll-container {
+  background: rgba(255, 255, 255, 0.65) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.8) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.02), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+}
+
+html:not([data-theme="dark"]) .id-table th,
+html:not([data-theme="dark"]) .admin-table th,
+html:not([data-theme="dark"]) .auto-scroll-container thead th {
+  background: rgba(248, 250, 252, 0.85) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85) !important;
+  color: #475569 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+}
+
+html:not([data-theme="dark"]) .id-table tbody tr:hover,
+html:not([data-theme="dark"]) .admin-table tbody tr:hover {
+  background: rgba(241, 245, 249, 0.65) !important;
+}
+
+/* ─── 6. Frosted Glass Tabs & Segmented Filters ─── */
+html:not([data-theme="dark"]) .id-tabs-row {
+  background: rgba(241, 245, 249, 0.75) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.85) !important;
+  border-radius: 12px !important;
+  padding: 4px !important;
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+
+html:not([data-theme="dark"]) .id-tab-btn {
+  background: transparent !important;
+  color: #64748b !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  transition: all 0.2s ease !important;
+}
+
+html:not([data-theme="dark"]) .id-tab-btn:hover {
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.6) !important;
+}
+
+html:not([data-theme="dark"]) .id-tab-btn.active {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  font-weight: 700 !important;
+}
+
+/* ─── 7. Frosted Inputs & Selects ─── */
+html:not([data-theme="dark"]) input[type="text"],
+html:not([data-theme="dark"]) input[type="search"],
+html:not([data-theme="dark"]) input[type="date"],
+html:not([data-theme="dark"]) input[type="month"],
+html:not([data-theme="dark"]) input[type="time"],
+html:not([data-theme="dark"]) input[type="datetime-local"],
+html:not([data-theme="dark"]) input[type="number"],
+html:not([data-theme="dark"]) select,
+html:not([data-theme="dark"]) textarea,
+html:not([data-theme="dark"]) .id-search-input,
+html:not([data-theme="dark"]) .id-filter-select {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0f172a !important;
+  color-scheme: light;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  border-radius: 9px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+html:not([data-theme="dark"]) input[type="date"],
+html:not([data-theme="dark"]) input[type="month"],
+html:not([data-theme="dark"]) input[type="time"],
+html:not([data-theme="dark"]) input[type="datetime-local"] {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  color-scheme: light !important;
+}
+
+html:not([data-theme="dark"]) input[type="text"]:focus,
+html:not([data-theme="dark"]) input[type="search"]:focus,
+html:not([data-theme="dark"]) input[type="date"]:focus,
+html:not([data-theme="dark"]) input[type="month"]:focus,
+html:not([data-theme="dark"]) input[type="time"]:focus,
+html:not([data-theme="dark"]) input[type="datetime-local"]:focus,
+html:not([data-theme="dark"]) input[type="number"]:focus,
+html:not([data-theme="dark"]) select:focus,
+html:not([data-theme="dark"]) textarea:focus,
+html:not([data-theme="dark"]) .id-search-input:focus,
+html:not([data-theme="dark"]) .id-filter-select:focus {
+  background: #ffffff !important;
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16), 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* ─── 8. Patient Record Top Horizontal Scroll Bar ─── */
+html:not([data-theme="dark"]) .pr-tabs-bar {
+  background: rgba(248, 250, 252, 0.8) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.8) !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+  border-radius: 12px !important;
+}
+
+html:not([data-theme="dark"]) .pr-tab-btn.active {
+  background: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  border: 1px solid rgba(226, 232, 240, 0.85) !important;
+  border-radius: 8px !important;
+}
+
+/* ─── 9. Modals & Dialogs ─── */
+html:not([data-theme="dark"]) .modal-content,
+html:not([data-theme="dark"]) .id-modal-box {
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(24px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 
+    0 25px 60px -12px rgba(15, 23, 42, 0.18),
+    0 10px 24px -4px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 #ffffff !important;
+  border-radius: 16px !important;
+}
+
+/* ─── 10. Sidebar Subtle Elevation in Light Mode ─── */
+html:not([data-theme="dark"]) .admin-sidebar,
+html:not([data-theme="dark"]) .info-desk-sidebar,
+html:not([data-theme="dark"]) .doc-sidebar,
+html:not([data-theme="dark"]) .nurse-sidebar {
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* ─── 11. Universal High-Contrast Text Readability in Light Mode ─── */
+
+/* Ensure root light-mode CSS variables & base body text are dark slate */
+html:not([data-theme="dark"]) {
+  --text-main: #0f172a;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --bg-secondary: #ffffff;
+  --admin-text: #0f172a;
+  --admin-text-muted: #475569;
+  color-scheme: light;
+}
+
+html:not([data-theme="dark"]) body {
+  color: #0f172a !important;
+}
+
+/* Recharts SVG axis labels & text in Light Mode */
+html:not([data-theme="dark"]) .recharts-text,
+html:not([data-theme="dark"]) .recharts-cartesian-axis-tick text,
+html:not([data-theme="dark"]) .recharts-cartesian-axis-tick tspan {
+  fill: #475569 !important;
+}
+
+/* Keep dark-surface sidebar & auth brand text crisp white/light */
+html:not([data-theme="dark"]) .sidebar-brand-text h1 {
+  color: #f1f5f9 !important;
+}
+
+html:not([data-theme="dark"]) .sidebar-section-label {
+  color: rgba(203, 213, 225, 0.78) !important;
+}
+
+html:not([data-theme="dark"]) .auth-brand-welcome,
+html:not([data-theme="dark"]) .auth-brand-name,
+html:not([data-theme="dark"]) .auth-brand-name span {
+  color: #ffffff !important;
+}
+
+html:not([data-theme="dark"]) .auth-brand-tagline {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
+/* Muted inline & class-based slate-400 (#94a3b8) on light surfaces -> readable slate-600 (#475569) */
+html:not([data-theme="dark"]) [style*="color: #94a3b8"]:not(aside *):not(.auth-brand *),
+html:not([data-theme="dark"]) [style*="color:#94a3b8"]:not(aside *):not(.auth-brand *),
+html:not([data-theme="dark"]) [style*="color: rgb(148, 163, 184)"]:not(aside *):not(.auth-brand *),
+html:not([data-theme="dark"]) .id-page-ellipsis,
+html:not([data-theme="dark"]) .stat-card-sub,
+html:not([data-theme="dark"]) .unauthorized-msg {
+  color: #475569 !important;
+}
+
+html:not([data-theme="dark"]) .pr-patient-meta .dot {
+  color: #64748b !important;
+}
+
+/* Very light inline text on light surfaces -> dark slate (#1e293b) */
+html:not([data-theme="dark"]) [style*="color: #e2e8f0"]:not(aside *):not(.auth-brand *):not(.recharts-tooltip-wrapper *):not(pre):not(pre *),
+html:not([data-theme="dark"]) [style*="color:#e2e8f0"]:not(aside *):not(.auth-brand *):not(.recharts-tooltip-wrapper *):not(pre):not(pre *),
+html:not([data-theme="dark"]) [style*="color: #cbd5e1"]:not(aside *):not(.auth-brand *):not(.recharts-tooltip-wrapper *):not(pre):not(pre *),
+html:not([data-theme="dark"]) [style*="color:#cbd5e1"]:not(aside *):not(.auth-brand *):not(.recharts-tooltip-wrapper *):not(pre):not(pre *) {
+  color: #1e293b !important;
+}
+
+/* Bright neon inline text colors -> deeper accessible -700 shades on light surfaces */
+html:not([data-theme="dark"]) [style*="color: #38bdf8"]:not(aside *):not(.auth-brand *):not(pre):not(pre *),
+html:not([data-theme="dark"]) [style*="color:#38bdf8"]:not(aside *):not(.auth-brand *):not(pre):not(pre *),
+html:not([data-theme="dark"]) [style*="color: rgb(56, 189, 248)"]:not(aside *):not(.auth-brand *):not(pre):not(pre *) {
+  color: #0369a1 !important;
+}
+
+html:not([data-theme="dark"]) [style*="color: #22c55e"]:not(aside *):not(.auth-brand *):not(button[style*="background"]),
+html:not([data-theme="dark"]) [style*="color:#22c55e"]:not(aside *):not(.auth-brand *):not(button[style*="background"]),
+html:not([data-theme="dark"]) [style*="color: rgb(34, 197, 94)"]:not(aside *):not(.auth-brand *):not(button[style*="background"]) {
+  color: #15803d !important;
+}
+
+html:not([data-theme="dark"]) [style*="color: #10b981"]:not(aside *):not(.auth-brand *):not(button[style*="background"]),
+html:not([data-theme="dark"]) [style*="color:#10b981"]:not(aside *):not(.auth-brand *):not(button[style*="background"]),
+html:not([data-theme="dark"]) [style*="color: rgb(16, 185, 129)"]:not(aside *):not(.auth-brand *):not(button[style*="background"]) {
+  color: #047857 !important;
+}
+
+html:not([data-theme="dark"]) [style*="color: #f59e0b"]:not(aside *):not(.auth-brand *):not(button[style*="background"]),
+html:not([data-theme="dark"]) [style*="color:#f59e0b"]:not(aside *):not(.auth-brand *):not(button[style*="background"]),
+html:not([data-theme="dark"]) [style*="color: rgb(245, 158, 11)"]:not(aside *):not(.auth-brand *):not(button[style*="background"]) {
+  color: #b45309 !important;
+}
+
+html:not([data-theme="dark"]) [style*="color: #3b82f6"]:not(aside *):not(.auth-brand *):not(button[style*="background: #3b82f6"]):not(button[style*="background: rgb(59, 130, 246)"]),
+html:not([data-theme="dark"]) [style*="color:#3b82f6"]:not(aside *):not(.auth-brand *):not(button[style*="background:#3b82f6"]) {
+  color: #1d4ed8 !important;
+}
+
+html:not([data-theme="dark"]) [style*="color: #ef4444"]:not(aside *):not(.auth-brand *):not(button[style*="background: #ef4444"]),
+html:not([data-theme="dark"]) [style*="color:#ef4444"]:not(aside *):not(.auth-brand *):not(button[style*="background:#ef4444"]) {
+  color: #b91c1c !important;
+}
+
+/* Badges, active tabs & solid buttons in Light Mode */
+html:not([data-theme="dark"]) .badge-doctor,
+html:not([data-theme="dark"]) .badge-active,
+html:not([data-theme="dark"]) .badge.active,
+html:not([data-theme="dark"]) .badge.completed {
+  color: #15803d !important;
+}
+
+html:not([data-theme="dark"]) .badge-nurse,
+html:not([data-theme="dark"]) .badge.pending {
+  color: #b45309 !important;
+}
+
+html:not([data-theme="dark"]) .table-tab-btn.active {
+  color: #1d4ed8 !important;
+}
+
+html:not([data-theme="dark"]) .history-tab-btn.active {
+  background-color: #047857 !important;
+  color: #ffffff !important;
+}
+
+html:not([data-theme="dark"]) .history-tab-btn:not(.active) {
+  color: #475569 !important;
+}

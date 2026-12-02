@@ -8,26 +8,32 @@ const { getIo } = require('../socket');
 exports.create = async (req, res, next) => {
   try {
     const errors = validationResult(req);
-    console.log('BODY:', req.body);
     if (!errors.isEmpty()) {
-      console.log('VALIDATION ERRORS:', errors.array());
       return res.status(400).json({ success: false, errors: errors.array() });
     }
 
     const { admission_id, consultation_id, patient_id, doctor_id, type, notes, items, status } = req.body;
+    const prescriptionStatus = status || 'active';
+    const hasItems = Array.isArray(items) && items.length > 0;
+    if (!hasItems && prescriptionStatus !== 'pending_encoding') {
+      return res.status(400).json({
+        success: false,
+        message: 'A prescription must include at least one medication item or be handed over for encoding.',
+      });
+    }
 
     const prescription = await Prescription.create({
       admission_id: admission_id || null,
       consultation_id: consultation_id || null,
       patient_id,
-      doctor_id: doctor_id || req.user.id,
+      doctor_id: req.user.role === 'doctor' ? req.user.id : (doctor_id || req.user.id),
       type: type || 'in_hospital',
-      status: status || 'active',
+      status: prescriptionStatus,
       notes,
       prescribed_time: new Date().toTimeString().slice(0, 8),
     });
 
-    if (status === 'pending_encoding' || !items || items.length === 0) {
+    if (prescriptionStatus === 'pending_encoding') {
       // Skip item and QR generation if handed over without items
       return res.status(201).json({
         success: true,
@@ -37,12 +43,27 @@ exports.create = async (req, res, next) => {
     }
 
     const createdItems = await PrescriptionItem.bulkCreate(
-      items.map(item => ({
-        ...item,
-        prescription_id: prescription.id,
-        start_time: item.start_time === '' ? null : item.start_time,
-        interval_hours: item.interval_hours === '' ? null : item.interval_hours
-      }))
+      items.map(item => {
+        let num = parseInt(item.duration, 10) || 1;
+        let str = (item.duration || '').toLowerCase();
+        let days = num;
+        if (str.includes('month')) days = num * 30;
+        else if (str.includes('week')) days = num * 7;
+        else if (str.includes('day')) days = num;
+
+        const startDate = item.start_date ? new Date(item.start_date) : new Date();
+        const endDate = item.end_date ? new Date(item.end_date) : new Date(startDate.getTime() + days * 24 * 60 * 60 * 1000);
+
+        return {
+          ...item,
+          prescription_id: prescription.id,
+          start_date: startDate,
+          end_date: endDate,
+          status: item.status || 'active',
+          start_time: item.start_time === '' ? null : item.start_time,
+          interval_hours: item.interval_hours === '' ? null : item.interval_hours
+        };
+      })
     );
 
     const scheduleEntries = generateSchedulesForItems(
@@ -167,6 +188,9 @@ exports.getById = async (req, res, next) => {
       ],
     });
     if (!prescription) return res.status(404).json({ success: false, message: 'Prescription not found.' });
+    if (req.user.role === 'doctor' && prescription.doctor_id !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
     if (req.user.role === 'patient') {
       const patient = await Patient.findOne({ where: { user_id: req.user.id } });
       if (!patient || patient.id !== prescription.patient_id) {
@@ -181,7 +205,15 @@ exports.update = async (req, res, next) => {
   try {
     const prescription = await Prescription.findByPk(req.params.id);
     if (!prescription) return res.status(404).json({ success: false, message: 'Prescription not found.' });
-    await prescription.update(req.body);
+    if (req.user.role === 'doctor' && prescription.doctor_id !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
+    const updates = { ...req.body };
+    if (req.user.role === 'doctor') {
+      delete updates.patient_id;
+      delete updates.doctor_id;
+    }
+    await prescription.update(updates);
     res.json({ success: true, data: prescription });
   } catch (error) { next(error); }
 };
@@ -193,11 +225,32 @@ exports.addItems = async (req, res, next) => {
 
     const prescription = await Prescription.findByPk(req.params.id);
     if (!prescription) return res.status(404).json({ success: false, message: 'Prescription not found.' });
+    if (req.user.role === 'doctor' && prescription.doctor_id !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
 
     if (notes) await prescription.update({ notes });
 
     const createdItems = await PrescriptionItem.bulkCreate(
-      items.map(i => ({ ...i, prescription_id: prescription.id }))
+      items.map(i => {
+        let num = parseInt(i.duration, 10) || 1;
+        let str = (i.duration || '').toLowerCase();
+        let days = num;
+        if (str.includes('month')) days = num * 30;
+        else if (str.includes('week')) days = num * 7;
+        else if (str.includes('day')) days = num;
+
+        const startDate = i.start_date ? new Date(i.start_date) : new Date();
+        const endDate = i.end_date ? new Date(i.end_date) : new Date(startDate.getTime() + days * 24 * 60 * 60 * 1000);
+
+        return {
+          ...i,
+          prescription_id: prescription.id,
+          start_date: startDate,
+          end_date: endDate,
+          status: i.status || 'active'
+        };
+      })
     );
 
     const scheduleEntries = generateSchedulesForItems(
@@ -247,9 +300,16 @@ exports.addItems = async (req, res, next) => {
 
 exports.updateItem = async (req, res, next) => {
   try {
-    const item = await PrescriptionItem.findByPk(req.params.id);
+    const item = await PrescriptionItem.findByPk(req.params.id, {
+      include: [{ model: Prescription, as: 'prescription', attributes: ['id', 'doctor_id'] }],
+    });
     if (!item) return res.status(404).json({ success: false, message: 'Item not found.' });
-    await item.update(req.body);
+    if (req.user.role === 'doctor' && item.prescription?.doctor_id !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Access denied.' });
+    }
+    const updates = { ...req.body };
+    delete updates.prescription_id;
+    await item.update(updates);
     res.json({ success: true, data: item });
   } catch (error) { next(error); }
 };

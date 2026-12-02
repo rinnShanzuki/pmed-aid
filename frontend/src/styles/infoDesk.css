@@ -254,6 +254,9 @@
 .badge.inactive { background: #fee2e2; color: #991b1b; }
 .badge.pending { background: #fef9c3; color: #854d0e; }
 .badge.discharged { background: #f1f5f9; color: #475569; }
+.badge.completed { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+.badge.outpatient { background: #e0f2fe; color: #0369a1; }
+.badge.inpatient, .badge.in_hospital { background: #ede9fe; color: #5b21b6; }
 
 /* ─── Responsive Tabs Row ─────────────────────────────────── */
 .id-tabs-row {
@@ -300,16 +303,20 @@
 /* ─── Empty State Card ─────────────────────────────────────── */
 .id-empty-state {
   text-align: center;
-  padding: 56px 20px;
+  padding: 48px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
 }
 
 .id-empty-icon-wrap {
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: #f1f5f9;
   display: flex;
@@ -317,6 +324,7 @@
   justify-content: center;
   margin-bottom: 16px;
   color: #94a3b8;
+  flex-shrink: 0;
 }
 
 .id-empty-title {
@@ -332,6 +340,75 @@
   max-width: 440px;
   margin: 0 auto;
   line-height: 1.5;
+}
+
+/* ─── Pagination ─────────────────────────────────────────── */
+.id-pagination-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 4px 4px 4px;
+  margin-top: 16px;
+  border-top: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.id-pagination-info {
+  font-size: 0.86rem;
+  color: #64748b;
+}
+
+.id-pagination-info strong {
+  color: #0f172a;
+}
+
+.id-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.id-page-btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.id-page-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.id-page-btn.active {
+  background: #3b82f6;
+  color: #ffffff;
+  border-color: #3b82f6;
+  box-shadow: 0 1px 3px rgba(59, 130, 246, 0.3);
+}
+
+.id-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: #f8fafc;
+}
+
+.id-page-ellipsis {
+  padding: 0 6px;
+  color: #94a3b8;
+  font-size: 0.85rem;
 }
 
 /* ─── Responsive & Mobile Sidebar ─────────────────────────── */
@@ -448,7 +525,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
@@ -458,8 +535,14 @@
 }
 
 .stat-card-responsive:hover {
-  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.08);
+  transform: translateY(-5px);
+  box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.12), 0 6px 12px -4px rgba(15, 23, 42, 0.06);
+  border-color: #cbd5e1;
+}
+
+.stat-card-responsive:active {
   transform: translateY(-2px);
+  box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.1);
 }
 
 .stat-card-top {
@@ -668,3 +751,144 @@
   }
 }
 
+
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   PMed-Aid Aesthetic Elevation (VikingsERP Finesse)
+   B. Framed Icon Glyphs (38px x 38px, radius 9px, translucent + 1px border)
+   D. Sleek Translucent Status Badges (Pill Tags with 1px border)
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ─── B. Framed Icon Glyphs for Stat Cards ─── */
+.stat-card-icon-box,
+.stat-card-icon,
+.doc-stat-icon,
+.nurse-stat-icon,
+.patient-stat-icon {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  border-radius: 9px !important;
+  display: grid !important;
+  place-items: center !important;
+  flex-shrink: 0 !important;
+  border: 1px solid currentColor !important;
+  border-color: color-mix(in srgb, currentColor 28%, transparent) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.stat-card-icon-box svg,
+.stat-card-icon svg,
+.doc-stat-icon svg,
+.nurse-stat-icon svg,
+.patient-stat-icon svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+
+.stat-card-responsive:hover .stat-card-icon-box,
+.stat-card:hover .stat-card-icon-box,
+.doc-stat-card:hover .doc-stat-icon,
+.nurse-stat-card:hover .nurse-stat-icon {
+  transform: scale(1.06);
+  border-color: currentColor !important;
+  box-shadow: 0 4px 12px color-mix(in srgb, currentColor 24%, transparent) !important;
+}
+
+/* Tabular Numbers & Crisp Typography for Stat Values */
+.stat-card-value,
+.stat-card-info .stat-value,
+.stat-value,
+.doc-stat-content h3,
+.nurse-stat-content h3,
+.patient-stat-content h3 {
+  font-size: clamp(1.4rem, 1.8vw, 1.95rem) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.1 !important;
+}
+
+/* ─── D. Sleek Translucent Status Badges (Pill Tags) ─── */
+.badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 4px 11px !important;
+  border-radius: 9999px !important;
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.02em !important;
+  text-transform: capitalize !important;
+  white-space: nowrap !important;
+  transition: all 0.2s ease !important;
+}
+
+/* Active / Given / On Track / Success */
+.badge.active,
+.badge.given,
+.badge.on_track,
+.badge.success,
+.badge-active,
+.badge-doctor {
+  background: rgba(34, 197, 94, 0.08) !important;
+  border: 1px solid rgba(34, 197, 94, 0.25) !important;
+  color: #16a34a !important;
+}
+
+/* Overdue / Missed / Critical / Inactive / Error */
+.badge.overdue,
+.badge.missed,
+.badge.inactive,
+.badge.error,
+.badge.danger,
+.badge-inactive,
+.badge-out_of_stock {
+  background: rgba(239, 68, 68, 0.08) !important;
+  border: 1px solid rgba(239, 68, 68, 0.25) !important;
+  color: #dc2626 !important;
+}
+
+/* Outpatient */
+.badge.outpatient,
+.badge-outpatient,
+.badge-info_desk,
+.pr-type-badge {
+  background: rgba(2, 132, 199, 0.08) !important;
+  border: 1px solid rgba(2, 132, 199, 0.25) !important;
+  color: #0284c7 !important;
+}
+
+/* In Hospital / Admitted / Inpatient */
+.badge.inpatient,
+.badge.in_hospital,
+.badge.admitted,
+.badge-admin,
+.badge-patient {
+  background: rgba(139, 92, 246, 0.08) !important;
+  border: 1px solid rgba(139, 92, 246, 0.25) !important;
+  color: #7c3aed !important;
+}
+
+/* Pending / Warning / Due Now / Waiting */
+.badge.pending,
+.badge.warning,
+.badge.due_now,
+.badge.waiting,
+.badge-nurse {
+  background: rgba(217, 119, 6, 0.08) !important;
+  border: 1px solid rgba(217, 119, 6, 0.25) !important;
+  color: #d97706 !important;
+}
+
+/* Completed / Discharged */
+.badge.completed,
+.badge.discharged {
+  background: rgba(100, 116, 139, 0.08) !important;
+  border: 1px solid rgba(100, 116, 139, 0.22) !important;
+  color: #475569 !important;
+}

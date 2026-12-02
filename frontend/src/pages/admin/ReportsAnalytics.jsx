@@ -131,7 +131,7 @@ export default function ReportsAnalytics() {
   ];
 
   return (
-    <div style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24 }}>
+    <div style={{ width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* ── KPI Summary Cards ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16 }}>
         {summaryCards.map((c) => (
@@ -150,7 +150,7 @@ export default function ReportsAnalytics() {
               transition: 'transform 0.15s, box-shadow 0.15s',
               boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
             }}
-            className="hover-card"
+            className="stat-card-responsive hover-card"
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--admin-text-muted, #64748b)' }}>{c.label}</span>
@@ -167,7 +167,7 @@ export default function ReportsAnalytics() {
       </div>
 
       {/* ── Trend Grid Row 1: Patient Traffic & Morbidity ── */}
-      <div className="charts-grid" style={{ gap: 24 }}>
+      <div className="charts-grid" style={{ gap: 16, marginBottom: 0 }}>
         
         {/* Trend 1: Patient Inflow & Volume Trend (OPD vs Inpatient) */}
         <div className="chart-card">
@@ -268,7 +268,7 @@ export default function ReportsAnalytics() {
       </div>
 
       {/* ── Trend Grid Row 2: Pharmacy Dispensing & Medication Adherence ── */}
-      <div className="charts-grid" style={{ gap: 24 }}>
+      <div className="charts-grid" style={{ gap: 16, marginBottom: 0 }}>
         
         {/* Trend 3: Pharmacy Dispensing & Formulary Velocity */}
         <div className="chart-card">
@@ -466,7 +466,7 @@ export default function ReportsAnalytics() {
       </div>
 
       {/* ── Trend Grid Row 3: Hospital Capacity & Dose Distribution ── */}
-      <div className="charts-grid" style={{ gap: 24 }}>
+      <div className="charts-grid" style={{ gap: 16, marginBottom: 0 }}>
         
         {/* Trend 5: Ward Occupancy & Bed Utilization Floorplan Heat Map */}
         <div className="chart-card">
@@ -631,7 +631,7 @@ export default function ReportsAnalytics() {
         </div>
 
         {/* Trend 6: Overall Medication Dose Distribution */}
-        <div className="chart-card">
+        <div className="chart-card" style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ marginBottom: 16 }}>
             <h3 style={{ margin: 0 }}>
               <Activity size={16} style={{ display: 'inline', marginRight: 8, verticalAlign: 'text-bottom', color: '#f59e0b' }} />
@@ -642,15 +642,15 @@ export default function ReportsAnalytics() {
             </p>
           </div>
 
-          <div style={{ display: 'flex', height: 260, alignItems: 'center' }}>
+          <div style={{ display: 'flex', flex: 1, minHeight: 420, alignItems: 'center' }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={medicationDistribution}
                   cx="50%"
                   cy="50%"
-                  innerRadius={65}
-                  outerRadius={100}
+                  innerRadius="50%"
+                  outerRadius="78%"
                   paddingAngle={3}
                   dataKey="value"
                   stroke="none"

@@ -9,7 +9,6 @@ const DEFAULT_SETTINGS = {
   push_notifications: 'true',
   reminder_before_minutes: '30',
   // Security Settings
-  require_2fa: 'false',
   session_timeout_minutes: '60',
   password_min_length: '8',
   max_login_attempts: '5',
@@ -123,12 +122,6 @@ export default function SystemSettings() {
             <h3>Security Settings</h3>
           </div>
           <div className="settings-section-body">
-            <ToggleRow
-              title="Two-Factor Authentication"
-              desc="Require 2FA for all admin accounts"
-              checked={settings.require_2fa === 'true'}
-              onChange={(v) => updateSetting('require_2fa', v ? 'true' : 'false')}
-            />
             <InputRow
               title="Session Timeout"
               desc="Auto-logout after inactivity"

@@ -32,6 +32,7 @@ function issueTokenAndRespond(res, user, statusCode = 200, extra = {}) {
         first_name: user.first_name,
         last_name: user.last_name,
         role: user.role,
+        department: user.department,
       },
       ...extra,
     },
@@ -49,47 +50,23 @@ exports.login = async (req, res, next) => {
     }
 
     let { email, password } = req.body;
-    console.log('[DEBUG LOGIN INPUT]', { rawEmail: email, rawPassword: password });
     email = email?.trim()?.toLowerCase();
     password = password?.trim();
 
-    // ── Auto-heal & ensure default test accounts on login attempt ──
-    const TEST_ACCOUNTS = {
-      'admin@hospital.local': { password: 'admin123', first_name: 'System', last_name: 'Admin', role: 'admin' },
-      'infodesk@hospital.local': { password: 'infodesk123', first_name: 'Info Desk', last_name: 'Staff', role: 'info_desk' },
-      'doctor@hospital.local': { password: 'doctor123', first_name: 'Doctor', last_name: 'Staff', role: 'doctor' },
-      'nurse@hospital.local': { password: 'nurse123', first_name: 'Nurse', last_name: 'Staff', role: 'nurse' },
-      'patient@test.com': { password: 'patient123', first_name: 'John', last_name: 'Doe', role: 'patient' },
-      'pharmacy@hospital.local': { password: 'pharmacy123', first_name: 'Pharmacy', last_name: 'Staff', role: 'pharmacy' }
-    };
+    // Map any full surname email variant to the official joy.romero account
+    if (email === 'joy.romero-salagubang@pmed-aid.com' || email === 'joy.salagubang@pmed-aid.com') {
+      email = 'joy.romero@pmed-aid.com';
+    }
 
-    if (email && TEST_ACCOUNTS[email] && password === TEST_ACCOUNTS[email].password) {
-      let testUser = await User.scope('withPassword').findOne({ where: { email } });
-      if (!testUser) {
-        testUser = await User.create({ ...TEST_ACCOUNTS[email], email, is_active: true });
-        console.log(`[DEBUG LOGIN AUTO-SEEDED] Created test account: ${email}`);
-      } else {
-        const isMatch = await testUser.comparePassword(password);
-        if (!isMatch || !testUser.is_active || testUser.role !== TEST_ACCOUNTS[email].role || testUser.first_name !== TEST_ACCOUNTS[email].first_name || testUser.last_name !== TEST_ACCOUNTS[email].last_name) {
-          testUser.password = TEST_ACCOUNTS[email].password;
-          testUser.role = TEST_ACCOUNTS[email].role;
-          testUser.first_name = TEST_ACCOUNTS[email].first_name;
-          testUser.last_name = TEST_ACCOUNTS[email].last_name;
-          testUser.is_active = true;
-          await testUser.save();
-        }
-      }
-      testUser.last_login = new Date();
-      await testUser.save();
-      return issueTokenAndRespond(res, testUser);
+    // Map any surname email variant to the official maria.decastro account
+    if (email === 'maria.decastro-tebang@pmed-aid.com' || email === 'divina.decastro@pmed-aid.com' || email === 'maria.tebang@pmed-aid.com') {
+      email = 'maria.decastro@pmed-aid.com';
     }
 
     // Fetch user including password field (normally hidden by toJSON)
     const user = await User.scope('withPassword').findOne({ where: { email } });
-    console.log('[DEBUG LOGIN] findOne result:', user ? user.id : 'null');
 
     if (!user) {
-      console.log('[DEBUG LOGIN] Returning 401 due to !user');
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
@@ -105,15 +82,20 @@ exports.login = async (req, res, next) => {
     }
 
     const isMatch = await user.comparePassword(password);
-    console.log('[DEBUG LOGIN RESULT]', { email, userExists: !!user, hasPass: !!user.password, isMatch });
     if (!isMatch) {
-      console.log('[DEBUG LOGIN] Returning 401 due to !isMatch');
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
     user.last_login = new Date();
     await user.save();
-    console.log('[DEBUG LOGIN] Success, issuing token');
+    await AuditLog.create({
+      user_id: user.id,
+      action: 'login',
+      entity_type: 'user',
+      entity_id: user.id,
+      details: { role: user.role, email: user.email },
+      ip_address: req.ip || req.headers['x-forwarded-for'] || '127.0.0.1'
+    });
     issueTokenAndRespond(res, user);
   } catch (error) {
     next(error);

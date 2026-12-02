@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   FileText,
@@ -10,19 +10,18 @@ import {
   X
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
+import ThemeToggle from '../common/ThemeToggle';
 import { useAuth } from '../../hooks/useAuth';
 import '../../styles/admin.css';
 import '../../styles/patient.css';
 
 export default function PatientLayout() {
-  const { user, logout } = useAuth();
+  const { user, requestLogout } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  const handleLogout = async () => {
-    navigate('/login', { replace: true, state: {} });
-    await logout();
+  const handleLogout = () => {
+    requestLogout();
   };
 
   const navItems = [
@@ -31,13 +30,6 @@ export default function PatientLayout() {
     { path: '/patient/prescriptions', label: 'Prescription List View', mobileLabel: 'Rx', icon: FileText },
     { path: '/patient/history', label: 'Adherence History', mobileLabel: 'History', icon: Activity },
   ];
-
-  const getPageTitle = () => {
-    const current = navItems.find(item =>
-      item.exact ? location.pathname === item.path : location.pathname.startsWith(item.path) && !item.exact
-    );
-    return current ? current.label : 'Patient Portal';
-  };
 
   const closeSidebar = () => setIsSidebarOpen(false);
 
@@ -117,9 +109,9 @@ export default function PatientLayout() {
             >
               <Menu size={20} />
             </button>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--admin-text)' }}>{getPageTitle()}</h2>
           </div>
           <div className="admin-topbar-right">
+            <ThemeToggle />
             <NotificationBell />
             <button className="topbar-icon-btn logout" onClick={handleLogout} title="Log Out">
               <LogOut size={18} />
@@ -148,10 +140,6 @@ export default function PatientLayout() {
             </NavLink>
           );
         })}
-        <button className="bottom-nav-item bottom-nav-logout" onClick={handleLogout}>
-          <LogOut size={20} />
-          <span>Out</span>
-        </button>
       </nav>
     </div>
   );

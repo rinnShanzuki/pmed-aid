@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Bell, Check, CheckCircle2, Clock } from 'lucide-react';
+import { Bell, CheckCircle2, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { useSocket } from '../../contexts/SocketContext';
@@ -57,7 +57,7 @@ export function getNotificationRoute(notification, role = 'patient') {
   if (title.includes('outpatient consultation completed') || message.includes('outpatient consultation')) {
     if (role === 'info_desk' || role === 'admin') {
       return {
-        path: '/info-desk/admissions?tab=outpatient',
+        path: '/info-desk/opd?tab=outpatient',
         state: { tab: 'outpatient', targetConsultationId: cId }
       };
     }
@@ -70,7 +70,7 @@ export function getNotificationRoute(notification, role = 'patient') {
     if (role === 'nurse') return { path: '/nurse/patients', state: {} };
     if (role === 'info_desk' || role === 'admin') {
       return {
-        path: '/info-desk/admissions?tab=arrivals',
+        path: '/info-desk/opd?tab=arrivals',
         state: { tab: 'arrivals', targetConsultationId: cId }
       };
     }
@@ -166,9 +166,11 @@ const NotificationBell = () => {
 
   const fetchNotifications = async () => {
     try {
-      const res = await api.get('/notifications?limit=10');
-      setNotifications(res.data.data);
-      setUnreadCount(res.data.meta.unread_count);
+      const res = await api.get(`/notifications?limit=10&_t=${Date.now()}`);
+      if (res.data?.success) {
+        setNotifications(res.data.data || []);
+        setUnreadCount(res.data.meta?.unread_count ?? 0);
+      }
     } catch (error) {
       console.error('Failed to fetch notifications:', error);
     }
@@ -181,14 +183,38 @@ const NotificationBell = () => {
     if (!socket) return;
 
     const handleNewNotification = (newNotification) => {
-      setNotifications((prev) => [newNotification, ...prev].slice(0, 10));
+      if (!newNotification) return;
+      setNotifications((prev) => [
+        newNotification,
+        ...prev.filter(n => n.id !== newNotification.id)
+      ].slice(0, 10));
       setUnreadCount((prev) => prev + 1);
     };
 
+    const handleNotificationsRead = ({ id, unread_count }) => {
+      if (id) {
+        setNotifications((prev) => prev.map(n => n.id === Number(id) ? { ...n, is_read: true } : n));
+        if (unread_count !== undefined) {
+          setUnreadCount(unread_count);
+        } else {
+          setUnreadCount((prev) => Math.max(0, prev - 1));
+        }
+      }
+    };
+
+    const handleNotificationsAllRead = () => {
+      setNotifications((prev) => prev.map(n => ({ ...n, is_read: true })));
+      setUnreadCount(0);
+    };
+
     socket.on('new_notification', handleNewNotification);
+    socket.on('notifications_read', handleNotificationsRead);
+    socket.on('notifications_all_read', handleNotificationsAllRead);
 
     return () => {
       socket.off('new_notification', handleNewNotification);
+      socket.off('notifications_read', handleNotificationsRead);
+      socket.off('notifications_all_read', handleNotificationsAllRead);
     };
   }, [socket]);
 
@@ -205,29 +231,39 @@ const NotificationBell = () => {
 
   const handleMarkAsRead = async (id, e) => {
     if (e) e.stopPropagation();
+    if (!id) return;
     try {
-      await api.put(`/notifications/${id}/read`);
-      setNotifications(notifications.map(n => n.id === id ? { ...n, is_read: true } : n));
-      setUnreadCount(prev => Math.max(0, prev - 1));
+      // Optimistic update
+      setNotifications((prev) => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+
+      const res = await api.put(`/notifications/${id}/read`);
+      if (res.data?.meta?.unread_count !== undefined) {
+        setUnreadCount(res.data.meta.unread_count);
+      }
     } catch (error) {
       console.error('Failed to mark read:', error);
+      fetchNotifications();
     }
   };
 
   const handleMarkAllRead = async () => {
     try {
-      await api.put('/notifications/read-all');
-      setNotifications(notifications.map(n => ({ ...n, is_read: true })));
+      // Optimistic update
+      setNotifications((prev) => prev.map(n => ({ ...n, is_read: true })));
       setUnreadCount(0);
+
+      await api.put('/notifications/read-all');
+      fetchNotifications();
     } catch (error) {
       console.error('Failed to mark all read:', error);
+      fetchNotifications();
     }
   };
 
-
-  const handleNotificationClick = (n) => {
-    if (!n.is_read) {
-      handleMarkAsRead(n.id);
+  const handleNotificationClick = async (n) => {
+    if (!n.is_read && n.id) {
+      await handleMarkAsRead(n.id);
     }
     setIsOpen(false);
 
@@ -247,135 +283,87 @@ const NotificationBell = () => {
   };
 
   return (
-    <div className="notification-bell-container" ref={dropdownRef} style={{ position: 'relative' }}>
+    <div className="notification-bell-container" ref={dropdownRef}>
       <button
         className="topbar-icon-btn"
         onClick={() => setIsOpen(!isOpen)}
         title="Notifications"
-        style={{ position: 'relative' }}
+        aria-label="Notifications"
+        type="button"
       >
         <Bell size={18} />
         {unreadCount > 0 && (
-          <span style={{
-            position: 'absolute',
-            top: '0',
-            right: '0',
-            backgroundColor: '#dc2626',
-            color: 'white',
-            fontSize: '0.65rem',
-            fontWeight: 'bold',
-            borderRadius: '50%',
-            padding: '2px 5px',
-            transform: 'translate(30%, -30%)',
-            boxShadow: '0 0 0 2px white'
-          }}>
+          <span className="notification-badge">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div style={{
-          position: 'absolute',
-          top: '100%',
-          right: '0',
-          marginTop: '0.5rem',
-          width: '320px',
-          backgroundColor: '#fff',
-          borderRadius: '8px',
-          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
-          border: '1px solid #e5e7eb',
-          zIndex: 1000,
-          display: 'flex',
-          flexDirection: 'column',
-          maxHeight: '400px'
-        }}>
-          <div style={{
-            padding: '12px 16px',
-            borderBottom: '1px solid #e5e7eb',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: '600', color: '#111827' }}>Notifications</h3>
-            {unreadCount > 0 && (
-              <button
-                onClick={handleMarkAllRead}
-                style={{
-                  background: 'none', border: 'none', color: '#2563eb', fontSize: '0.8rem', cursor: 'pointer', padding: 0
-                }}
-              >
-                Mark all as read
-              </button>
-            )}
-          </div>
-
-          <div style={{ overflowY: 'auto', flex: 1 }}>
-            {notifications.length === 0 ? (
-              <div style={{ padding: '24px 16px', textAlign: 'center', color: '#6b7280', fontSize: '0.9rem' }}>
-                No notifications yet.
-              </div>
-            ) : (
-              notifications.map((notification) => (
-                <div
-                  key={notification.id}
-                  onClick={() => handleNotificationClick(notification)}
-                  style={{
-                    padding: '12px 16px',
-                    borderBottom: '1px solid #f3f4f6',
-                    backgroundColor: notification.is_read ? '#fff' : '#eff6ff',
-                    display: 'flex',
-                    gap: '12px',
-                    transition: 'background-color 0.2s',
-                    position: 'relative',
-                    cursor: 'pointer'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = notification.is_read ? '#f8fafc' : '#dbeafe';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = notification.is_read ? '#fff' : '#eff6ff';
-                  }}
+        <>
+          <div className="notification-backdrop" onClick={() => setIsOpen(false)} />
+          <div className="notification-dropdown">
+            <div className="notification-dropdown-header">
+              <h3 className="notification-dropdown-title">Notifications</h3>
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllRead}
+                  className="notification-mark-all-btn"
                 >
-                  <div style={{ flexShrink: 0, marginTop: '2px' }}>
-                    <div style={{
-                      width: '8px',
-                      height: '8px',
-                      borderRadius: '50%',
-                      backgroundColor: getPriorityColor(notification.priority),
-                      marginTop: '6px'
-                    }} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
-                      <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: notification.is_read ? '500' : '600', color: '#111827' }}>
-                        {notification.title}
-                      </h4>
-                      {!notification.is_read && (
-                        <button
-                          onClick={(e) => handleMarkAsRead(notification.id, e)}
-                          title="Mark as read"
-                          style={{
-                            background: 'none', border: 'none', padding: '2px', color: '#9ca3af', cursor: 'pointer'
-                          }}
-                        >
-                          <CheckCircle2 size={16} />
-                        </button>
-                      )}
-                    </div>
-                    <p style={{ margin: '0 0 6px 0', fontSize: '0.85rem', color: '#4b5563', lineHeight: '1.4' }}>
-                      {notification.message}
-                    </p>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', color: '#9ca3af' }}>
-                      <Clock size={12} />
-                      {new Date(notification.created_at).toLocaleString()}
-                    </span>
-                  </div>
+                  Mark all as read
+                </button>
+              )}
+            </div>
+
+            <div className="notification-list">
+              {notifications.length === 0 ? (
+                <div className="notification-empty">
+                  No notifications yet.
                 </div>
-              ))
-            )}
+              ) : (
+                notifications.map((notification) => (
+                  <div
+                    key={notification.id}
+                    onClick={() => handleNotificationClick(notification)}
+                    className={`notification-item ${notification.is_read ? 'read' : 'unread'}`}
+                  >
+                    <div className="notification-indicator-wrapper">
+                      <div
+                        className="notification-priority-dot"
+                        style={{ backgroundColor: getPriorityColor(notification.priority) }}
+                      />
+                    </div>
+                    <div className="notification-item-content">
+                      <div className="notification-item-top">
+                        <h4 className="notification-item-title">
+                          {notification.title}
+                        </h4>
+                        {!notification.is_read && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleMarkAsRead(notification.id, e)}
+                            title="Mark as read"
+                            className="notification-item-read-btn"
+                          >
+                            <CheckCircle2 size={16} />
+                          </button>
+                        )}
+                      </div>
+                      <p className="notification-item-msg">
+                        {notification.message}
+                      </p>
+                      <span className="notification-item-time">
+                        <Clock size={12} />
+                        {new Date(notification.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

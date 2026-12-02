@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { Search, Plus, Pencil, Trash2, X, Users as UsersIcon } from 'lucide-react';
+import Pagination from '../../components/common/Pagination';
 
 const ROLE_COLORS = {
   admin: '#7c3aed',
@@ -20,6 +21,8 @@ export default function UserManagement() {
   const [showInactive, setShowInactive] = useState(false);
   const [activeTab, setActiveTab] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 7;
   const [modal, setModal] = useState(null); // null | 'add' | 'edit'
   const [form, setForm] = useState(INITIAL_FORM);
   const [editId, setEditId] = useState(null);
@@ -42,6 +45,10 @@ export default function UserManagement() {
   }
 
   useEffect(() => { fetchUsers(); }, [search, showInactive, activeTab]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, showInactive, activeTab]);
 
   function openAdd() {
     setForm(INITIAL_FORM);
@@ -101,6 +108,12 @@ export default function UserManagement() {
     return `${u.first_name?.[0] || ''}${u.last_name?.[0] || ''}`.toUpperCase();
   }
 
+  const totalItems = users.length;
+  const paginatedUsers = users.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
   return (
     <>
       {success && <div className="admin-alert admin-alert-success">{success}</div>}
@@ -110,17 +123,18 @@ export default function UserManagement() {
           <div className="table-tabs" style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
             {['All', 'Admin', 'Doctor', 'Nurse', 'Info Desk', 'Pharmacy'].map(tab => {
               const value = tab.toLowerCase().replace(' ', '_');
+              const isActive = activeTab === value;
               return (
                 <button
                   key={value}
-                  onClick={() => setActiveTab(value)}
+                  onClick={() => { setActiveTab(value); setCurrentPage(1); }}
                   style={{
                     padding: '6px 12px',
                     borderRadius: '6px',
                     border: 'none',
-                    background: activeTab === value ? '#eff6ff' : 'transparent',
-                    color: activeTab === value ? '#3b82f6' : '#64748b',
-                    fontWeight: activeTab === value ? 600 : 500,
+                    background: isActive ? 'var(--admin-sidebar-active, #eff6ff)' : 'transparent',
+                    color: isActive ? 'var(--admin-accent, #3b82f6)' : 'var(--admin-text-muted, #64748b)',
+                    fontWeight: isActive ? 600 : 500,
                     fontSize: '0.85rem',
                     cursor: 'pointer',
                     transition: 'all 0.2s',
@@ -167,7 +181,7 @@ export default function UserManagement() {
             ) : users.length === 0 ? (
               <tr><td colSpan="5" style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>No users found</td></tr>
             ) : (
-              users.map((u) => (
+              paginatedUsers.map((u) => (
                 <tr key={u.id}>
                   <td>
                     <div className="user-cell">
@@ -194,6 +208,14 @@ export default function UserManagement() {
             )}
           </tbody>
         </table>
+
+        <Pagination
+          currentPage={currentPage}
+          totalItems={totalItems}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          itemName="users"
+        />
       </div>
 
       {/* ── Modal ── */}

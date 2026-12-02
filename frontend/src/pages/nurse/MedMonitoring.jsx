@@ -25,7 +25,7 @@ export default function MedMonitoring() {
   const [refreshing, setRefreshing] = useState(false);
 
   // Filters & Tabs
-  const [activeTab, setActiveTab] = useState('all_pending'); // all_pending, overdue, due_soon, completed, all
+  const [activeTab, setActiveTab] = useState('upcoming'); // upcoming, overdue, due_soon, completed, all
   const [search, setSearch] = useState('');
   const [selectedPatientFilter, setSelectedPatientFilter] = useState('');
 
@@ -68,7 +68,33 @@ export default function MedMonitoring() {
     new Date(s.scheduled_time) <= soonThreshold
   );
 
-  const allPendingList = schedules.filter(s => s.status === 'pending');
+  // Upcoming: Only display nearest upcoming schedule per patient (avoiding showing all 20+ future doses of a medication)
+  const upcomingByPatient = new Map();
+  schedules
+    .filter(s => s.status === 'pending')
+    .sort((a, b) => new Date(a.scheduled_time) - new Date(b.scheduled_time))
+    .forEach(s => {
+      const pId = s.patient_id;
+      if (!upcomingByPatient.has(pId)) {
+        upcomingByPatient.set(pId, [s]);
+      } else {
+        const patientUpcoming = upcomingByPatient.get(pId);
+        const earliestTime = new Date(patientUpcoming[0].scheduled_time).getTime();
+        const thisTime = new Date(s.scheduled_time).getTime();
+        // If a different medication is scheduled in the same round (within 30 mins)
+        const isSameRound = Math.abs(thisTime - earliestTime) <= 30 * 60 * 1000;
+        const alreadyHasMed = patientUpcoming.some(
+          item => (item.prescription_item_id || item.prescriptionItem?.id) === (s.prescription_item_id || s.prescriptionItem?.id)
+        );
+        if (isSameRound && !alreadyHasMed) {
+          patientUpcoming.push(s);
+        }
+      }
+    });
+
+  const upcomingList = Array.from(upcomingByPatient.values()).flat().sort(
+    (a, b) => new Date(a.scheduled_time) - new Date(b.scheduled_time)
+  );
 
   const completedTodayList = schedules.filter(s =>
     s.status === 'completed' &&
@@ -99,9 +125,9 @@ export default function MedMonitoring() {
     case 'all':
       currentTabList = schedules;
       break;
-    case 'all_pending':
+    case 'upcoming':
     default:
-      currentTabList = allPendingList;
+      currentTabList = upcomingList;
       break;
   }
 
@@ -205,9 +231,9 @@ export default function MedMonitoring() {
           </div>
         </div>
 
-        {/* All Pending Card */}
+        {/* Upcoming Doses Card */}
         <div
-          onClick={() => setActiveTab('all_pending')}
+          onClick={() => setActiveTab('upcoming')}
           className="id-card hover-card"
           style={{
             padding: '20px',
@@ -216,8 +242,8 @@ export default function MedMonitoring() {
             alignItems: 'center',
             gap: 16,
             cursor: 'pointer',
-            borderColor: activeTab === 'all_pending' ? '#3b82f6' : '#e2e8f0',
-            background: activeTab === 'all_pending' ? '#eff6ff' : '#ffffff'
+            borderColor: activeTab === 'upcoming' ? '#3b82f6' : '#e2e8f0',
+            background: activeTab === 'upcoming' ? '#eff6ff' : '#ffffff'
           }}
         >
           <div style={{
@@ -234,12 +260,12 @@ export default function MedMonitoring() {
             <Pill size={24} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Pending Doses</div>
+            <div style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Upcoming Doses</div>
             <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
-              {allPendingList.length}
+              {upcomingList.length}
             </div>
             <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 2 }}>
-              Awaiting administration
+              Nearest dose per patient
             </div>
           </div>
         </div>
@@ -286,26 +312,24 @@ export default function MedMonitoring() {
 
       {/* ── Main Monitoring Card ── */}
       <div className="id-card">
-        {/* Card Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 20 }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Activity size={22} color="#0284c7" />
-              Medication Schedule Monitoring
-              <span style={{
-                background: '#e0f2fe',
-                color: '#0369a1',
-                padding: '3px 10px',
-                borderRadius: 9999,
-                fontSize: '0.78rem',
-                fontWeight: 700
-              }}>
-                {filtered.length} {filtered.length === 1 ? 'Schedule' : 'Schedules'}
-              </span>
-            </h3>
-            <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.88rem' }}>
-              Track scheduled administration times, overdue alerts, and delivery confirmations
-            </p>
+        {/* Tab Navigation Row & Refresh */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+          <div className="id-tabs-row" style={{ margin: 0 }}>
+            {[
+              { id: 'upcoming', label: `Upcoming (${upcomingList.length})` },
+              { id: 'overdue', label: `Overdue (${overdueList.length})` },
+              { id: 'due_soon', label: `Due Soon (${dueSoonList.length})` },
+              { id: 'completed', label: `Completed Today (${completedTodayList.length})` },
+              { id: 'all', label: `All Schedules (${schedules.length})` },
+            ].map(tab => (
+              <button
+                key={tab.id}
+                className={`id-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
           <button
@@ -315,38 +339,20 @@ export default function MedMonitoring() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
-              padding: '8px 14px',
+              padding: '9px 14px',
               borderRadius: 8,
               border: '1px solid #e2e8f0',
               background: '#fff',
               fontSize: '0.85rem',
               fontWeight: 600,
               color: '#475569',
-              cursor: refreshing ? 'not-allowed' : 'pointer'
+              cursor: refreshing ? 'not-allowed' : 'pointer',
+              flexShrink: 0
             }}
           >
             <RefreshCw size={14} className={refreshing ? 'spin-icon' : ''} />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
-        </div>
-
-        {/* Tab Navigation Row */}
-        <div className="id-tabs-row" style={{ marginBottom: 20 }}>
-          {[
-            { id: 'all_pending', label: `Pending (${allPendingList.length})` },
-            { id: 'overdue', label: `Overdue (${overdueList.length})` },
-            { id: 'due_soon', label: `Due Soon (${dueSoonList.length})` },
-            { id: 'completed', label: `Completed Today (${completedTodayList.length})` },
-            { id: 'all', label: `All Schedules (${schedules.length})` },
-          ].map(tab => (
-            <button
-              key={tab.id}
-              className={`id-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
         </div>
 
         {/* Filter & Search Toolbar */}
@@ -422,8 +428,10 @@ export default function MedMonitoring() {
                 {activeTab === 'overdue'
                   ? 'All Clear! No Overdue Medications'
                   : activeTab === 'due_soon'
-                  ? 'No Medications Due in the Next Hour'
-                  : 'No Medications Found'}
+                    ? 'No Medications Due in the Next Hour'
+                    : activeTab === 'upcoming'
+                      ? 'No Upcoming Medications Found'
+                      : 'No Medications Found'}
               </h4>
               <p style={{ color: '#64748b', margin: 0, fontSize: '0.88rem' }}>
                 {search || selectedPatientFilter

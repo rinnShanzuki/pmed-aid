@@ -52,3 +52,17 @@ exports.update = async (req, res, next) => {
     res.json({ success: true, data: room });
   } catch (error) { next(error); }
 };
+
+exports.delete = async (req, res, next) => {
+  try {
+    const room = await Room.findByPk(req.params.id);
+    if (!room) return res.status(404).json({ success: false, message: 'Room not found.' });
+
+    if (room.is_occupied) {
+      return res.status(400).json({ success: false, message: 'Cannot delete an occupied room.' });
+    }
+
+    await room.destroy();
+    res.json({ success: true, message: 'Room deleted successfully.' });
+  } catch (error) { next(error); }
+};

@@ -2,11 +2,14 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { Search, Eye, Users } from 'lucide-react';
+import Pagination from '../../components/common/Pagination';
 
 export default function PatientManagement() {
   const [patients, setPatients] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 7;
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -23,22 +26,35 @@ export default function PatientManagement() {
     fetchPatients();
   }, [search]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
   function getInitials(p) {
     return `${p.first_name?.[0] || ''}${p.last_name?.[0] || ''}`.toUpperCase();
   }
 
   function getStatusBadge(type) {
-    switch (type) {
+    const val = (type || '').toLowerCase();
+    switch (val) {
       case 'admitted':
-        return <span style={{ background: '#dcfce7', color: '#16a34a', padding: '4px 8px', borderRadius: 12, fontSize: '0.75rem', fontWeight: 600 }}>Admitted</span>;
+        return <span className="badge active">Admitted</span>;
       case 'pending_admission':
-        return <span style={{ background: '#dbeafe', color: '#2563eb', padding: '4px 8px', borderRadius: 12, fontSize: '0.75rem', fontWeight: 600 }}>Pending Admission</span>;
+        return <span className="badge pending">Pending Admission</span>;
       case 'outpatient':
-        return <span style={{ background: '#fef3c7', color: '#d97706', padding: '4px 8px', borderRadius: 12, fontSize: '0.75rem', fontWeight: 600 }}>Outpatient</span>;
+        return <span className="badge outpatient">Outpatient</span>;
+      case 'discharged':
+        return <span className="badge discharged">Discharged</span>;
       default:
-        return <span style={{ background: '#f1f5f9', color: '#64748b', padding: '4px 8px', borderRadius: 12, fontSize: '0.75rem', fontWeight: 600 }}>None</span>;
+        return <span className="badge outpatient">Outpatient</span>;
     }
   }
+
+  const totalItems = patients.length;
+  const paginatedPatients = patients.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   return (
     <>
@@ -74,7 +90,7 @@ export default function PatientManagement() {
             ) : patients.length === 0 ? (
               <tr><td colSpan="6" style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>No patients found</td></tr>
             ) : (
-              patients.map((p) => (
+              paginatedPatients.map((p) => (
                 <tr key={p.id}>
                   <td>
                     <div className="user-cell">
@@ -105,9 +121,15 @@ export default function PatientManagement() {
             )}
           </tbody>
         </table>
+
+        <Pagination
+          currentPage={currentPage}
+          totalItems={totalItems}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          itemName="patients"
+        />
       </div>
-
-
     </>
   );
 }

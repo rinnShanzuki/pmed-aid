@@ -2,17 +2,27 @@
 .patient-record-container {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  background-color: #f8fafc;
+  gap: 20px;
+  background-color: transparent;
+  min-height: 100%;
+}
+
+/* ─── Patient Header Card ─── */
+.pr-header-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
 }
 
 .pr-header {
-  padding: 20px 32px;
-  background: white;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 20px 28px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 
 .pr-header-left {
@@ -25,8 +35,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 10px;
   border: 1px solid #e2e8f0;
   background: #f8fafc;
@@ -42,83 +52,182 @@
   border-color: #cbd5e1;
 }
 
+.pr-avatar-initials {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 700;
+  font-size: 1.05rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #bfdbfe;
+  flex-shrink: 0;
+}
+
 .pr-patient-name {
   margin: 0 0 4px 0;
   color: #0f172a;
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .pr-patient-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   color: #64748b;
-  font-size: 0.875rem;
+  font-size: 0.86rem;
 }
 
 .pr-patient-meta .dot {
   color: #cbd5e1;
 }
 
-.pr-body {
-  display: flex;
-  flex: 1;
-  overflow: hidden;
-}
-
-.pr-sidebar {
-  width: 280px;
-  background: white;
-  border-right: 1px solid #e2e8f0;
-  padding: 24px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-}
-
-.pr-tab-btn {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border: none;
-  background: transparent;
-  width: 100%;
-  text-align: left;
-  border-radius: 8px;
-  color: #64748b;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  font-size: 0.95rem;
-}
-
-.pr-tab-btn:hover {
+.pr-meta-chip {
   background: #f1f5f9;
-  color: #0f172a;
-}
-
-.pr-tab-btn.active {
-  background: #eff6ff;
-  color: #3b82f6;
+  color: #334155;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
-.pr-content {
-  flex: 1;
-  padding: 32px;
-  overflow-y: auto;
+.pr-type-badge {
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.pr-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pr-sort-select {
+  padding: 9px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  outline: none;
+  background: #fff;
+  color: #0f172a;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.pr-sort-select:hover,
+.pr-sort-select:focus {
+  border-color: #3b82f6;
+}
+
+/* ─── Top Horizontal Tab Navigation Strip ─── */
+.pr-tabs-bar {
+  background: #f8fafc;
+  border-top: 1px solid #f1f5f9;
+  padding: 8px 16px;
+}
+
+.pr-tabs-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+  scroll-behavior: smooth;
+  scrollbar-width: none; /* Hide scrollbar for clean UI */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+.pr-tabs-scroll::-webkit-scrollbar {
+  display: none; /* Chrome/Safari/Edge */
+}
+
+.pr-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+  height: 38px;
+  box-sizing: border-box;
+}
+
+.pr-tab-btn svg {
+  flex-shrink: 0;
+  display: block;
+}
+
+.pr-tab-btn span {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  margin-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: middle;
+  pointer-events: none;
+  transition: max-width 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease, margin-left 0.22s ease;
+}
+
+.pr-tab-btn:hover {
+  background: #edf2f7;
+  color: #0f172a;
+  padding: 8px 14px;
+}
+
+.pr-tab-btn:hover span,
+.pr-tab-btn.active span {
+  max-width: 180px;
+  opacity: 1;
+  margin-left: 8px;
+}
+
+.pr-tab-btn.active {
+  background: #ffffff;
+  color: #2563eb;
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  font-weight: 700;
+  padding: 8px 14px;
+}
+
+.pr-tab-btn.active svg {
+  color: #2563eb;
+}
+
+/* ─── Main Content Area (Full Width) ─── */
+.pr-content-full {
+  width: 100%;
 }
 
 .pr-content-card {
   background: white;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1px solid #e2e8f0;
   padding: 32px;
-  min-height: 100%;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
 .pr-section-title {
@@ -309,4 +418,56 @@
   margin: 0;
   color: #475569;
   font-size: 0.95rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PATIENT RECORD DARK THEME OVERRIDES
+   ═══════════════════════════════════════════════════════════════════ */
+[data-theme="dark"] .pr-header-card,
+[data-theme="dark"] .pr-card,
+[data-theme="dark"] .pr-timeline-card,
+[data-theme="dark"] .pr-vitals-card {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .pr-back-icon {
+  background: #162035 !important;
+  border-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .pr-back-icon:hover {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .pr-patient-name,
+[data-theme="dark"] .timeline-content h4,
+[data-theme="dark"] .pr-card h3 {
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .pr-patient-meta,
+[data-theme="dark"] .timeline-date {
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .pr-meta-chip {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .timeline-content {
+  background: #162035 !important;
+  border-color: #1e293b !important;
+}
+
+[data-theme="dark"] .timeline-content p {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .timeline-icon {
+  box-shadow: 0 0 0 4px #0f172a !important;
 }

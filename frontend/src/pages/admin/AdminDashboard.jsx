@@ -1,17 +1,19 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import {
   Users, Stethoscope, HeartPulse, Activity,
-  TrendingUp, CalendarDays, FileText
+  TrendingUp, CalendarDays, FileText, ArrowUpRight
 } from 'lucide-react';
 import {
-  LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
+  AreaChart, Area, LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
 
 const PIE_COLORS = ['#22c55e', '#3b82f6', '#f43f5e'];
 
 export default function AdminDashboard() {
+  const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [admissionView, setAdmissionView] = useState('monthly'); // 'daily', 'weekly', 'monthly'
@@ -112,17 +114,39 @@ export default function AdminDashboard() {
             Monthly Medication Adherence Trend
           </h3>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={stats?.adherenceTrend || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-              <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+            <AreaChart data={stats?.adherenceTrend || []} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <defs>
+                <linearGradient id="adminAdherenceGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(226, 232, 240, 0.6)" vertical={false} />
+              <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} dy={6} />
               <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(val) => `${val}%`} />
               <Tooltip
-                contentStyle={{ background: '#0f172a', border: 'none', borderRadius: 8, color: '#f8fafc' }}
-                itemStyle={{ color: '#38bdf8' }}
-                formatter={(val) => [`${val}%`, 'Adherence']}
+                contentStyle={{
+                  background: 'rgba(255, 255, 255, 0.94)',
+                  backdropFilter: 'blur(12px)',
+                  border: '1px solid rgba(226, 232, 240, 0.9)',
+                  borderRadius: 10,
+                  boxShadow: '0 10px 25px -4px rgba(15, 23, 42, 0.1)',
+                  padding: '10px 14px'
+                }}
+                itemStyle={{ color: '#2563eb' }}
+                formatter={(val) => [`${val}%`, 'Adherence Rate']}
               />
-              <Line type="monotone" dataKey="rate" stroke="#3b82f6" strokeWidth={3} dot={{ fill: '#3b82f6', r: 5, strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 7 }} />
-            </LineChart>
+              <Area
+                type="monotone"
+                dataKey="rate"
+                stroke="#3b82f6"
+                strokeWidth={3}
+                fillOpacity={1}
+                fill="url(#adminAdherenceGradient)"
+                dot={{ fill: '#3b82f6', r: 4, strokeWidth: 2, stroke: '#fff' }}
+                activeDot={{ r: 6, fill: '#3b82f6', strokeWidth: 2, stroke: '#fff' }}
+              />
+            </AreaChart>
           </ResponsiveContainer>
         </div>
 
@@ -159,54 +183,79 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* 3. Patient Admission Trend */}
+        {/* 3. Patient Traffic Trend (OPD & Admissions) */}
         <div className="chart-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <h3 style={{ margin: 0 }}>
-              <CalendarDays size={16} style={{ display: 'inline', marginRight: 8, verticalAlign: 'text-bottom' }} />
-              Patient Admission Trend
-            </h3>
-            <div style={{ display: 'flex', gap: 8, background: '#f1f5f9', padding: 4, borderRadius: 8 }}>
-              {['daily', 'weekly', 'monthly'].map(view => (
-                <button
-                  key={view}
-                  onClick={() => setAdmissionView(view)}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: 6,
-                    border: 'none',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    background: admissionView === view ? '#fff' : 'transparent',
-                    color: admissionView === view ? '#0f172a' : '#64748b',
-                    boxShadow: admissionView === view ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                    textTransform: 'capitalize',
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  {view}
-                </button>
-              ))}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <h3 style={{ margin: 0 }}>
+                <CalendarDays size={16} style={{ display: 'inline', marginRight: 8, verticalAlign: 'text-bottom' }} />
+                Hospital Patient Traffic Trend
+              </h3>
+              <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                Comparing Outpatient (OPD) Consultations vs. Inpatient Admissions
+              </p>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button
+                onClick={() => navigate('/admin/reports')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#3b82f6',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}
+              >
+                In-Depth Reports <ArrowUpRight size={14} />
+              </button>
+              <div style={{ display: 'flex', gap: 6, background: 'var(--search-box-bg, #f1f5f9)', padding: 4, borderRadius: 8, border: '1px solid var(--admin-card-border, transparent)' }}>
+                {['daily', 'weekly', 'monthly'].map(view => (
+                  <button
+                    key={view}
+                    onClick={() => setAdmissionView(view)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      border: 'none',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      background: admissionView === view ? 'var(--admin-card-bg, #fff)' : 'transparent',
+                      color: admissionView === view ? 'var(--admin-accent, #0f172a)' : 'var(--admin-text-muted, #64748b)',
+                      boxShadow: admissionView === view ? '0 1px 3px rgba(0,0,0,0.2)' : 'none',
+                      textTransform: 'capitalize',
+                      transition: 'all 0.2s'
+                    }}
+                  >
+                    {view}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
           
           <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={stats?.admissionTrend?.[admissionView] || []} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+            <BarChart data={stats?.patientInflowTrend?.[admissionView] || stats?.admissionTrend?.[admissionView] || []} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
               <Tooltip
-                cursor={{ fill: '#f8fafc' }}
-                contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
+                cursor={{ fill: 'rgba(248, 250, 252, 0.5)' }}
+                contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 8, fontSize: '0.82rem', color: '#f8fafc' }}
               />
-              <Bar dataKey="value" name="Admissions" fill="#6366f1" radius={[6, 6, 0, 0]} maxBarSize={60} />
+              <Legend verticalAlign="top" align="right" height={28} iconType="circle" wrapperStyle={{ fontSize: '0.78rem' }} />
+              <Bar dataKey="consultations" name="Outpatient (OPD)" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={32} />
+              <Bar dataKey="admissions" name="Inpatient Admissions" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={32} />
             </BarChart>
           </ResponsiveContainer>
         </div>
 
         {/* 4. Medication Adherence Rate (Moved from KPI) */}
-        <div className="chart-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <div className="chart-card" style={{ display: 'flex', flexDirection: 'column' }}>
           <h3 style={{ marginBottom: '8px' }}>
             <TrendingUp size={16} style={{ display: 'inline', marginRight: 8, verticalAlign: 'text-bottom' }} />
             Overall Medication Adherence
@@ -214,22 +263,24 @@ export default function AdminDashboard() {
           <p style={{ margin: '0 0 24px 0', fontSize: '0.85rem', color: '#64748b' }}>
             Current tracking of patient adherence percentage.
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-            <div style={{ fontSize: '3.5rem', fontWeight: 800, color: '#1e293b' }}>
-              {stats?.adherenceRate ?? 0}%
-            </div>
-            <div style={{ flex: 1, height: 120 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={stats?.adherenceTrend || []}>
-                  <Line type="monotone" dataKey="rate" stroke="#a855f7" strokeWidth={3} dot={{ fill: '#a855f7', r: 4 }} />
-                  <YAxis domain={['dataMin - 10', 100]} hide />
-                  <Tooltip
-                    contentStyle={{ background: '#0f172a', border: 'none', borderRadius: 8, color: '#f8fafc' }}
-                    itemStyle={{ color: '#c084fc' }}
-                    formatter={(val) => [`${val}%`, 'Adherence']}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '24px', width: '100%' }}>
+              <div style={{ flexShrink: 0, fontSize: '3.5rem', fontWeight: 800, color: 'var(--admin-text, #1e293b)' }}>
+                {stats?.adherenceRate ?? 0}%
+              </div>
+              <div style={{ flex: '0 1 60%', minWidth: 0, height: 120 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={stats?.adherenceTrend || []}>
+                    <Line type="monotone" dataKey="rate" stroke="#a855f7" strokeWidth={3} dot={{ fill: '#a855f7', r: 4 }} />
+                    <YAxis domain={['dataMin - 10', 100]} hide />
+                    <Tooltip
+                      contentStyle={{ background: '#0f172a', border: 'none', borderRadius: 8, color: '#f8fafc' }}
+                      itemStyle={{ color: '#c084fc' }}
+                      formatter={(val) => [`${val}%`, 'Adherence']}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
         </div>

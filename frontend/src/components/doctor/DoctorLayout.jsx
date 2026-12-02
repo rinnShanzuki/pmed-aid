@@ -10,13 +10,14 @@ import {
   X
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
+import ThemeToggle from '../common/ThemeToggle';
 import { useAuth } from '../../hooks/useAuth';
 import '../../styles/admin.css';
 import '../../styles/doctor.css';
 import '../../styles/infoDesk.css';
 
 export default function DoctorLayout() {
-  const { user, logout } = useAuth();
+  const { user, requestLogout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -38,9 +39,8 @@ export default function DoctorLayout() {
     setIsSidebarOpen(false);
   }, [location.pathname]);
 
-  const handleLogout = async () => {
-    navigate('/login', { replace: true, state: {} });
-    await logout();
+  const handleLogout = () => {
+    requestLogout();
   };
 
   const navItems = [
@@ -147,6 +147,7 @@ export default function DoctorLayout() {
             <h2 style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--admin-text)' }}>{getPageTitle()}</h2>
           </div>
           <div className="admin-topbar-right">
+            <ThemeToggle />
             <NotificationBell />
             <button className="topbar-icon-btn logout" onClick={handleLogout} title="Log Out">
               <LogOut size={18} />

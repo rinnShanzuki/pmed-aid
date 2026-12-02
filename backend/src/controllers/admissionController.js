@@ -1,4 +1,4 @@
-const { Admission, Patient, Room, User, QrCode, AuditLog, Prescription, Consultation } = require('../models');
+const { Admission, Patient, Room, User, QrCode, AuditLog, Prescription, Consultation, MedicationSchedule } = require('../models');
 const { validationResult } = require('express-validator');
 const { notifyInfoDesk } = require('../utils/notificationHelper');
 const { getIo } = require('../socket');
@@ -8,7 +8,13 @@ exports.create = async (req, res, next) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(400).json({ success: false, errors: errors.array() });
 
-    const { patient_id, room_id, attending_doctor_id, assigned_nurse_id, notes, consultation_id, treatment_plan, progress_notes, nurse_notes, final_diagnosis, condition_at_discharge, discharge_summary, discharge_assessment, follow_up_date, follow_up_instructions } = req.body;
+    const { 
+      patient_id, room_id, attending_doctor_id, assigned_nurse_id, notes, consultation_id, 
+      treatment_plan, progress_notes, nurse_notes, final_diagnosis, condition_at_discharge, 
+      discharge_summary, discharge_assessment, follow_up_date, follow_up_instructions,
+      occupation, place_of_birth, religion, nationality, next_of_kin, relationship, emergency_contact_address,
+      category_of_patient
+    } = req.body;
 
     const room = await Room.findByPk(room_id);
     if (!room) return res.status(404).json({ success: false, message: 'Room not found.' });
@@ -22,7 +28,7 @@ exports.create = async (req, res, next) => {
       admitted_by: req.user.id,
       attending_doctor_id,
       assigned_nurse_id: assigned_nurse_id || null,
-      admission_date: new Date(),
+      admission_date: req.body.admission_date || new Date(),
       notes,
       treatment_plan,
       progress_notes,
@@ -32,13 +38,24 @@ exports.create = async (req, res, next) => {
       discharge_summary,
       discharge_assessment,
       follow_up_date,
-      follow_up_instructions
+      follow_up_instructions,
+      occupation: occupation || null,
+      place_of_birth: place_of_birth || null,
+      religion: religion || null,
+      nationality: nationality || 'Filipino',
+      next_of_kin: next_of_kin || null,
+      relationship: relationship || null,
+      emergency_contact_address: emergency_contact_address || null,
+      category_of_patient: category_of_patient || null
     });
 
     if (consultation_id) {
       const consultation = await Consultation.findByPk(consultation_id);
       if (consultation) {
         await consultation.update({ admission_id: admission.id, status: 'admitted' });
+        if (consultation.diagnosis) {
+          await admission.update({ diagnosis: consultation.diagnosis });
+        }
       }
 
       // Link any prescriptions created during this consultation to the new admission
@@ -46,10 +63,52 @@ exports.create = async (req, res, next) => {
         { admission_id: admission.id },
         { where: { consultation_id } }
       );
+
+      // Create the initial Inpatient Ward consultation for the assigned attending doctor
+      await Consultation.create({
+        patient_id,
+        doctor_id: attending_doctor_id,
+        admission_id: admission.id,
+        referring_doctor_id: consultation ? consultation.doctor_id : null,
+        consultation_type: 'inpatient_followup',
+        admitting_diagnosis: consultation?.diagnosis || null,
+        status: 'waiting',
+        notes: 'Patient admitted from OPD. Awaiting initial inpatient ward consultation.'
+      });
+    } else {
+      // Direct Admission (no prior OPD consultation)
+      await Consultation.create({
+        patient_id,
+        doctor_id: attending_doctor_id,
+        admission_id: admission.id,
+        consultation_type: 'inpatient_initial',
+        status: 'waiting',
+        notes: notes || 'Direct admission to room. Initial inpatient assessment required.'
+      });
     }
 
-    // Update patient status
-    await Patient.update({ patient_type: 'admitted' }, { where: { id: patient_id } });
+    // Link any unlinked in-hospital prescriptions and schedules for this patient
+    await Prescription.update(
+      { admission_id: admission.id },
+      { where: { patient_id, admission_id: null, type: 'in_hospital' } }
+    );
+    await MedicationSchedule.update(
+      { admission_id: admission.id },
+      { where: { patient_id, admission_id: null } }
+    );
+
+    // Update patient status and demographic admission details
+    await Patient.update({ 
+      patient_type: 'admitted',
+      ...(occupation && { occupation }),
+      ...(place_of_birth && { place_of_birth }),
+      ...(religion && { religion }),
+      ...(nationality && { nationality }),
+      ...(next_of_kin && { next_of_kin }),
+      ...(relationship && { relationship }),
+      ...(emergency_contact_address && { emergency_contact_address }),
+      ...(category_of_patient && { category_of_patient }),
+    }, { where: { id: patient_id } });
 
     // Auto-generate in-hospital QR code
     await QrCode.create({ patient_id, admission_id: admission.id, type: 'in_hospital' });
@@ -71,14 +130,14 @@ exports.create = async (req, res, next) => {
         { model: User, as: 'dischargeRequestedBy', attributes: ['id', 'first_name', 'last_name'] },
       ],
     });
-    
+
     // Emit real-time event
     const io = getIo();
     io.emit('admission:created', {
       admission: full,
       timestamp: new Date()
     });
-    
+
     res.status(201).json({ success: true, data: full });
   } catch (error) { next(error); }
 };
@@ -90,7 +149,7 @@ exports.getAll = async (req, res, next) => {
       if (req.query.status === 'awaiting_discharge') {
         where.status = 'admitted';
         where.discharge_requested = true;
-      } else if (req.query.status === 'admitted') {
+      } else if (req.query.status === 'admitted_only') {
         where.status = 'admitted';
         where.discharge_requested = false;
       } else {
@@ -189,13 +248,13 @@ exports.discharge = async (req, res, next) => {
     if (!admission) return res.status(404).json({ success: false, message: 'Admission not found.' });
     if (admission.status === 'discharged') return res.status(400).json({ success: false, message: 'Patient already discharged.' });
 
-    await admission.update({ status: 'discharged', discharge_date: new Date() });
+    await admission.update({ status: 'discharged', discharge_requested: false, discharge_date: new Date() });
 
     // Free the room
     await Room.update({ is_occupied: false }, { where: { id: admission.room_id } });
 
-    // Update patient status
-    await Patient.update({ patient_type: 'none' }, { where: { id: admission.patient_id } });
+    // Update patient status to discharged
+    await Patient.update({ patient_type: 'discharged' }, { where: { id: admission.patient_id } });
 
     const dischargePrescription = await Prescription.findOne({
       where: {

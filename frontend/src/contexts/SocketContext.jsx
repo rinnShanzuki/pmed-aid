@@ -23,7 +23,7 @@ export const SocketProvider = ({ children }) => {
       return null;
     };
 
-    const token = getCookie('token') || localStorage.getItem('token');
+    const token = getCookie('token') || sessionStorage.getItem('token') || localStorage.getItem('token');
 
     if (!token) return;
 

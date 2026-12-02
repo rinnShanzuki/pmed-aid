@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { Search, Plus, Pencil, X, UserPlus, Eye, Power, PowerOff } from 'lucide-react';
+import Pagination from '../../components/common/Pagination';
 
 const INITIAL_FORM = {
   first_name: '', last_name: '', date_of_birth: '', gender: 'male',
-  civil_status: 'single', contact_number: '', address: '', emergency_contact_name: '',
-  emergency_contact_number: '', blood_type: '', allergies: ''
+  civil_status: 'single', contact_number: '', address: ''
 };
 
 
@@ -31,6 +31,12 @@ export default function PatientRegistration() {
   const [sortOption, setSortOption] = useState('recent-old');
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter, sortOption]);
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
   const [editId, setEditId] = useState(null);
@@ -52,9 +58,7 @@ export default function PatientRegistration() {
       first_name: p.first_name, last_name: p.last_name,
       date_of_birth: p.date_of_birth?.split('T')[0] || '',
       gender: p.gender, civil_status: p.civil_status || 'single', contact_number: p.contact_number,
-      address: p.address || '', emergency_contact_name: p.emergency_contact_name || '',
-      emergency_contact_number: p.emergency_contact_number || '',
-      blood_type: p.blood_type || '', allergies: p.allergies || ''
+      address: p.address || ''
     });
     setEditId(p.id); setError(''); setModal('edit');
   }
@@ -104,6 +108,12 @@ export default function PatientRegistration() {
     }
   });
 
+  const totalItems = sortedPatients.length;
+  const paginatedItems = sortedPatients.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
   return (
     <>
       {success && <div style={{ padding: '12px 16px', background: '#dcfce7', color: '#166534', borderRadius: 8, marginBottom: 16, fontWeight: 600 }}>{success}</div>}
@@ -142,40 +152,39 @@ export default function PatientRegistration() {
           </select>
         </div>
 
-        <div className="id-table-container">
-          <table className="id-table">
-            <thead>
-              <tr>
-                <th>Patient</th>
-                <th>Age/DOB</th>
-                <th>Gender</th>
-                <th>Contact</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan="6" style={{ textAlign: 'center', padding: 48, color: '#64748b' }}>Loading patients...</td></tr>
-              ) : sortedPatients.length === 0 ? (
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: 56, color: '#64748b' }}>
+            Loading patients...
+          </div>
+        ) : sortedPatients.length === 0 ? (
+          <div className="id-empty-state">
+            <div className="id-empty-icon-wrap">
+              <UserPlus size={28} />
+            </div>
+            <h4 className="id-empty-title">
+              {search || statusFilter !== 'all' ? 'No Matching Patients' : 'No Patients Registered'}
+            </h4>
+            <p className="id-empty-subtitle">
+              {search || statusFilter !== 'all'
+                ? 'No patient records match your current search query or status filter.'
+                : 'Patients registered into the system will be indexed here.'}
+            </p>
+          </div>
+        ) : (
+          <div className="id-table-container">
+            <table className="id-table">
+              <thead>
                 <tr>
-                  <td colSpan="6" style={{ padding: 0 }}>
-                    <div className="id-empty-state">
-                      <div className="id-empty-icon-wrap">
-                        <UserPlus size={28} />
-                      </div>
-                      <h4 className="id-empty-title">
-                        {search || statusFilter !== 'all' ? 'No Matching Patients' : 'No Patients Registered'}
-                      </h4>
-                      <p className="id-empty-subtitle">
-                        {search || statusFilter !== 'all'
-                          ? 'No patient records match your current search query or status filter.'
-                          : 'Patients registered into the system will be indexed here.'}
-                      </p>
-                    </div>
-                  </td>
+                  <th>Patient</th>
+                  <th>Age/DOB</th>
+                  <th>Gender</th>
+                  <th>Contact</th>
+                  <th>Status</th>
+                  <th>Actions</th>
                 </tr>
-              ) : sortedPatients.map(p => (
+              </thead>
+              <tbody>
+                {paginatedItems.map(p => (
                 <tr key={p.id}>
                   <td><strong>{p.first_name} {p.last_name}</strong></td>
                   <td>{p.age ? `${p.age} yrs` : p.date_of_birth}</td>
@@ -202,15 +211,23 @@ export default function PatientRegistration() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={totalItems}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            itemName="patients"
+          />
         </div>
+      )}
       </div>
 
       {modal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }} onClick={() => setModal(null)}>
-          <div style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 640, maxHeight: '90vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid #f1f5f9' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }} onClick={() => setModal(null)}>
+          <div className="pmed-modal" style={{ background: 'var(--modal-bg, #fff)', color: 'var(--text-main, #0f172a)', borderRadius: 16, width: '100%', maxWidth: 640, maxHeight: '90vh', overflow: 'auto', border: '1px solid var(--modal-border, rgba(226, 232, 240, 0.8))', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.4)' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid var(--divider-color, #f1f5f9)' }}>
               <h3 style={{ margin: 0 }}>Edit Patient</h3>
-              <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
+              <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}><X size={20} /></button>
             </div>
             <form onSubmit={handleSubmit}>
               <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -237,19 +254,10 @@ export default function PatientRegistration() {
                       <option value="single">Single</option><option value="married">Married</option><option value="divorced">Divorced</option><option value="widowed">Widowed</option>
                     </select></div>
                   <div><label style={lbl}>Contact Number</label><input style={inp} value={form.contact_number} onChange={e => setForm({ ...form, contact_number: e.target.value })} /></div>
-                  <div><label style={lbl}>Blood Type</label>
-                    <select style={inp} value={form.blood_type} onChange={e => setForm({ ...form, blood_type: e.target.value })}>
-                      <option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
-                    </select></div>
                 </div>
                 <div><label style={lbl}>Address</label><input style={inp} value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} /></div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  <div><label style={lbl}>Emergency Contact Name</label><input style={inp} value={form.emergency_contact_name} onChange={e => setForm({ ...form, emergency_contact_name: e.target.value })} /></div>
-                  <div><label style={lbl}>Emergency Contact Number</label><input style={inp} value={form.emergency_contact_number} onChange={e => setForm({ ...form, emergency_contact_number: e.target.value })} /></div>
-                </div>
-                <div><label style={lbl}>Allergies</label><textarea style={{ ...inp, minHeight: 60 }} value={form.allergies} onChange={e => setForm({ ...form, allergies: e.target.value })} /></div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 24px', borderTop: '1px solid #f1f5f9' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 24px', borderTop: '1px solid var(--divider-color, #f1f5f9)' }}>
                 <button type="button" className="action-btn outline" onClick={() => setModal(null)}>Cancel</button>
                 <button type="submit" className="action-btn primary">Save Changes</button>
               </div>
@@ -261,5 +269,5 @@ export default function PatientRegistration() {
   );
 }
 
-const lbl = { display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: 6 };
-const inp = { width: '100%', padding: '10px 14px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: '0.9rem', boxSizing: 'border-box' };
+const lbl = { display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--label-color, #475569)', marginBottom: 6 };
+const inp = { width: '100%', padding: '10px 14px', border: '1px solid var(--input-border, #e2e8f0)', borderRadius: 8, fontSize: '0.9rem', boxSizing: 'border-box', background: 'var(--input-bg, #fff)', color: 'var(--text-main, #0f172a)' };

@@ -48,6 +48,11 @@ Consultation.belongsTo(User, { foreignKey: 'doctor_id', as: 'doctor' });
 // Consultation ↔ Admission
 Consultation.belongsTo(Admission, { foreignKey: 'admission_id', as: 'admission', onDelete: 'SET NULL' });
 Admission.hasOne(Consultation, { foreignKey: 'admission_id', as: 'consultation' });
+Admission.hasMany(Consultation, { foreignKey: 'admission_id', as: 'consultations' });
+
+// User (Referring Doctor) ↔ Consultation
+User.hasMany(Consultation, { foreignKey: 'referring_doctor_id', as: 'referredConsultations' });
+Consultation.belongsTo(User, { foreignKey: 'referring_doctor_id', as: 'referringDoctor' });
 
 // Consultation ↔ Prescription
 Consultation.hasMany(Prescription, { foreignKey: 'consultation_id', as: 'prescriptions', onDelete: 'CASCADE' });

@@ -1,5 +1,8 @@
 /* PMed-Aid v1.0.4 - Sidebar scroll lock update */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import './styles/glassmorphism.css';
+@import './styles/dark-mode.css';
+@import './styles/forms.css';
 
 body::after {
   content: "v1.0.4";

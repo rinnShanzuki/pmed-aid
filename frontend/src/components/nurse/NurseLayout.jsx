@@ -10,13 +10,14 @@ import {
   X
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
+import ThemeToggle from '../common/ThemeToggle';
 import { useAuth } from '../../hooks/useAuth';
 import '../../styles/admin.css';
 import '../../styles/nurse.css';
 import '../../styles/infoDesk.css';
 
 export default function NurseLayout() {
-  const { user, logout } = useAuth();
+  const { user, requestLogout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -42,16 +43,15 @@ export default function NurseLayout() {
     }
   };
 
-  const handleLogout = async () => {
-    navigate('/login', { replace: true, state: {} });
-    await logout();
+  const handleLogout = () => {
+    requestLogout();
   };
 
   const navItems = [
-    { path: '/nurse', label: 'Nurse Dashboard', icon: LayoutDashboard, exact: true },
-    { path: '/nurse/scanner', label: 'QR Scanner', icon: ScanLine },
-    { path: '/nurse/patients', label: 'Patient Monitoring', icon: Users },
-    { path: '/nurse/monitoring', label: 'Medication Schedule Monitoring', icon: Activity },
+    { path: '/nurse', label: 'Nurse Dashboard', mobileLabel: 'Home', icon: LayoutDashboard, exact: true },
+    { path: '/nurse/patients', label: 'Patient Monitoring', mobileLabel: 'Patients', icon: Users },
+    { path: '/nurse/monitoring', label: 'Medication Schedule Monitoring', mobileLabel: 'Meds', icon: Activity },
+    { path: '/nurse/scanner', label: 'QR Scanner', mobileLabel: 'Scan', icon: ScanLine },
   ];
 
   const getPageTitle = () => {
@@ -158,7 +158,7 @@ export default function NurseLayout() {
             >
               <Menu size={20} />
             </button>
-            <h2 style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--admin-text)' }}>{getPageTitle()}</h2>
+            <h2 className="nurse-topbar-title" style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--admin-text)' }}>{getPageTitle()}</h2>
           </div>
           <div className="admin-topbar-right">
             {deferredPrompt && (
@@ -166,6 +166,7 @@ export default function NurseLayout() {
                 <LayoutDashboard size={18} />
               </button>
             )}
+            <ThemeToggle />
             <NotificationBell />
             <button className="topbar-icon-btn logout" onClick={handleLogout} title="Log Out">
               <LogOut size={18} />
@@ -177,6 +178,24 @@ export default function NurseLayout() {
           <Outlet />
         </div>
       </main>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="nurse-bottom-nav">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.exact}
+              className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
+            >
+              <Icon size={20} />
+              <span>{item.mobileLabel}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
     </div>
   );
 }

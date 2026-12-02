@@ -209,15 +209,32 @@
   /* Hide user name, keep avatar */
   .user-info { display: none; }
 
-  /* Stack stat cards */
+  /* 2x2 compact stat cards on mobile */
   .patient-stat-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    margin-bottom: 20px;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+    margin-bottom: 16px !important;
   }
 
   .patient-stat-card {
-    padding: 16px;
+    padding: 12px 10px !important;
+    gap: 10px !important;
+  }
+
+  .patient-stat-icon {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 10px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .patient-stat-content h3 {
+    font-size: 1.25rem !important;
+    line-height: 1.1 !important;
+  }
+
+  .patient-stat-content p {
+    font-size: 0.72rem !important;
   }
 
   /* Stack the Adherence Progress / Upcoming Reminders boxes */
@@ -317,5 +334,70 @@
   .bottom-nav-item {
     font-size: 0.6rem;
     min-width: 44px;
+  }
+}
+
+/* ─── Adherence History Filters & Pagination ─── */
+.history-filter-select-wrap {
+  display: none;
+}
+
+.history-filter-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.history-tab-btn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: none;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted, #94a3b8);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.history-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-main, #f8fafc);
+}
+
+.history-tab-btn.active {
+  background: #10b981;
+  color: white;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+}
+
+.history-tab-btn.missed-active {
+  background: #ef4444;
+  color: white;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+}
+
+.history-status-select {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--input-bg, #162035);
+  color: var(--text-main, #f8fafc);
+  font-size: 0.85rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  width: 100%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+@media (max-width: 640px) {
+  .history-filter-tabs {
+    display: none !important;
+  }
+  .history-filter-select-wrap {
+    display: block !important;
+    width: 100% !important;
+    margin-top: 6px;
   }
 }

@@ -32,6 +32,9 @@ router.post('/:id/request-admission', auth, roleGuard(['admin', 'doctor']), cons
 // Doctor completes outpatient consultation
 router.post('/:id/complete-outpatient', auth, roleGuard(['admin', 'doctor']), consultationController.completeOutpatient);
 
+// Doctor completes inpatient consultation (initial intake or ward round)
+router.post('/:id/complete-inpatient', auth, roleGuard(['admin', 'doctor']), consultationController.completeInpatient);
+
 // Doctor hands over consultation prescription to info desk
 router.post('/:id/handover', auth, roleGuard(['admin', 'doctor']), consultationController.handoverPrescription);
 

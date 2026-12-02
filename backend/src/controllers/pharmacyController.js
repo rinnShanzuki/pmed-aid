@@ -39,9 +39,13 @@ exports.getInventory = async (req, res, next) => {
 // ─── Get pending pickups (outpatient & discharge prescriptions awaiting dispensing) ──
 exports.getPendingPickups = async (req, res, next) => {
   try {
+    const typeFilter = req.query.type
+      ? { type: req.query.type }
+      : { type: { [Op.in]: ['outpatient', 'discharge', 'in_hospital'] } };
+
     const prescriptions = await Prescription.findAll({
       where: {
-        type: { [Op.in]: ['outpatient', 'discharge'] },
+        ...typeFilter,
         status: 'active',
       },
       include: [
@@ -145,10 +149,46 @@ exports.dispenseMedication = async (req, res, next) => {
 
     await t.commit();
 
+    try {
+      const { getIo } = require('../socket');
+      const io = getIo();
+      if (io) {
+        io.emit('pharmacy:dispensed', {
+          medication_id: medication.id,
+          medication_name: medication.name,
+          new_stock: newStock,
+          prescription_item_id,
+          prescription_id: prescriptionItem.prescription_id,
+        });
+
+        io.emit('pharmacy:inventory_changed', {
+          action: 'dispensed',
+          medication_id: medication.id,
+          new_stock: newStock,
+          timestamp: new Date()
+        });
+
+        // Broadcast full updated prescription so Doctor, Info Desk & Patient Record sync in real-time
+        const updatedRx = await Prescription.findByPk(prescriptionItem.prescription_id, {
+          include: [
+            { model: Patient, as: 'patient' },
+            { model: User, as: 'doctor' },
+            { model: PrescriptionItem, as: 'items' },
+          ],
+        });
+        if (updatedRx) {
+          io.emit('prescription:updated', {
+            prescription: updatedRx,
+            timestamp: new Date()
+          });
+        }
+      }
+    } catch (_) {}
+
     res.json({
       success: true,
       message: `Dispensed ${quantity} unit(s) of ${medication.name}. Remaining stock: ${newStock}.`,
-      data: { medication, prescriptionItem },
+      data: { medication, prescriptionItem, remaining_stock: newStock },
     });
   } catch (error) {
     await t.rollback();
@@ -189,6 +229,25 @@ exports.restockMedication = async (req, res, next) => {
       },
       ip_address: req.ip,
     });
+
+    try {
+      const { getIo } = require('../socket');
+      const io = getIo();
+      if (io) {
+        io.emit('pharmacy:restocked', {
+          medication_id: medication.id,
+          medication_name: medication.name,
+          new_stock: newStock,
+          timestamp: new Date()
+        });
+        io.emit('pharmacy:inventory_changed', {
+          action: 'restocked',
+          medication_id: medication.id,
+          new_stock: newStock,
+          timestamp: new Date()
+        });
+      }
+    } catch (_) {}
 
     res.json({
       success: true,

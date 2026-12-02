@@ -177,26 +177,60 @@ export default function AssignedPatients() {
 
       {/* ── Main Patients Card ── */}
       <div className="id-card">
-        {/* Card Header & Controls */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 20 }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Users size={22} color="#0284c7" />
-              Patient Monitoring Roster
-              <span style={{
-                background: '#e0f2fe',
-                color: '#0369a1',
-                padding: '3px 10px',
-                borderRadius: 9999,
-                fontSize: '0.78rem',
-                fontWeight: 700
-              }}>
-                {filtered.length} {filtered.length === 1 ? 'Patient' : 'Patients'}
-              </span>
-            </h3>
-            <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.88rem' }}>
-              Real-time clinical roster of admitted patients under your care
-            </p>
+        {/* Toolbar: Search, Sort & Refresh */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', flex: '1 1 auto' }}>
+            <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: 360 }}>
+              <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
+              <input
+                type="text"
+                placeholder="Search patient name, email, or room..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px 38px 10px 40px',
+                  borderRadius: 8,
+                  border: '1px solid #e2e8f0',
+                  background: '#f8fafc',
+                  fontSize: '0.9rem',
+                  outline: 'none',
+                  boxSizing: 'border-box'
+                }}
+              />
+              {search && (
+                <button
+                  onClick={() => setSearch('')}
+                  style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Sort:</span>
+              <select
+                value={sortOption}
+                onChange={e => setSortOption(e.target.value)}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #e2e8f0',
+                  background: '#fff',
+                  fontSize: '0.88rem',
+                  color: '#334155',
+                  outline: 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="recent">Newest Admission</option>
+                <option value="oldest">Oldest Admission</option>
+                <option value="name-asc">Patient Name (A - Z)</option>
+                <option value="name-desc">Patient Name (Z - A)</option>
+                <option value="room">Room Number</option>
+              </select>
+            </div>
           </div>
 
           <button
@@ -206,74 +240,20 @@ export default function AssignedPatients() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 8,
-              padding: '8px 14px',
+              padding: '9px 14px',
               borderRadius: 8,
               border: '1px solid #e2e8f0',
               background: '#fff',
               fontSize: '0.85rem',
               fontWeight: 600,
               color: '#475569',
-              cursor: refreshing ? 'not-allowed' : 'pointer'
+              cursor: refreshing ? 'not-allowed' : 'pointer',
+              flexShrink: 0
             }}
           >
             <RefreshCw size={14} className={refreshing ? 'spin-icon' : ''} />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
-        </div>
-
-        {/* Toolbar: Search & Sort */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
-          <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: 360 }}>
-            <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
-            <input
-              type="text"
-              placeholder="Search patient name, email, or room..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px 38px 10px 40px',
-                borderRadius: 8,
-                border: '1px solid #e2e8f0',
-                background: '#f8fafc',
-                fontSize: '0.9rem',
-                outline: 'none',
-                boxSizing: 'border-box'
-              }}
-            />
-            {search && (
-              <button
-                onClick={() => setSearch('')}
-                style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Sort:</span>
-            <select
-              value={sortOption}
-              onChange={e => setSortOption(e.target.value)}
-              style={{
-                padding: '9px 12px',
-                borderRadius: 8,
-                border: '1px solid #e2e8f0',
-                background: '#fff',
-                fontSize: '0.88rem',
-                color: '#334155',
-                outline: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <option value="recent">Newest Admission</option>
-              <option value="oldest">Oldest Admission</option>
-              <option value="name-asc">Patient Name (A - Z)</option>
-              <option value="name-desc">Patient Name (Z - A)</option>
-              <option value="room">Room Number</option>
-            </select>
-          </div>
         </div>
 
         {/* Patients Table */}

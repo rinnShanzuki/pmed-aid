@@ -168,97 +168,6 @@ export default function RoomManagement() {
 
   return (
     <div className="admin-page-container">
-      {/* ── Page Header & View Toggle ── */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: 16,
-        marginBottom: 20,
-        padding: '20px 24px',
-        background: 'var(--admin-card-bg, #ffffff)',
-        border: '1px solid var(--admin-card-border, #e2e8f0)',
-        borderRadius: 14,
-        boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{
-            width: 44,
-            height: 44,
-            borderRadius: 12,
-            background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(99, 102, 241, 0.2))',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#0ea5e9'
-          }}>
-            <LayoutGrid size={24} />
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: 'var(--admin-text, #0f172a)' }}>
-              Hospital Ward & Bed Occupancy Floorplan Heat Map
-            </h2>
-            <p style={{ margin: '3px 0 0 0', fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)' }}>
-              Real-time spatial floorplan, department bed distribution, and live occupancy status across all hospital wards
-            </p>
-          </div>
-        </div>
-
-        {/* View Switcher */}
-        <div style={{
-          display: 'flex',
-          gap: 6,
-          background: 'var(--search-box-bg, #f1f5f9)',
-          padding: 4,
-          borderRadius: 10,
-          border: '1px solid var(--admin-card-border, #e2e8f0)'
-        }}>
-          <button
-            type="button"
-            onClick={() => setViewMode('heatmap')}
-            style={{
-              padding: '9px 18px',
-              borderRadius: 8,
-              border: 'none',
-              fontSize: '0.88rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              background: viewMode === 'heatmap' ? '#2563eb' : 'transparent',
-              color: viewMode === 'heatmap' ? '#ffffff' : 'var(--admin-text-muted, #64748b)',
-              boxShadow: viewMode === 'heatmap' ? '0 2px 8px rgba(37, 99, 235, 0.35)' : 'none',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <LayoutGrid size={16} /> Floorplan Heat Map
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('table')}
-            style={{
-              padding: '9px 18px',
-              borderRadius: 8,
-              border: 'none',
-              fontSize: '0.88rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              background: viewMode === 'table' ? '#2563eb' : 'transparent',
-              color: viewMode === 'table' ? '#ffffff' : 'var(--admin-text-muted, #64748b)',
-              boxShadow: viewMode === 'table' ? '0 2px 8px rgba(37, 99, 235, 0.35)' : 'none',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <List size={16} /> Table List View
-          </button>
-        </div>
-      </div>
-
       {/* ── Floorplan Saturation Legend (When in Heatmap view) ── */}
       {viewMode === 'heatmap' && (
         <div style={{
@@ -782,18 +691,6 @@ export default function RoomManagement() {
                   </select>
                 </div>
 
-                <div className="modal-form-group" style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
-                  <input
-                    type="checkbox"
-                    id="is_occupied"
-                    checked={form.is_occupied}
-                    onChange={e => setForm({ ...form, is_occupied: e.target.checked })}
-                    style={{ width: 18, height: 18, cursor: 'pointer' }}
-                  />
-                  <label htmlFor="is_occupied" style={{ margin: 0, cursor: 'pointer', fontWeight: 500 }}>
-                    Mark room as currently occupied
-                  </label>
-                </div>
               </div>
 
               <div className="modal-footer">

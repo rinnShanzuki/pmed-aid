@@ -63,17 +63,19 @@ router.delete('/users/:id', auth, roleGuard(['admin']), idParam, userController.
 // ============================================================
 // ADMIN  —  /api/admin  (admin only)
 // ============================================================
-router.get('/admin/dashboard', auth, roleGuard(['admin']), adminController.getDashboardStats);
+router.get('/admin/dashboard', auth, roleGuard(['admin', 'doctor']), adminController.getDashboardStats);
+router.get('/doctor/dashboard-stats', auth, roleGuard(['doctor', 'admin']), adminController.getDashboardStats);
 router.get('/admin/settings', auth, roleGuard(['admin']), adminController.getSettings);
 router.put('/admin/settings', auth, roleGuard(['admin']), adminController.updateSettings);
+router.get('/admin/audit-logs', auth, roleGuard(['admin']), adminController.getAuditLogs);
 
 // ============================================================
 // MEDICATIONS  —  /api/medications
 // ============================================================
 router.get('/medications', auth, medicationController.getAll);
 router.get('/medications/:id', auth, idParam, medicationController.getById);
-router.post('/medications', auth, roleGuard(['admin', 'info_desk', 'doctor']), medicationController.create);
-router.put('/medications/:id', auth, roleGuard(['admin', 'info_desk', 'doctor']), idParam, medicationController.update);
+router.post('/medications', auth, roleGuard(['admin', 'info_desk', 'doctor', 'pharmacy']), medicationController.create);
+router.put('/medications/:id', auth, roleGuard(['admin', 'info_desk', 'doctor', 'pharmacy']), idParam, medicationController.update);
 router.delete('/medications/:id', auth, roleGuard(['admin']), idParam, medicationController.delete);
 
 // ============================================================
@@ -117,6 +119,7 @@ router.get('/rooms', auth, roleGuard(['admin', 'info_desk', 'doctor', 'nurse']),
 router.get('/rooms/available', auth, roleGuard(['info_desk', 'admin']), roomController.getAvailable);
 router.get('/rooms/:id', auth, roleGuard(['admin', 'info_desk', 'doctor', 'nurse']), idParam, roomController.getById);
 router.put('/rooms/:id', auth, roleGuard(['admin', 'info_desk']), idParam, roomController.update);
+router.delete('/rooms/:id', auth, roleGuard(['admin']), idParam, roomController.delete);
 
 // ============================================================
 // ADMISSIONS  —  /api/admissions
@@ -150,6 +153,7 @@ router.post('/schedules/:id/administer', auth, roleGuard(['nurse', 'admin', 'inf
 router.post('/schedules/:id/confirm', auth, roleGuard(['patient']), idParam, scheduleController.confirm);
 router.post('/schedules/:id/unconfirm', auth, roleGuard(['patient']), idParam, scheduleController.unconfirm);
 router.put('/schedules/:id/skip', auth, roleGuard(['doctor', 'nurse', 'admin']), idParam, scheduleController.skip);
+router.post('/schedules/auto-intake/run', auth, roleGuard(['doctor', 'nurse', 'admin', 'info_desk']), scheduleController.triggerAutoIntake);
 
 // ============================================================
 // QR CODES  —  /api/qr-codes
@@ -158,13 +162,8 @@ router.post('/qr-codes/verify', qrScanValidator, qrCodeController.verify);  // P
 router.post('/qr-codes/generate', auth, roleGuard(['info_desk', 'doctor', 'admin']), qrGenerateValidator, qrCodeController.generate);
 router.post('/qr-codes/scan', auth, roleGuard(['nurse', 'doctor', 'admin']), qrScanValidator, qrCodeController.scan);
 router.get('/qr-codes/patient/:patientId', auth, roleGuard(['info_desk', 'doctor', 'patient', 'admin']), patientIdParam, qrCodeController.getByPatient);
-
-// TEMPORARY TEST ENDPOINT for Subagent QR scanning
-router.get('/qr-codes/test-get/:patientId', async (req, res) => {
-  const { QrCode } = require('../models');
-  const qr = await QrCode.findOne({ where: { patient_id: req.params.patientId, type: 'in_hospital' } });
-  res.json({ code: qr ? qr.code : null });
-});
+router.put('/qr-codes/:id/unbind', auth, roleGuard(['admin', 'info_desk']), idParam, qrController.unbind);
+router.put('/qr-codes/:id/revoke', auth, roleGuard(['admin', 'info_desk']), idParam, qrController.revoke);
 
 // ============================================================
 // DASHBOARD  —  /api/dashboard
@@ -193,9 +192,9 @@ const pharmacyController = require('../controllers/pharmacyController');
 // ============================================================
 // PHARMACY  —  /api/pharmacy
 // ============================================================
-router.get('/pharmacy/inventory', auth, roleGuard(['pharmacy']), pharmacyController.getInventory);
-router.get('/pharmacy/pending-pickups', auth, roleGuard(['pharmacy']), pharmacyController.getPendingPickups);
-router.post('/pharmacy/dispense', auth, roleGuard(['pharmacy']), pharmacyController.dispenseMedication);
-router.post('/pharmacy/restock/:id', auth, roleGuard(['pharmacy']), idParam, pharmacyController.restockMedication);
+router.get('/pharmacy/inventory', auth, roleGuard(['pharmacy', 'admin']), pharmacyController.getInventory);
+router.get('/pharmacy/pending-pickups', auth, roleGuard(['pharmacy', 'admin']), pharmacyController.getPendingPickups);
+router.post('/pharmacy/dispense', auth, roleGuard(['pharmacy', 'admin']), pharmacyController.dispenseMedication);
+router.post('/pharmacy/restock/:id', auth, roleGuard(['pharmacy', 'admin']), idParam, pharmacyController.restockMedication);
 
 module.exports = router;

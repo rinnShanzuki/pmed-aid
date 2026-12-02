@@ -22,14 +22,33 @@ exports.getAll = async (req, res, next) => {
 
     let scheduleIncludes = [...SCHEDULE_INCLUDES];
 
+    let nurseAdmissions = [];
     if (req.user.role === 'nurse') {
       const { Admission, Room } = require('../models');
+      nurseAdmissions = await Admission.findAll({
+        where: { assigned_nurse_id: req.user.id, status: 'admitted' },
+        attributes: ['id', 'patient_id', 'assigned_nurse_id', 'room_id'],
+        include: [{ model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] }]
+      });
+
+      if (!nurseAdmissions.length) {
+        return res.json({ success: true, data: [] });
+      }
+
+      const admissionIds = nurseAdmissions.map(a => a.id);
+      const patientIds = nurseAdmissions.map(a => a.patient_id);
+
+      where[Op.or] = [
+        { admission_id: { [Op.in]: admissionIds } },
+        { patient_id: { [Op.in]: patientIds } }
+      ];
+
       scheduleIncludes.push({
         model: Admission,
         as: 'admission',
-        where: { assigned_nurse_id: req.user.id },
+        required: false,
         attributes: ['id', 'assigned_nurse_id', 'room_id'],
-        include: [{ model: Room, as: 'room', attributes: ['id', 'room_number', 'type'] }]
+        include: [{ model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] }]
       });
     }
 
@@ -38,6 +57,16 @@ exports.getAll = async (req, res, next) => {
       include: scheduleIncludes,
       order: [['scheduled_time', 'ASC']],
     });
+
+    if (req.user.role === 'nurse' && nurseAdmissions.length > 0) {
+      const admissionByPatient = new Map(nurseAdmissions.map(a => [a.patient_id, a]));
+      schedules.forEach(s => {
+        if (!s.admission && admissionByPatient.has(s.patient_id)) {
+          s.setDataValue('admission', admissionByPatient.get(s.patient_id));
+        }
+      });
+    }
+
     res.json({ success: true, data: schedules });
   } catch (error) { next(error); }
 };
@@ -214,4 +243,11 @@ exports.skip = async (req, res, next) => {
 
     res.json({ success: true, message: 'Dose skipped.', data: schedule });
   } catch (error) { next(error); }
+};
+
+exports.triggerAutoIntake = (req, res) => {
+  res.status(410).json({
+    success: false,
+    message: 'Automatic dose confirmation is disabled. Confirm doses through the patient or nurse workflow.',
+  });
 };

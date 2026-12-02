@@ -312,12 +312,33 @@ exports.getDashboardStats = async (req, res, next) => {
       }
     });
 
+    let lastValidGiven = 100;
     const adherenceTrend = Object.keys(adherenceMap).map(date => {
       const entry = adherenceMap[date];
+      const dueCount = entry.given + entry.overdue;
+      let givenPct = 100;
+      let overduePct = 0;
+
+      if (dueCount > 0) {
+        givenPct = Math.round((entry.given / dueCount) * 100);
+        overduePct = Math.round((entry.overdue / dueCount) * 100);
+        lastValidGiven = givenPct;
+      } else {
+        // When no doses have reached their scheduled time yet (all upcoming/pending or 0 doses)
+        givenPct = lastValidGiven;
+        overduePct = 0;
+      }
+
       return {
         date,
-        givenPct: entry.total > 0 ? Math.round((entry.given / entry.total) * 100) : 0,
-        overduePct: entry.total > 0 ? Math.round((entry.overdue / entry.total) * 100) : 0,
+        givenPct,
+        overduePct,
+        dueCount,
+        noDueDoses: dueCount === 0,
+        pendingUpcoming: entry.total - dueCount,
+        totalDoses: entry.total,
+        givenCount: entry.given,
+        overdueCount: entry.overdue,
       };
     });
 

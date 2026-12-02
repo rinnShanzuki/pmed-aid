@@ -4,9 +4,18 @@ import { useAuth } from '../hooks/useAuth';
 import { useGoogleLogin } from '@react-oauth/google';
 import axios from 'axios';
 import api from '../services/api';
+import ThemeToggle from '../components/common/ThemeToggle';
 import '../styles/auth.css';
 
 const QR_STEPS = { VERIFY: 'verify', CHOOSE: 'choose', FORM: 'form', SUCCESS: 'success' };
+
+function getPostLoginDestination(role, from, roleRedirects) {
+  const roleRoot = roleRedirects[role];
+  if (from && roleRoot && (from === roleRoot || from.startsWith(`${roleRoot}/`))) {
+    return from;
+  }
+  return roleRoot || '/';
+}
 
 export default function AuthPage() {
   const { login, googleAuth, qrBind, ROLE_REDIRECTS } = useAuth();
@@ -37,6 +46,7 @@ export default function AuthPage() {
   const [patientInfo, setPatientInfo] = useState(null);
   const [qrError, setQrError] = useState('');
   const [qrLoading, setQrLoading] = useState(false);
+  const [isQrBound, setIsQrBound] = useState(false);
 
   const from = location.state?.from?.pathname || null;
 
@@ -64,7 +74,8 @@ export default function AuthPage() {
         const { data } = await api.post('/qr-codes/verify', { code: qrCode });
         if (!isMounted) return;
         if (data.data.is_bound) {
-          setQrError('This QR code has already been used. Each code can only bind one account.');
+          setIsQrBound(true);
+          setQrError('This QR code is no longer available since it is already bound to an account.');
           setQrStep(null);
         } else {
           const patientData = data.data.patient || {};
@@ -117,17 +128,7 @@ export default function AuthPage() {
           google_id: userInfo.sub, email: userInfo.email,
           first_name: userInfo.given_name, last_name: userInfo.family_name
         });
-        let dest = ROLE_REDIRECTS[user.role] || '/';
-        if (from) {
-          const roleRoot = ROLE_REDIRECTS[user.role];
-          const adminRoots = ['/admin', '/info-desk']; // Admin has access to both
-
-          if (user.role === 'admin' && adminRoots.some(r => from.startsWith(r))) {
-            dest = from;
-          } else if (from.startsWith(roleRoot)) {
-            dest = from;
-          }
-        }
+        const dest = getPostLoginDestination(user.role, from, ROLE_REDIRECTS);
         navigate(dest, { replace: true });
       } catch (err) {
         const msg = err.response?.data?.message || 'Google authentication failed.';
@@ -179,17 +180,7 @@ export default function AuthPage() {
     setLoginLoading(true);
     try {
       const user = await login(loginForm.email, loginForm.password);
-      let dest = ROLE_REDIRECTS[user.role] || '/';
-      if (from) {
-        const roleRoot = ROLE_REDIRECTS[user.role];
-        const adminRoots = ['/admin', '/info-desk'];
-
-        if (user.role === 'admin' && adminRoots.some(r => from.startsWith(r))) {
-          dest = from;
-        } else if (from.startsWith(roleRoot)) {
-          dest = from;
-        }
-      }
+      const dest = getPostLoginDestination(user.role, from, ROLE_REDIRECTS);
       navigate(dest, { replace: true });
     } catch (err) {
       setLoginError(err.response?.data?.message || 'Login failed. Please try again.');
@@ -242,6 +233,7 @@ export default function AuthPage() {
   if (qrStep === QR_STEPS.SUCCESS) {
     return (
       <div className="auth-root auth-root--centered">
+        <div className="auth-theme-toggle-wrap"><ThemeToggle /></div>
         <div className="auth-card auth-card--centered">
           <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
             <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#10b981" strokeWidth="2">
@@ -262,11 +254,25 @@ export default function AuthPage() {
   if (qrCode && (!qrStep || qrError)) {
     return (
       <div className="auth-root auth-root--centered">
+        <div className="auth-theme-toggle-wrap"><ThemeToggle /></div>
         <div className="auth-card auth-card--centered">
-          <div style={{ fontSize: '3rem', textAlign: 'center', marginBottom: '1rem' }}>⚠️</div>
-          <div className="auth-card-header"><h2>QR Code Issue</h2></div>
-          <p className="auth-sub" style={{ textAlign: 'center' }}>{qrError || 'No QR code provided.'}</p>
-          <button className="btn-primary" onClick={() => navigate('/login')}>Back to Login</button>
+          <div style={{ fontSize: '3rem', textAlign: 'center', marginBottom: '1rem' }}>
+            {isQrBound ? '🔒' : '⚠️'}
+          </div>
+          <div className="auth-card-header">
+            <h2>{isQrBound ? 'QR Code No Longer Available' : 'QR Code Issue'}</h2>
+          </div>
+          <p className="auth-sub" style={{ textAlign: 'center', marginBottom: '1rem' }}>
+            {qrError || 'No QR code provided.'}
+          </p>
+          {isQrBound && (
+            <p style={{ fontSize: '0.9rem', color: '#64748b', textAlign: 'center', margin: '0 0 1.5rem', lineHeight: '1.5' }}>
+              If you have already linked your account, please sign in to view your prescriptions and medication schedules.
+            </p>
+          )}
+          <button className="btn-primary" onClick={() => navigate('/login')}>
+            {isQrBound ? 'Sign In to Patient Portal' : 'Back to Login'}
+          </button>
         </div>
       </div>
     );
@@ -276,6 +282,7 @@ export default function AuthPage() {
   if (qrStep === QR_STEPS.CHOOSE) {
     return (
       <div className="auth-root auth-root--centered">
+        <div className="auth-theme-toggle-wrap"><ThemeToggle /></div>
         <div className="auth-card auth-card--register">
           <div className="qr-success-badge">✓ QR Verified</div>
           <div className="auth-card-header"><h2>Welcome, {patientInfo?.name}!</h2></div>
@@ -305,6 +312,7 @@ export default function AuthPage() {
   if (qrStep === QR_STEPS.FORM) {
     return (
       <div className="auth-root auth-root--centered">
+        <div className="auth-theme-toggle-wrap"><ThemeToggle /></div>
         <div className="auth-card auth-card--register">
           <button className="btn-back" onClick={() => setQrStep(QR_STEPS.CHOOSE)}>← Back</button>
           <div className="qr-success-badge">✓ QR Verified</div>
@@ -389,6 +397,7 @@ export default function AuthPage() {
   if (qrStep === QR_STEPS.VERIFY) {
     return (
       <div className="auth-root auth-root--centered">
+        <div className="auth-theme-toggle-wrap"><ThemeToggle /></div>
         <div className="auth-card auth-card--centered">
           <div style={{ textAlign: 'center' }}>
             <div className="loading-spinner" style={{ margin: '0 auto 1.5rem' }}></div>
@@ -404,11 +413,24 @@ export default function AuthPage() {
   // ═══════════════════════════════════════════════════════════
   return (
     <div className="auth-root">
+      <div className="auth-theme-toggle-wrap"><ThemeToggle /></div>
       <div className={`auth-container auth-slider ${isRegister ? 'auth-slider--register' : ''}`}>
 
         {/* ─── Login Form Panel (sits on the right by default) ─── */}
         <div className="auth-form-panel auth-panel-login">
           <div className="auth-card">
+            {/* Mobile-only brand header (visible on smaller screens) */}
+            <div className="auth-mobile-header">
+              <div className="auth-mobile-logo">
+                <img src="/pmed-logo.png" alt="PMed-Aid Logo" />
+              </div>
+              <h1 className="auth-mobile-title">PMed-Aid</h1>
+              <p className="auth-mobile-subtitle">Hospital &amp; Medication Management</p>
+            </div>
+
+            <div className="auth-desktop-title" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+              <h2 style={{ textAlign: 'center' }}>Sign in to your account</h2>
+            </div>
 
             {loginError && <div className="auth-error">{loginError}</div>}
             <form className="auth-form" onSubmit={handleLoginSubmit}>
@@ -466,6 +488,15 @@ export default function AuthPage() {
         {/* ─── Register Form Panel (sits on the left, hidden by default) ─── */}
         <div className="auth-form-panel auth-panel-register">
           <div className="auth-card">
+            {/* Mobile-only brand header (visible on smaller screens) */}
+            <div className="auth-mobile-header">
+              <div className="auth-mobile-logo">
+                <img src="/pmed-logo.png" alt="PMed-Aid Logo" />
+              </div>
+              <h1 className="auth-mobile-title">PMed-Aid</h1>
+              <p className="auth-mobile-subtitle">Create your patient account</p>
+            </div>
+
             <div className="auth-card-header"><h2>Create your account</h2></div>
             {regError && <div className="auth-error">{regError}</div>}
             <form className="auth-form" onSubmit={handleRegSubmit}>

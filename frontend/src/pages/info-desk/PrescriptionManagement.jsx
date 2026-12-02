@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
 import { Search, Plus, Printer, X, FileSignature, Eye, QrCode, ArrowLeft, Send, Stethoscope, Clock, User, Copy, Check, ExternalLink } from 'lucide-react';
+import Pagination from '../../components/common/Pagination';
 
 const PRESCRIPTION_CSS = `
 /* --- Screen preview wrapper --- */
@@ -13,9 +15,12 @@ const PRESCRIPTION_CSS = `
 .rx-doc-print-btn:hover { background: #1c3358; }
 /* --- The printable page itself (A4-proportioned) --- */
 .rx-doc-page { width: 720px; max-width: 100%; background: #fff; box-shadow: 0 2px 16px rgba(18, 33, 58, 0.12); padding: 48px 56px 40px; color: #17233a; box-sizing: border-box; }
-.rx-doc-header { text-align: center; border-bottom: 2px solid #12213a; padding-bottom: 14px; margin-bottom: 20px; }
-.rx-doc-hospital-name { font-family: Georgia, "Times New Roman", serif; font-size: 24px; font-weight: 700; letter-spacing: 0.02em; color: #12213a; }
-.rx-doc-hospital-meta { font-size: 12px; color: #5a6478; margin-top: 4px; }
+.rx-doc-header { text-align: center; border-bottom: 2px solid #12213a; padding-bottom: 16px; margin-bottom: 22px; }
+.rx-doc-hospital-name { font-family: Georgia, "Times New Roman", serif; font-size: 24px; font-weight: 700; letter-spacing: 0.02em; color: #12213a; margin-bottom: 4px; }
+.rx-doc-hospital-meta { font-size: 13px; font-weight: 600; color: #0284c7; margin-bottom: 3px; }
+.rx-doc-hospital-address { font-size: 11.5px; color: #5a6478; margin-bottom: 12px; }
+.rx-doc-title-badge-wrapper { text-align: center; width: 100%; display: flex; justify-content: center; margin-top: 8px; }
+.rx-doc-type-badge { display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #12213a; background: #f1f5f9; padding: 5px 20px; border-radius: 9999px; border: 1.5px solid #cbd5e1; }
 .rx-doc-patient-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin-bottom: 26px; font-size: 13.5px; }
 .rx-doc-label { display: block; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.06em; color: #8892a3; margin-bottom: 2px; }
 .rx-doc-value { display: block; font-weight: 600; color: #17233a; }
@@ -33,15 +38,16 @@ const PRESCRIPTION_CSS = `
 .rx-doc-signature-label { font-size: 10.5px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.05em; color: #8892a3; margin-top: 2px; }
 /* --- Print rules: only the document prints, sized to A4 --- */
 @media print {
-  body { background: #fff; margin: 0; padding: 0; }
+  @page { size: A4; margin: 0; }
+  body { background: #fff; margin: 0; padding: 12mm 16mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .rx-doc-toolbar { display: none; }
   .rx-doc-wrapper { background: #fff; padding: 0; min-height: 0; display: block; }
   .rx-doc-page { box-shadow: none; width: 100%; padding: 0; margin: 0; }
-  @page { size: A4; margin: 14mm; }
 }
 `;
 
 export default function PrescriptionManagement() {
+  const { on, off } = useRealtimeSync();
   const [prescriptions, setPrescriptions] = useState([]);
   const [patients, setPatients] = useState([]);
   const [doctors, setDoctors] = useState([]);
@@ -58,6 +64,12 @@ export default function PrescriptionManagement() {
   });
   const [dateFilter, setDateFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, dateFilter, activeTab, sortOption]);
   const [modal, setModal] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('modal') || null;
@@ -97,7 +109,22 @@ export default function PrescriptionManagement() {
     } catch (err) { console.error(err); }
   }
 
-  useEffect(() => { fetchPrescriptions(); fetchDropdowns(); }, []);
+  useEffect(() => {
+    fetchPrescriptions();
+    fetchDropdowns();
+
+    const handlePrescriptionChange = () => {
+      fetchPrescriptions();
+    };
+
+    on('prescription:created', handlePrescriptionChange);
+    on('prescription:updated', handlePrescriptionChange);
+
+    return () => {
+      off('prescription:created', handlePrescriptionChange);
+      off('prescription:updated', handlePrescriptionChange);
+    };
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -255,16 +282,18 @@ export default function PrescriptionManagement() {
       printWindow.document.write(`
         <html>
           <head>
-            <title>Outpatient Prescription & QR</title>
+            <title></title>
             <style>${PRESCRIPTION_CSS}</style>
           </head>
           <body>
             <div class="rx-doc-wrapper">
               <div class="rx-doc-page" id="prescription-print-area">
                 <header class="rx-doc-header">
-                  <div class="rx-doc-hospital-name">PMed-Aid General Hospital</div>
-                  <div class="rx-doc-hospital-meta">
-                    Metro City &nbsp;•&nbsp; www.pmed-aid.com
+                  <div class="rx-doc-hospital-name">RUR Hospital of Bongabong</div>
+                  <div class="rx-doc-hospital-meta">pmed.rvrnn.online</div>
+                  <div class="rx-doc-hospital-address">QF88+FJM, Strong Republic Nautical Hwy, Bongabong, Oriental Mindoro</div>
+                  <div class="rx-doc-title-badge-wrapper">
+                    <div class="rx-doc-type-badge">OUTPATIENT PRESCRIPTION &amp; QR</div>
                   </div>
                 </header>
 
@@ -300,8 +329,8 @@ export default function PrescriptionManagement() {
                         ${rx.items.map(item => `
                           <tr>
                             <td class="rx-doc-med-name">${item.medication_name}</td>
-                            <td>${item.dosage} ${item.dosage_unit}</td>
-                            <td>${item.frequency}x ${item.frequency_unit}</td>
+                            <td>${item.dosage}${item.dosage_unit ? ` ${item.dosage_unit}` : ''}</td>
+                            <td>${item.frequency}x ${item.frequency_unit || 'daily'}</td>
                             <td>${item.instructions || '-'}</td>
                           </tr>
                         `).join('')}
@@ -311,7 +340,7 @@ export default function PrescriptionManagement() {
                 </section>
 
                 <section class="rx-doc-qr-section">
-                  ${qr ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${qr.code}" class="rx-doc-qr-img" />` : '<p>No QR Code generated</p>'}
+                  ${qr ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`${window.location.origin}/register?code=${qr.code}`)}" class="rx-doc-qr-img" />` : '<p>No QR Code generated</p>'}
                   <p class="rx-doc-qr-caption">
                     Scan this code to link your records and view your prescriptions in the patient portal.
                   </p>
@@ -399,9 +428,8 @@ export default function PrescriptionManagement() {
   const filtered = prescriptions.filter(rx => {
     if (!isVisible(rx)) return false;
 
-    // In specific tabs, show only active. In 'all', show everything except pending_encoding (unless you want pending_encoding too).
-    // Let's show everything in 'all' since they asked for ALL records.
-    if (activeTab !== 'all' && rx.status !== 'active') return false;
+    // Doctor handovers awaiting encoding must NOT appear in the main prescription table yet
+    if (rx.status === 'pending_encoding') return false;
 
     if (activeTab === 'outpatient' && rx.type !== 'outpatient') return false;
     if (activeTab === 'inpatient' && rx.type === 'outpatient') return false;
@@ -417,9 +445,9 @@ export default function PrescriptionManagement() {
     return name.includes(search.toLowerCase());
   });
 
-  const outpatientCount = prescriptions.filter(rx => rx.status === 'active' && rx.type === 'outpatient' && isVisible(rx)).length;
-  const inpatientCount = prescriptions.filter(rx => rx.status === 'active' && rx.type !== 'outpatient' && isVisible(rx)).length;
-  const allCount = prescriptions.filter(rx => isVisible(rx)).length;
+  const outpatientCount = prescriptions.filter(rx => rx.type === 'outpatient' && rx.status !== 'pending_encoding' && isVisible(rx)).length;
+  const inpatientCount = prescriptions.filter(rx => rx.type !== 'outpatient' && rx.status !== 'pending_encoding' && isVisible(rx)).length;
+  const allCount = prescriptions.filter(rx => rx.status !== 'pending_encoding' && isVisible(rx)).length;
 
   const sortedAndFiltered = [...filtered].sort((a, b) => {
     const dateA = new Date(a.created_at || a.createdAt || 0).getTime();
@@ -440,6 +468,12 @@ export default function PrescriptionManagement() {
     }
   });
 
+  const totalItems = sortedAndFiltered.length;
+  const paginatedItems = sortedAndFiltered.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
   if (modal === 'view' && viewData) {
     return (
       <div style={{ maxWidth: 850, margin: '0 auto', paddingBottom: 40 }}>
@@ -455,20 +489,22 @@ export default function PrescriptionManagement() {
         </button>
 
         <div className="id-card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ background: '#f8fafc', padding: '24px 32px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ background: 'var(--search-box-bg, #0f172a)', padding: '24px 32px', borderBottom: '1px solid var(--divider-color, #1e293b)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <h2 style={{ margin: '0 0 4px 0', color: '#0f172a', fontSize: '1.5rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Prescription Record</h2>
-              <div style={{ color: '#64748b', fontSize: '0.9rem' }}>Record ID: {viewData.id} • Generated on {new Date(viewData.created_at || viewData.createdAt).toLocaleDateString()}</div>
+              <h2 style={{ margin: '0 0 4px 0', color: 'var(--text-main, #f8fafc)', fontSize: '1.5rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Prescription Record</h2>
+              <div style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.9rem' }}>Record ID: {viewData.id} • Generated on {new Date(viewData.created_at || viewData.createdAt).toLocaleDateString()}</div>
             </div>
-            <div style={{ display: 'flex', gap: 12 }}>
-              {viewData.type === 'outpatient' ? (
-                <button className="action-btn" onClick={() => handlePrintOutpatient(viewData)} style={{ background: '#10b981', color: '#fff' }}>
-                  Print Prescription / QR
-                </button>
-              ) : (
-                <button className="action-btn outline" onClick={() => handlePrintWristband(viewData)} style={{ border: '1px solid #cbd5e1', background: '#fff', color: '#0f172a' }}>
-                  <QrCode size={16} /> Print QR Code
-                </button>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              {!['completed', 'cancelled', 'discharged'].includes(viewData.status?.toLowerCase()) && (
+                viewData.type === 'outpatient' ? (
+                  <button className="action-btn" onClick={() => handlePrintOutpatient(viewData)} style={{ background: '#10b981', color: '#fff' }}>
+                    Print Prescription / QR
+                  </button>
+                ) : (
+                  <button className="action-btn outline" onClick={() => handlePrintWristband(viewData)} style={{ border: '1px solid var(--input-border, #334155)', background: 'var(--input-bg, #162035)', color: 'var(--text-main, #f8fafc)' }}>
+                    <QrCode size={16} /> Print QR Code
+                  </button>
+                )
               )}
             </div>
           </div>
@@ -476,22 +512,23 @@ export default function PrescriptionManagement() {
           <div style={{ padding: '32px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 32, marginBottom: 32 }}>
               <div>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8 }}>Patient Details</div>
-                <div style={{ fontSize: '1.1rem', color: '#0f172a', fontWeight: 600 }}>{viewData.patient?.first_name} {viewData.patient?.last_name}</div>
-                <div style={{ color: '#475569', fontSize: '0.9rem', marginTop: 4 }}>ID: {viewData.patient?.id}</div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8 }}>Patient Details</div>
+                <div style={{ fontSize: '1.1rem', color: 'var(--text-main, #f8fafc)', fontWeight: 600 }}>{viewData.patient?.first_name} {viewData.patient?.last_name}</div>
+                <div style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.9rem', marginTop: 4 }}>ID: {viewData.patient?.id}</div>
               </div>
               <div>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8 }}>Physician Details</div>
-                <div style={{ fontSize: '1.1rem', color: '#0f172a', fontWeight: 600 }}>{viewData.doctor?.first_name} {viewData.doctor?.last_name}</div>
-                <div style={{ color: '#475569', fontSize: '0.9rem', marginTop: 4 }}>Status: {viewData.status === 'active' ? 'Active' : viewData.status} | Type: {viewData.type?.replace('_', ' ')}</div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8 }}>Physician Details</div>
+                <div style={{ fontSize: '1.1rem', color: 'var(--text-main, #f8fafc)', fontWeight: 600 }}>{viewData.doctor?.first_name} {viewData.doctor?.last_name}</div>
+                <div style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.9rem', marginTop: 4 }}>Status: {viewData.status === 'active' ? 'Active' : viewData.status} | Type: {viewData.type?.replace('_', ' ')}</div>
               </div>
               {viewData.type !== 'outpatient' && viewData.admission_id && (
                 <div>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8 }}>Assigned Nurse</div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8 }}>Assigned Nurse</div>
                   <select
                     className="id-input"
                     style={{ width: '100%', padding: '6px 12px', fontSize: '0.95rem' }}
                     value={viewData.admission?.assigned_nurse_id || ''}
+                    disabled={['completed', 'cancelled', 'discharged'].includes(viewData.status?.toLowerCase())}
                     onChange={(e) => {
                       const newNurseId = e.target.value;
                       setViewData({ ...viewData, admission: { ...viewData.admission, assigned_nurse_id: newNurseId } });
@@ -503,36 +540,38 @@ export default function PrescriptionManagement() {
                       <option key={n.id} value={n.id}>{n.first_name} {n.last_name}</option>
                     ))}
                   </select>
-                  <div style={{ color: '#475569', fontSize: '0.8rem', marginTop: 4 }}>Assign before printing QR</div>
+                  {!['completed', 'cancelled', 'discharged'].includes(viewData.status?.toLowerCase()) && (
+                    <div style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.8rem', marginTop: 4 }}>Assign before printing QR</div>
+                  )}
                 </div>
               )}
             </div>
 
-            <div style={{ borderTop: '2px solid #f1f5f9', paddingTop: 32, marginBottom: 32 }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 16 }}>Prescribed Medications</div>
+            <div style={{ borderTop: '2px solid var(--divider-color, #1e293b)', paddingTop: 32, marginBottom: 32 }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 16 }}>Prescribed Medications</div>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
-                  <tr style={{ borderBottom: '2px solid #e2e8f0' }}>
-                    <th style={{ padding: '12px 8px', color: '#475569', fontSize: '0.85rem', fontWeight: 600 }}>Medication Name</th>
-                    <th style={{ padding: '12px 8px', color: '#475569', fontSize: '0.85rem', fontWeight: 600 }}>Dosage</th>
-                    <th style={{ padding: '12px 8px', color: '#475569', fontSize: '0.85rem', fontWeight: 600 }}>Frequency</th>
-                    <th style={{ padding: '12px 8px', color: '#475569', fontSize: '0.85rem', fontWeight: 600 }}>Schedule</th>
-                    <th style={{ padding: '12px 8px', color: '#475569', fontSize: '0.85rem', fontWeight: 600 }}>Duration</th>
-                    <th style={{ padding: '12px 8px', color: '#475569', fontSize: '0.85rem', fontWeight: 600 }}>Route</th>
+                  <tr style={{ borderBottom: '2px solid var(--divider-color, #1e293b)' }}>
+                    <th style={{ padding: '12px 8px', color: 'var(--text-muted, #94a3b8)', fontSize: '0.85rem', fontWeight: 600 }}>Medication Name</th>
+                    <th style={{ padding: '12px 8px', color: 'var(--text-muted, #94a3b8)', fontSize: '0.85rem', fontWeight: 600 }}>Dosage</th>
+                    <th style={{ padding: '12px 8px', color: 'var(--text-muted, #94a3b8)', fontSize: '0.85rem', fontWeight: 600 }}>Frequency</th>
+                    <th style={{ padding: '12px 8px', color: 'var(--text-muted, #94a3b8)', fontSize: '0.85rem', fontWeight: 600 }}>Schedule</th>
+                    <th style={{ padding: '12px 8px', color: 'var(--text-muted, #94a3b8)', fontSize: '0.85rem', fontWeight: 600 }}>Duration</th>
+                    <th style={{ padding: '12px 8px', color: 'var(--text-muted, #94a3b8)', fontSize: '0.85rem', fontWeight: 600 }}>Route</th>
                   </tr>
                 </thead>
                 <tbody>
                   {viewData.items?.map((it, i) => (
-                    <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '16px 8px', color: '#0f172a', fontWeight: 500 }}>
+                    <tr key={i} style={{ borderBottom: '1px solid var(--divider-color, #1e293b)' }}>
+                      <td style={{ padding: '16px 8px', color: 'var(--text-main, #f8fafc)', fontWeight: 500 }}>
                         {it.medication_name}
-                        {it.instructions && <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: 4, fontWeight: 400 }}>Note: {it.instructions}</div>}
+                        {it.instructions && <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #94a3b8)', marginTop: 4, fontWeight: 400 }}>Note: {it.instructions}</div>}
                       </td>
-                      <td style={{ padding: '16px 8px', color: '#334155' }}>{it.dosage}</td>
-                      <td style={{ padding: '16px 8px', color: '#334155' }}>{it.frequency}x {it.frequency_unit}</td>
-                      <td style={{ padding: '16px 8px', color: '#334155' }}>{it.start_time ? `${it.start_time.slice(0, 5)}` : 'Auto'} {it.interval_hours ? ` (q${it.interval_hours}h)` : ''}</td>
-                      <td style={{ padding: '16px 8px', color: '#334155' }}>{it.duration}</td>
-                      <td style={{ padding: '16px 8px', color: '#334155' }}>{it.route?.replace('_', ' ')}</td>
+                      <td style={{ padding: '16px 8px', color: 'var(--text-main, #f8fafc)' }}>{it.dosage}</td>
+                      <td style={{ padding: '16px 8px', color: 'var(--text-main, #f8fafc)' }}>{it.frequency}x {it.frequency_unit}</td>
+                      <td style={{ padding: '16px 8px', color: 'var(--text-main, #f8fafc)' }}>{it.start_time ? `${it.start_time.slice(0, 5)}` : 'Auto'} {it.interval_hours ? ` (q${it.interval_hours}h)` : ''}</td>
+                      <td style={{ padding: '16px 8px', color: 'var(--text-main, #f8fafc)' }}>{it.duration}</td>
+                      <td style={{ padding: '16px 8px', color: 'var(--text-main, #f8fafc)' }}>{it.route?.replace('_', ' ')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -540,9 +579,9 @@ export default function PrescriptionManagement() {
             </div>
 
             {viewData.notes && (
-              <div style={{ background: '#fefce8', border: '1px solid #fef08a', padding: 16, borderRadius: 8, color: '#854d0e', fontSize: '0.95rem', marginBottom: 32 }}>
-                <strong style={{ display: 'block', marginBottom: 4 }}>Physician Notes:</strong>
-                {viewData.notes}
+              <div style={{ background: 'rgba(234, 179, 8, 0.1)', border: '1px solid rgba(234, 179, 8, 0.25)', padding: 16, borderRadius: 8, fontSize: '0.95rem', marginBottom: 32 }}>
+                <strong style={{ display: 'block', marginBottom: 4, color: '#facc15' }}>Physician Notes:</strong>
+                <span style={{ color: 'var(--text-main, #f8fafc)' }}>{viewData.notes}</span>
               </div>
             )}
 
@@ -568,11 +607,11 @@ export default function PrescriptionManagement() {
         </button>
 
         <div className="id-card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ background: '#f8fafc', padding: '24px 32px', borderBottom: '1px solid #e2e8f0' }}>
-            <h2 style={{ margin: '0 0 4px 0', color: '#0f172a', fontSize: '1.4rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ background: 'var(--search-box-bg, #0f172a)', padding: '24px 32px', borderBottom: '1px solid var(--divider-color, #1e293b)' }}>
+            <h2 style={{ margin: '0 0 4px 0', color: 'var(--text-main, #f8fafc)', fontSize: '1.4rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 12 }}>
               <Send size={22} color="#f59e0b" /> Doctor Handovers
             </h2>
-            <p style={{ color: '#64748b', fontSize: '0.9rem', margin: 0 }}>Consultations handed over by doctors for prescription encoding.</p>
+            <p style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.9rem', margin: 0 }}>Consultations handed over by doctors for prescription encoding.</p>
           </div>
 
           <div style={{ padding: '24px 32px' }}>
@@ -719,45 +758,44 @@ export default function PrescriptionManagement() {
           </button>
         </div>
 
-        <div className="id-table-container">
-          <table className="id-table">
-            <thead>
-              <tr>
-                <th>Patient</th>
-                <th>Doctor</th>
-                <th>Type</th>
-                <th>Items</th>
-                <th>Status</th>
-                <th>Date</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', padding: 48, color: '#64748b' }}>Loading prescriptions...</td></tr>
-              ) : sortedAndFiltered.length === 0 ? (
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: 56, color: '#64748b' }}>
+            Loading prescriptions...
+          </div>
+        ) : sortedAndFiltered.length === 0 ? (
+          <div className="id-empty-state">
+            <div className="id-empty-icon-wrap">
+              <FileSignature size={28} />
+            </div>
+            <h4 className="id-empty-title">
+              {search || dateFilter || activeTab !== 'all' ? 'No Matching Prescriptions' : 'No Prescriptions Recorded'}
+            </h4>
+            <p className="id-empty-subtitle">
+              {search || dateFilter || activeTab !== 'all'
+                ? 'No prescription records match your current search query or active filters. Try resetting the filters.'
+                : 'Prescriptions issued by physicians will appear here for outpatient dispensing and inpatient encoding.'}
+            </p>
+          </div>
+        ) : (
+          <div className="id-table-container">
+            <table className="id-table">
+              <thead>
                 <tr>
-                  <td colSpan="7" style={{ padding: 0 }}>
-                    <div className="id-empty-state">
-                      <div className="id-empty-icon-wrap">
-                        <FileSignature size={28} />
-                      </div>
-                      <h4 className="id-empty-title">
-                        {search || dateFilter || activeTab !== 'all' ? 'No Matching Prescriptions' : 'No Prescriptions Recorded'}
-                      </h4>
-                      <p className="id-empty-subtitle">
-                        {search || dateFilter || activeTab !== 'all'
-                          ? 'No prescription records match your current search query or active filters. Try resetting the filters.'
-                          : 'Prescriptions issued by physicians will appear here for outpatient dispensing and inpatient encoding.'}
-                      </p>
-                    </div>
-                  </td>
+                  <th>Patient</th>
+                  <th>Doctor</th>
+                  <th>Type</th>
+                  <th>Items</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                  <th>Actions</th>
                 </tr>
-              ) : sortedAndFiltered.map(rx => (
+              </thead>
+              <tbody>
+                {paginatedItems.map(rx => (
                 <tr key={rx.id}>
                   <td><strong>{rx.patient?.first_name} {rx.patient?.last_name}</strong></td>
                   <td>{rx.doctor?.first_name} {rx.doctor?.last_name}</td>
-                  <td><span className={`badge ${rx.type === 'discharge' ? 'discharged' : 'active'}`}>{rx.type?.replace('_', ' ')}</span></td>
+                  <td><span className={`badge ${rx.type === 'discharge' ? 'discharged' : rx.type === 'outpatient' ? 'outpatient' : 'inpatient'}`}>{rx.type?.replace('_', ' ')}</span></td>
                   <td>{rx.items?.length || 0} items</td>
                   <td><span className={`badge ${rx.status === 'pending_encoding' ? 'pending' : rx.status}`}>{rx.status === 'pending_encoding' ? 'Pending Encoding' : rx.status}</span></td>
                   <td style={{ fontSize: '0.88rem', color: '#64748b' }}>
@@ -781,7 +819,15 @@ export default function PrescriptionManagement() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={totalItems}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            itemName="prescriptions"
+          />
         </div>
+      )}
       </div>
 
       {/* Encode Modal */}
@@ -937,16 +983,18 @@ export default function PrescriptionManagement() {
                         pw.document.write(`
                           <html>
                             <head>
-                              <title>Outpatient Prescription & QR</title>
+                              <title></title>
                               <style>${PRESCRIPTION_CSS}</style>
                             </head>
                             <body>
                               <div class="rx-doc-wrapper">
                                 <div class="rx-doc-page" id="prescription-print-area">
                                   <header class="rx-doc-header">
-                                    <div class="rx-doc-hospital-name">PMed-Aid General Hospital</div>
-                                    <div class="rx-doc-hospital-meta">
-                                      Metro City &nbsp;•&nbsp; www.pmed-aid.com
+                                    <div class="rx-doc-hospital-name">RUR Hospital of Bongabong</div>
+                                    <div class="rx-doc-hospital-meta">pmed.rvrnn.online</div>
+                                    <div class="rx-doc-hospital-address">QF88+FJM, Strong Republic Nautical Hwy, Bongabong, Oriental Mindoro</div>
+                                    <div class="rx-doc-title-badge-wrapper">
+                                      <div class="rx-doc-type-badge">${form.type === 'discharge' ? 'DISCHARGE SUMMARY &amp; QR' : 'OUTPATIENT PRESCRIPTION &amp; QR'}</div>
                                     </div>
                                   </header>
 
@@ -982,8 +1030,8 @@ export default function PrescriptionManagement() {
                                           ${items.map(item => `
                                             <tr>
                                               <td class="rx-doc-med-name">${item.medication_name}</td>
-                                              <td>${item.dosage} ${item.dosage_unit}</td>
-                                              <td>${item.frequency}x ${item.frequency_unit}</td>
+                                              <td>${item.dosage}${item.dosage_unit ? ` ${item.dosage_unit}` : ''}</td>
+                                              <td>${item.frequency}x ${item.frequency_unit || 'daily'}</td>
                                               <td>${item.instructions || '-'}</td>
                                             </tr>
                                           `).join('')}
@@ -1042,14 +1090,15 @@ export default function PrescriptionManagement() {
   );
 }
 
-const lbl = { display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: 4 };
-const inp = { width: '100%', padding: '8px 12px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: '0.85rem', boxSizing: 'border-box' };
-const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
-const modalBox = { background: '#fff', borderRadius: 16, width: '100%', maxHeight: '90vh', overflow: 'auto' };
+const lbl = { display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--label-color, #475569)', marginBottom: 4 };
+const inp = { width: '100%', padding: '8px 12px', border: '1px solid var(--input-border, #e2e8f0)', borderRadius: 8, fontSize: '0.85rem', boxSizing: 'border-box', background: 'var(--input-bg, #fff)', color: 'var(--text-main, #0f172a)' };
+const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
+const modalBox = { background: 'var(--modal-bg, #fff)', color: 'var(--text-main, #0f172a)', borderRadius: 16, width: '100%', maxHeight: '90vh', overflow: 'auto', border: '1px solid var(--modal-border, rgba(226, 232, 240, 0.8))', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.4)' };
 
 function ViewQrSection({ viewData }) {
   const [qrImage, setQrImage] = useState(null);
   const [qrCode, setQrCode] = useState('');
+  const [qrStatus, setQrStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
@@ -1064,6 +1113,7 @@ function ViewQrSection({ viewData }) {
         if (qr) {
           setQrImage(qr.qr_image);
           setQrCode(qr.code);
+          setQrStatus(qr.status);
         }
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
@@ -1074,6 +1124,7 @@ function ViewQrSection({ viewData }) {
   if (!qrImage) return null;
 
   const registrationUrl = `${window.location.origin}/register?code=${qrCode}`;
+  const isBound = qrStatus === 'bound';
 
   const handleCopy = () => {
     navigator.clipboard.writeText(isAdmitted ? qrCode : registrationUrl);
@@ -1082,47 +1133,57 @@ function ViewQrSection({ viewData }) {
   };
 
   return (
-    <div style={{ borderTop: '2px solid #f1f5f9', paddingTop: 32 }}>
-      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 16 }}>
+    <div style={{ borderTop: '2px solid var(--divider-color, #1e293b)', paddingTop: 32 }}>
+      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 16 }}>
         {isAdmitted ? 'Medication Delivery Confirmation QR Code' : 'Patient Portal QR Code & Account Binding'}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 32, padding: 24, background: '#f8fafc', borderRadius: 12, border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 32, padding: 24, background: 'var(--search-box-bg, #0f172a)', borderRadius: 12, border: '1px solid var(--divider-color, #1e293b)', flexWrap: 'wrap' }}>
         <div style={{ textAlign: 'center' }}>
-          <img src={qrImage} alt="Patient QR Code" style={{ width: 160, height: 160, borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff' }} />
-          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 6, fontWeight: 500 }}>
-            {isAdmitted ? 'Scan to Confirm Delivery' : 'Scan with Phone Camera'}
+          <img src={qrImage} alt="Patient QR Code" style={{ width: 160, height: 160, borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', padding: 6, boxSizing: 'border-box' }} />
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #94a3b8)', marginTop: 6, fontWeight: 500 }}>
+            {isAdmitted ? 'Scan to Confirm Delivery' : (isBound ? 'Account Already Bound' : 'Scan with Phone Camera')}
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 260 }}>
-          <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', marginBottom: 6 }}>
-            {isAdmitted ? 'Scan to Confirm Medication Delivery' : 'Scan to Open Registration & Link Account'}
+          <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main, #f8fafc)', marginBottom: 6 }}>
+            {isAdmitted
+              ? 'Scan to Confirm Medication Delivery'
+              : (isBound ? 'Patient Portal Account Bound' : 'Scan to Open Registration & Link Account')}
           </div>
-          <div style={{ fontSize: '0.86rem', color: '#475569', lineHeight: 1.5, marginBottom: 14 }}>
+          <div style={{ fontSize: '0.86rem', color: 'var(--text-muted, #94a3b8)', lineHeight: 1.5, marginBottom: 14 }}>
             {isAdmitted
               ? 'This QR code is used by hospital staff to confirm that the prescribed medication has been successfully delivered and received for this admitted patient.'
-              : 'Scanning this QR code with any smartphone camera automatically opens the patient portal sign-up form with Google One-Tap or Email registration to link their hospital records.'}
+              : (isBound
+                ? 'This QR code is no longer available for new registrations since it has already been bound to the patient\'s portal account. The patient can sign in directly to view their prescriptions and schedules.'
+                : 'Scanning this QR code with any smartphone camera automatically opens the patient portal sign-up form with Google One-Tap or Email registration to link their hospital records.')}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
             <button
               type="button"
               onClick={handleCopy}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', fontSize: '0.82rem', fontWeight: 600, color: '#0f172a', cursor: 'pointer' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, border: '1px solid var(--input-border, #334155)', background: 'var(--input-bg, #162035)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main, #f8fafc)', cursor: 'pointer' }}
             >
               {copied ? <Check size={14} color="#16a34a" /> : <Copy size={14} />}
               {copied ? (isAdmitted ? 'Code Copied!' : 'Link Copied!') : (isAdmitted ? 'Copy QR Code' : 'Copy Portal Link')}
             </button>
             {!isAdmitted && (
-              <a
-                href={registrationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, background: '#0284c7', color: '#fff', fontSize: '0.82rem', fontWeight: 600, textDecoration: 'none' }}
-              >
-                <ExternalLink size={14} /> Open Sign-Up Form
-              </a>
+              isBound ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, background: 'rgba(34, 197, 94, 0.1)', border: '1px solid rgba(34, 197, 94, 0.25)', color: '#22c55e', fontSize: '0.82rem', fontWeight: 700 }}>
+                  <Check size={14} /> Bound to Account
+                </span>
+              ) : (
+                <a
+                  href={registrationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, background: '#0284c7', color: '#fff', fontSize: '0.82rem', fontWeight: 600, textDecoration: 'none' }}
+                >
+                  <ExternalLink size={14} /> Open Sign-Up Form
+                </a>
+              )
             )}
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#94a3b8', wordBreak: 'break-all', fontFamily: 'monospace' }}>Code: {qrCode}</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', wordBreak: 'break-all', fontFamily: 'monospace' }}>Code: {qrCode}</div>
         </div>
       </div>
     </div>

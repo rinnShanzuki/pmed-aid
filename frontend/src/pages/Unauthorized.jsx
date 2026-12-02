@@ -3,12 +3,11 @@ import { useAuth } from '../hooks/useAuth';
 import '../styles/auth.css';
 
 export default function Unauthorized() {
-  const { user, logout, ROLE_REDIRECTS } = useAuth();
+  const { user, requestLogout, ROLE_REDIRECTS } = useAuth();
   const navigate = useNavigate();
 
-  async function handleLogout() {
-    await logout();
-    navigate('/login', { replace: true });
+  function handleLogout() {
+    requestLogout();
   }
 
   return (

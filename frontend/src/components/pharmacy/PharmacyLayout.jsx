@@ -1,126 +1,128 @@
-import { useState, useEffect } from 'react';
-import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  X,
-  Pill
-} from 'lucide-react';
+import { Outlet, useNavigate } from 'react-router-dom';
+import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import '../../styles/infoDesk.css'; // Reusing info desk styles for consistency
+import ThemeToggle from '../common/ThemeToggle';
+import '../../styles/admin.css';
 
 export default function PharmacyLayout() {
-  const { user, logout } = useAuth();
+  const { user, requestLogout } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  // Lock background scroll when mobile sidebar is open
-  useEffect(() => {
-    if (isSidebarOpen) {
-      document.body.classList.add('sidebar-open');
-    } else {
-      document.body.classList.remove('sidebar-open');
-    }
-    return () => {
-      document.body.classList.remove('sidebar-open');
-    };
-  }, [isSidebarOpen]);
-
-  // Close sidebar on navigation
-  useEffect(() => {
-    setIsSidebarOpen(false);
-  }, [location.pathname]);
-
-  const handleLogout = async () => {
-    navigate('/login', { replace: true, state: {} });
-    await logout();
+  const handleLogout = () => {
+    requestLogout();
   };
 
-  const navItems = [
-    { path: '/pharmacy', label: 'Inventory & Dispensing', icon: <Pill size={20} />, exact: true },
-  ];
-
-  const getPageTitle = () => {
-    const current = navItems.find(item =>
-      item.exact ? location.pathname === item.path : location.pathname.startsWith(item.path)
-    );
-    return current ? current.label : 'Pharmacy Portal';
-  };
-
-  const closeSidebar = () => setIsSidebarOpen(false);
+  const initials = user
+    ? `${user.first_name?.[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase()
+    : 'PS';
 
   return (
-    <div className="info-desk-layout">
-      {/* Mobile Sidebar Overlay */}
-      {isSidebarOpen && (
-        <div
-          className="info-desk-sidebar-overlay"
-          onClick={closeSidebar}
-          onTouchMove={(e) => e.preventDefault()}
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside className={`info-desk-sidebar ${isSidebarOpen ? 'open' : ''}`}>
-        <div className="sidebar-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <span style={{ color: '#8b5cf6', marginRight: '8px' }}>+</span> PMed-Aid Pharmacy
+    <div className="admin-layout" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--admin-bg)' }}>
+      {/* ── Top Navigation Bar ── */}
+      <header
+        className="admin-topbar"
+        style={{
+          width: '100%',
+          margin: 0,
+          padding: '0 28px',
+          position: 'sticky',
+          top: 0,
+          zIndex: 50,
+          background: 'var(--admin-card-bg)',
+          borderBottom: '1px solid var(--admin-card-border)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          height: '64px',
+          boxSizing: 'border-box'
+        }}
+      >
+        {/* Brand / Logo */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ width: '38px', height: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <img
+              src="/pmed-logo.png"
+              alt="PMed-Aid Logo"
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            />
           </div>
-          <button className="sidebar-close-btn" onClick={closeSidebar}>
-            <X size={24} />
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <h1 style={{ fontSize: '1.05rem', fontWeight: '700', color: 'var(--admin-text)', lineHeight: 1.2, margin: 0 }}>
+              PMed-Aid
+            </h1>
+            <span style={{ fontSize: '0.72rem', color: 'var(--admin-text-muted)', fontWeight: 500 }}>
+              Pharmacy Portal
+            </span>
+          </div>
         </div>
 
-        <nav className="sidebar-nav">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.exact}
-              onClick={closeSidebar}
-              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+        {/* Right Actions */}
+        <div className="admin-topbar-right" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <ThemeToggle />
+
+          {/* User Profile Badge */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '4px 10px',
+              borderRadius: '8px',
+              background: 'var(--admin-sidebar-hover, rgba(255,255,255,0.05))',
+              border: '1px solid var(--admin-card-border)'
+            }}
+          >
+            <div
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: '50%',
+                background: '#8b5cf6',
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 700,
+                fontSize: '0.8rem'
+              }}
             >
-              {item.icon}
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="sidebar-footer">
-          <button onClick={handleLogout} className="logout-btn">
-            <LogOut size={18} />
-            Sign Out
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="info-desk-main">
-        <header className="topbar">
-          <div className="topbar-left" style={{ display: 'flex', alignItems: 'center' }}>
-            <button className="mobile-menu-btn" onClick={() => setIsSidebarOpen(true)}>
-              <Menu size={24} />
-            </button>
-            <h1>{getPageTitle()}</h1>
-          </div>
-          <div className="topbar-right">
-            <div className="user-profile">
-              <div className="user-avatar" style={{ background: '#8b5cf6' }}>
-                {user?.first_name?.[0]}{user?.last_name?.[0]}
-              </div>
-              <div className="user-info">
-                <span className="user-name">{user?.first_name} {user?.last_name}</span>
-                <span className="user-role">Pharmacy</span>
-              </div>
+              {initials}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--admin-text)', lineHeight: 1.2 }}>
+                {user?.first_name} {user?.last_name}
+              </span>
+              <span style={{ fontSize: '0.72rem', color: 'var(--admin-text-muted)' }}>
+                Pharmacy Staff
+              </span>
             </div>
           </div>
-        </header>
 
-        <div className="content-area">
-          <Outlet />
+          {/* Sign Out Button */}
+          <button
+            className="topbar-icon-btn logout"
+            onClick={handleLogout}
+            title="Sign Out"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              width: 'auto',
+              padding: '0 14px',
+              height: '38px',
+              borderRadius: '10px',
+              cursor: 'pointer'
+            }}
+          >
+            <LogOut size={16} />
+            <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>Sign Out</span>
+          </button>
         </div>
+      </header>
+
+      {/* ── Main Content Area (Full Width container) ── */}
+      <main style={{ width: '100%', flex: 1, padding: '28px', maxWidth: '1440px', margin: '0 auto', boxSizing: 'border-box' }}>
+        <Outlet />
       </main>
     </div>
   );

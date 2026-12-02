@@ -25,7 +25,7 @@ export default function QrScanner() {
       try {
         const parsed = new URL(cleanCode, window.location.origin);
         cleanCode = parsed.searchParams.get('code') || cleanCode;
-      } catch (_) {}
+      } catch (_) { }
     }
 
     try {
@@ -80,7 +80,7 @@ export default function QrScanner() {
         if (scannerRef.current?.getState && scannerRef.current.getState() === 2) {
           scannerRef.current.pause(true);
         }
-      } catch (_) {}
+      } catch (_) { }
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid or unassigned QR code.');
       setTimeout(() => {
@@ -97,7 +97,7 @@ export default function QrScanner() {
       if (scannerRef.current?.getState && scannerRef.current.getState() === 3) {
         scannerRef.current.resume();
       }
-    } catch (_) {}
+    } catch (_) { }
     setTimeout(() => {
       isProcessingRef.current = false;
     }, 1500);

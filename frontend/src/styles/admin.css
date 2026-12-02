@@ -22,6 +22,25 @@
   --admin-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px rgba(0, 0, 0, 0.04);
 }
 
+html[data-theme="dark"],
+body.dark-theme,
+[data-theme="dark"] {
+  --admin-bg: #0b1120;
+  --admin-sidebar-bg: #030712;
+  --admin-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --admin-sidebar-active: rgba(59, 130, 246, 0.25);
+  --admin-sidebar-text: #94a3b8;
+  --admin-sidebar-text-active: #f1f5f9;
+  --admin-accent: #38bdf8;
+  --admin-accent-light: #60a5fa;
+  --admin-card-bg: #0f172a;
+  --admin-card-border: #1e293b;
+  --admin-text: #f8fafc;
+  --admin-text-muted: #94a3b8;
+  --admin-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --admin-shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.6), 0 4px 6px rgba(0, 0, 0, 0.4);
+}
+
 /* ─── Layout Shell ────────────────────────────────────────── */
 .admin-layout {
   display: flex;
@@ -317,7 +336,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
@@ -328,8 +347,15 @@
 
 .stat-card-responsive:hover,
 .stat-card:hover {
-  box-shadow: var(--admin-shadow-lg, 0 8px 20px -4px rgba(0, 0, 0, 0.08));
+  transform: translateY(-5px);
+  box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.12), 0 6px 12px -4px rgba(15, 23, 42, 0.06);
+  border-color: #cbd5e1;
+}
+
+.stat-card-responsive:active,
+.stat-card:active {
   transform: translateY(-2px);
+  box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.1);
 }
 
 .stat-card-top {
@@ -434,6 +460,13 @@
   border: 1px solid var(--admin-card-border);
   border-radius: var(--admin-radius);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 140px);
+}
+
+.admin-table-card .id-pagination-container {
+  margin-top: auto;
 }
 
 .table-header {
@@ -537,6 +570,10 @@
 
 .admin-table tr:hover td {
   background: #f8fafc;
+}
+
+[data-theme="dark"] .admin-table tr:hover td {
+  background: rgba(30, 41, 59, 0.7) !important;
 }
 
 .admin-table tr:last-child td {
@@ -1340,4 +1377,718 @@ body.sidebar-open .nurse-main {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 6px !important;
   }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   PMed-Aid Aesthetic Elevation (VikingsERP Finesse)
+   B. Framed Icon Glyphs (38px x 38px, radius 9px, translucent + 1px border)
+   D. Sleek Translucent Status Badges (Pill Tags with 1px border)
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ─── B. Framed Icon Glyphs for Stat Cards ─── */
+.stat-card-icon-box,
+.stat-card-icon,
+.doc-stat-icon,
+.nurse-stat-icon,
+.patient-stat-icon {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  border-radius: 9px !important;
+  display: grid !important;
+  place-items: center !important;
+  flex-shrink: 0 !important;
+  border: 1px solid currentColor !important;
+  border-color: color-mix(in srgb, currentColor 28%, transparent) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.stat-card-icon-box svg,
+.stat-card-icon svg,
+.doc-stat-icon svg,
+.nurse-stat-icon svg,
+.patient-stat-icon svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+
+.stat-card-responsive:hover .stat-card-icon-box,
+.stat-card:hover .stat-card-icon-box,
+.doc-stat-card:hover .doc-stat-icon,
+.nurse-stat-card:hover .nurse-stat-icon {
+  transform: scale(1.06);
+  border-color: currentColor !important;
+  box-shadow: 0 4px 12px color-mix(in srgb, currentColor 24%, transparent) !important;
+}
+
+/* Tabular Numbers & Crisp Typography for Stat Values */
+.stat-card-value,
+.stat-card-info .stat-value,
+.stat-value,
+.doc-stat-content h3,
+.nurse-stat-content h3,
+.patient-stat-content h3 {
+  font-size: clamp(1.4rem, 1.8vw, 1.95rem) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.1 !important;
+}
+
+/* ─── D. Sleek Translucent Status Badges (Pill Tags) ─── */
+.badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 4px 11px !important;
+  border-radius: 9999px !important;
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.02em !important;
+  text-transform: capitalize !important;
+  white-space: nowrap !important;
+  transition: all 0.2s ease !important;
+}
+
+/* Active / Given / On Track / Success / Completed */
+.badge.active,
+.badge.completed,
+.badge.given,
+.badge.on_track,
+.badge.success,
+.badge-active,
+.badge-doctor {
+  background: rgba(34, 197, 94, 0.08) !important;
+  border: 1px solid rgba(34, 197, 94, 0.25) !important;
+  color: #16a34a !important;
+}
+
+/* Overdue / Missed / Critical / Inactive / Error */
+.badge.overdue,
+.badge.missed,
+.badge.inactive,
+.badge.error,
+.badge.danger,
+.badge-inactive,
+.badge-out_of_stock {
+  background: rgba(239, 68, 68, 0.08) !important;
+  border: 1px solid rgba(239, 68, 68, 0.25) !important;
+  color: #dc2626 !important;
+}
+
+/* Outpatient */
+.badge.outpatient,
+.badge-outpatient,
+.badge-info_desk,
+.pr-type-badge {
+  background: rgba(2, 132, 199, 0.08) !important;
+  border: 1px solid rgba(2, 132, 199, 0.25) !important;
+  color: #0284c7 !important;
+}
+
+/* In Hospital / Admitted / Inpatient */
+.badge.inpatient,
+.badge.in_hospital,
+.badge.admitted,
+.badge-admin,
+.badge-patient {
+  background: rgba(139, 92, 246, 0.08) !important;
+  border: 1px solid rgba(139, 92, 246, 0.25) !important;
+  color: #7c3aed !important;
+}
+
+/* Pending / Warning / Due Now / Waiting */
+.badge.pending,
+.badge.warning,
+.badge.due_now,
+.badge.waiting,
+.badge-nurse {
+  background: rgba(217, 119, 6, 0.08) !important;
+  border: 1px solid rgba(217, 119, 6, 0.25) !important;
+  color: #d97706 !important;
+}
+
+/* Discharged */
+.badge.discharged {
+  background: rgba(100, 116, 139, 0.08) !important;
+  border: 1px solid rgba(100, 116, 139, 0.22) !important;
+  color: #475569 !important;
+}
+
+/* Dark Mode Badges */
+[data-theme="dark"] .badge.active,
+[data-theme="dark"] .badge.completed,
+[data-theme="dark"] .badge.given,
+[data-theme="dark"] .badge.on_track,
+[data-theme="dark"] .badge.success {
+  background: rgba(34, 197, 94, 0.14) !important;
+  border: 1px solid rgba(34, 197, 94, 0.35) !important;
+  color: #4ade80 !important;
+}
+
+[data-theme="dark"] .badge.pending,
+[data-theme="dark"] .badge.waiting,
+[data-theme="dark"] .badge.warning,
+[data-theme="dark"] .badge.due_now {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  color: #fbbf24 !important;
+}
+
+[data-theme="dark"] .badge.outpatient,
+[data-theme="dark"] .badge-outpatient,
+[data-theme="dark"] .badge-info_desk,
+[data-theme="dark"] .pr-type-badge {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+  color: #38bdf8 !important;
+}
+
+[data-theme="dark"] .badge.inpatient,
+[data-theme="dark"] .badge.in_hospital,
+[data-theme="dark"] .badge.admitted {
+  background: rgba(168, 85, 247, 0.14) !important;
+  border: 1px solid rgba(168, 85, 247, 0.35) !important;
+  color: #c084fc !important;
+}
+
+[data-theme="dark"] .badge.overdue,
+[data-theme="dark"] .badge.missed,
+[data-theme="dark"] .badge.inactive,
+[data-theme="dark"] .badge.error,
+[data-theme="dark"] .badge.danger {
+  background: rgba(239, 68, 68, 0.14) !important;
+  border: 1px solid rgba(239, 68, 68, 0.35) !important;
+  color: #f87171 !important;
+}
+
+[data-theme="dark"] .badge.discharged {
+  background: rgba(148, 163, 184, 0.12) !important;
+  border: 1px solid rgba(148, 163, 184, 0.3) !important;
+  color: #94a3b8 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ADMIN PORTAL DARK MODE OVERRIDES
+   ═══════════════════════════════════════════════════════════════════ */
+[data-theme="dark"] .chart-card,
+[data-theme="dark"] .admin-table-card,
+[data-theme="dark"] .settings-section,
+[data-theme="dark"] .patient-detail-card {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+  color: #f8fafc !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="dark"] .table-header {
+  background: #0f172a !important;
+  border-bottom-color: #1e293b !important;
+}
+
+[data-theme="dark"] .chart-card h3,
+[data-theme="dark"] .settings-section-header h3,
+[data-theme="dark"] .setting-info h4,
+[data-theme="dark"] .patient-detail-header h2 {
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .settings-section-header {
+  background: #162035 !important;
+  border-bottom-color: #1e293b !important;
+}
+
+[data-theme="dark"] .setting-info p {
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .setting-input input {
+  background: #162035 !important;
+  border: 1px solid #334155 !important;
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .setting-input input:focus {
+  border-color: #38bdf8 !important;
+}
+
+[data-theme="dark"] .setting-suffix {
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .table-search,
+[data-theme="dark"] .table-search input {
+  background: #162035 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .table-search svg {
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .admin-table th {
+  background: #162035 !important;
+  color: #94a3b8 !important;
+  border-bottom-color: #1e293b !important;
+}
+
+[data-theme="dark"] .admin-table td {
+  border-bottom-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .admin-table tr:hover,
+[data-theme="dark"] .admin-table tr:hover td,
+[data-theme="dark"] .admin-table tbody tr:hover td {
+  background: rgba(30, 41, 59, 0.7) !important;
+}
+
+[data-theme="dark"] .user-cell-name {
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .user-cell-email {
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .btn-action {
+  background: #162035 !important;
+  border-color: #334155 !important;
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .btn-action:hover {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .toggle-slider {
+  background: #334155 !important;
+}
+
+[data-theme="dark"] .toggle-slider::before {
+  background: #f8fafc !important;
+}
+
+[data-theme="dark"] .toggle-switch input:checked + .toggle-slider {
+  background: #2563eb !important;
+}
+
+[data-theme="dark"] .modal {
+  background: #0f172a !important;
+  border: 1px solid #1e293b !important;
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .modal-header {
+  border-bottom-color: #1e293b !important;
+}
+
+[data-theme="dark"] .modal-header h3 {
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .modal-close {
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .modal-close:hover {
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .modal-form-group label {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .modal-form-group input,
+[data-theme="dark"] .modal-form-group select,
+[data-theme="dark"] .modal-form-group textarea {
+  background: #162035 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .modal-footer {
+  border-top-color: #1e293b !important;
+}
+
+[data-theme="dark"] .btn-cancel {
+  background: #162035 !important;
+  border-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .btn-cancel:hover {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+/* ─── Form Dialog Refinements ─────────────────────────────── */
+.modal:has(.modal-form-group) {
+  border: 1px solid color-mix(in srgb, var(--admin-accent) 18%, var(--admin-card-border));
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.modal:has(.modal-form-group) .modal-header {
+  padding: 20px 24px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--admin-accent) 8%, var(--admin-card-bg)), var(--admin-card-bg) 72%);
+}
+
+.modal:has(.modal-form-group) .modal-header h3 {
+  font-size: 1.08rem;
+  letter-spacing: -0.02em;
+}
+
+.modal:has(.modal-form-group) .modal-body:has(.modal-form-group) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+}
+
+.modal:has(.modal-form-group) > .modal-form {
+  gap: 0;
+}
+
+.modal-form-group {
+  gap: 8px;
+  min-width: 0;
+}
+
+.modal-form-row {
+  gap: 16px;
+}
+
+.modal-form-group label {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+
+.modal-form-group input:not([type="checkbox"]):not([type="radio"]),
+.modal-form-group select,
+.modal-form-group textarea {
+  min-height: 46px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.025);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.modal-form-group input:not([type="checkbox"]):not([type="radio"]):hover,
+.modal-form-group select:hover,
+.modal-form-group textarea:hover {
+  border-color: color-mix(in srgb, var(--admin-accent) 38%, var(--admin-card-border));
+}
+
+.modal-form-group input:not([type="checkbox"]):not([type="radio"]):focus,
+.modal-form-group select:focus,
+.modal-form-group textarea:focus {
+  border-color: var(--admin-accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent) 17%, transparent) !important;
+}
+
+.modal-form-group textarea {
+  min-height: 100px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.modal-form-group:has(input[type="checkbox"]) {
+  padding: 12px 14px;
+  border: 1px solid var(--admin-card-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--admin-accent) 4%, var(--admin-card-bg));
+}
+
+.modal-form-group input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--admin-accent);
+}
+
+.modal:has(.modal-form-group) .modal-footer {
+  padding: 16px 24px;
+  background: color-mix(in srgb, var(--admin-bg) 45%, var(--admin-card-bg));
+}
+
+.modal:has(.modal-form-group) .modal-footer :is(.btn-cancel, .btn-save, .admin-btn-primary, .admin-btn-secondary) {
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+@media (max-width: 560px) {
+  .modal:has(.modal-form-group) .modal-body:has(.modal-form-group) {
+    padding: 18px;
+  }
+
+  .modal:has(.modal-form-group) .modal-header,
+  .modal:has(.modal-form-group) .modal-footer {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+}
+
+/* ─── Admin Page Header & Actions ────────────────────────── */
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.admin-header h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--admin-text);
+  margin: 0 0 4px 0;
+}
+
+.admin-header p {
+  font-size: 0.86rem;
+  color: var(--admin-text-muted);
+  margin: 0;
+}
+
+.admin-btn-primary,
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 8px;
+  border: none;
+  background: var(--admin-accent, #3b82f6);
+  color: #ffffff !important;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+  white-space: nowrap;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.admin-btn-primary:hover,
+.btn-primary:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(14, 165, 233, 0.25);
+}
+
+.admin-btn-primary:active,
+.btn-primary:active {
+  transform: translateY(0);
+}
+
+.admin-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--admin-card-border, #e2e8f0);
+  background: transparent;
+  color: var(--admin-text, #1e293b);
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+}
+
+.admin-btn-secondary:hover {
+  background: var(--admin-sidebar-hover, rgba(255, 255, 255, 0.06));
+}
+
+/* ─── Admin Tabs Component ────────────────────────────────── */
+.admin-table-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--admin-card-border, #e2e8f0);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-tabs,
+.table-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.admin-tab-btn,
+.table-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--admin-text-muted, #94a3b8);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  font-family: inherit;
+  outline: none;
+}
+
+.admin-tab-btn:hover,
+.table-tab-btn:hover {
+  color: var(--admin-text, #f8fafc);
+  background: var(--admin-sidebar-hover, rgba(255, 255, 255, 0.06));
+}
+
+.admin-tab-btn.active,
+.table-tab-btn.active {
+  background: var(--admin-sidebar-active, rgba(56, 189, 248, 0.15)) !important;
+  color: var(--admin-accent, #38bdf8) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  font-weight: 600;
+}
+
+/* ─── Table Select Dropdown ───────────────────────────────── */
+.table-select {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--admin-card-border, #e2e8f0);
+  background: var(--admin-card-bg, #ffffff);
+  color: var(--admin-text, #1e293b);
+  font-size: 0.85rem;
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+  min-height: 38px;
+}
+
+[data-theme="dark"] .table-select {
+  background: #162035 !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+/* ─── Table Search Box ────────────────────────────────────── */
+.admin-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--admin-card-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--admin-bg, #0b1120);
+  font-size: 0.84rem;
+  min-height: 38px;
+  box-sizing: border-box;
+}
+
+.admin-search-box input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: inherit;
+  font-size: 0.84rem;
+  color: var(--admin-text, #f8fafc);
+  width: 100%;
+}
+
+.admin-search-box input::placeholder {
+  color: var(--admin-text-muted, #94a3b8);
+}
+
+.admin-search-box svg {
+  color: var(--admin-text-muted, #94a3b8);
+  flex-shrink: 0;
+}
+
+/* ─── Table Row Action Buttons (Edit / Delete) ────────────── */
+.admin-action-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--admin-card-border, #e2e8f0);
+  background: transparent;
+  color: var(--admin-text-muted, #94a3b8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.admin-action-btn:hover {
+  background: var(--admin-sidebar-hover, rgba(255, 255, 255, 0.08));
+  color: var(--admin-text, #f8fafc);
+}
+
+.admin-action-btn.edit:hover {
+  color: var(--admin-accent, #38bdf8);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.admin-action-btn.delete:hover {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+/* ─── Dark Mode Specific Overrides for Controls ──────────── */
+[data-theme="dark"] .admin-table-controls {
+  border-bottom-color: #1e293b !important;
+  background: #0f172a !important;
+}
+
+[data-theme="dark"] .admin-tab-btn,
+[data-theme="dark"] .table-tab-btn {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .admin-tab-btn:hover,
+[data-theme="dark"] .table-tab-btn:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .admin-tab-btn.active,
+[data-theme="dark"] .table-tab-btn.active {
+  background: rgba(56, 189, 248, 0.18) !important;
+  color: #38bdf8 !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+}
+
+[data-theme="dark"] .admin-search-box {
+  background: #0b1120 !important;
+  border-color: #1e293b !important;
+}
+
+[data-theme="dark"] .admin-btn-secondary {
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .admin-action-btn {
+  border-color: #334155 !important;
+  color: #94a3b8 !important;
 }

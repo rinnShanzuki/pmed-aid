@@ -3,6 +3,7 @@ import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
 import { Search, FileSignature, Eye, ArrowLeft, Pill, Edit, Activity } from 'lucide-react';
+import Pagination from '../../components/common/Pagination';
 
 export default function Prescriptions() {
   const { user } = useAuth();
@@ -10,6 +11,8 @@ export default function Prescriptions() {
   const [prescriptions, setPrescriptions] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 7;
   const [viewData, setViewData] = useState(null);
   const [adherenceStats, setAdherenceStats] = useState(null);
   const [editItem, setEditItem] = useState(null);
@@ -91,11 +94,20 @@ export default function Prescriptions() {
     } catch (err) { console.error(err); }
   }
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
   const filtered = prescriptions.filter(rx => {
     if (!search) return true;
     const name = `${rx.patient?.first_name} ${rx.patient?.last_name}`.toLowerCase();
     return name.includes(search.toLowerCase());
   });
+
+  const paginatedRx = filtered.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   if (modal === 'view' && viewData) {
     return (
@@ -107,80 +119,80 @@ export default function Prescriptions() {
             </button>
           </div>
 
-          <div style={{ background: '#fff', borderRadius: 12, padding: 32, boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, paddingBottom: 16, borderBottom: '2px solid #f1f5f9' }}>
+          <div style={{ background: 'var(--admin-card-bg, #fff)', borderRadius: 12, padding: 32, boxShadow: 'var(--admin-shadow)', border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, paddingBottom: 16, borderBottom: '1px solid var(--admin-card-border, #e2e8f0)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                <div style={{ background: '#eff6ff', color: '#3b82f6', width: 56, height: 56, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ background: 'rgba(59, 130, 246, 0.12)', color: '#38bdf8', width: 56, height: 56, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <FileSignature size={28} />
                 </div>
                 <div>
-                  <h2 style={{ margin: 0, fontSize: '1.5rem', color: '#0f172a' }}>Prescription #{viewData.id}</h2>
-                  <div style={{ fontSize: '0.95rem', color: '#64748b', marginTop: 4 }}>
-                    Patient: <strong style={{ color: '#0f172a' }}>{viewData.patient?.first_name} {viewData.patient?.last_name}</strong> • Date: {new Date(viewData.created_at || viewData.createdAt).toLocaleDateString()}
+                  <h2 style={{ margin: 0, fontSize: '1.5rem', color: 'var(--admin-text, #0f172a)' }}>Prescription #{viewData.id}</h2>
+                  <div style={{ fontSize: '0.95rem', color: 'var(--admin-text-muted, #64748b)', marginTop: 4 }}>
+                    Patient: <strong style={{ color: 'var(--admin-text, #0f172a)' }}>{viewData.patient?.first_name} {viewData.patient?.last_name}</strong> • Date: {new Date(viewData.created_at || viewData.createdAt).toLocaleDateString()}
                   </div>
                 </div>
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 24, marginBottom: 32 }}>
-              <div style={{ background: '#f8fafc', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <div style={{ background: 'var(--search-box-bg, #f8fafc)', padding: 16, borderRadius: 8, border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
                 <label style={lbl}>Type</label>
-                <p style={{ margin: 0, fontSize: '0.95rem', color: '#1e293b', fontWeight: 500, textTransform: 'capitalize' }}>{viewData.type?.replace('_', ' ')}</p>
+                <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--admin-text, #1e293b)', fontWeight: 500, textTransform: 'capitalize' }}>{viewData.type?.replace('_', ' ')}</p>
               </div>
-              <div style={{ background: '#f8fafc', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <div style={{ background: 'var(--search-box-bg, #f8fafc)', padding: 16, borderRadius: 8, border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
                 <label style={lbl}>Status</label>
                 <div style={{ marginTop: 4 }}><span className={`badge ${viewData.status}`}>{viewData.status}</span></div>
               </div>
               {viewData.notes && (
-                <div style={{ gridColumn: '1 / -1', background: '#f8fafc', padding: 16, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                <div style={{ gridColumn: '1 / -1', background: 'var(--search-box-bg, #f8fafc)', padding: 16, borderRadius: 8, border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
                   <label style={lbl}>Notes / Clinical Impression</label>
-                  <p style={{ margin: 0, fontSize: '0.95rem', color: '#1e293b', lineHeight: '1.6' }}>{viewData.notes}</p>
+                  <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--admin-text, #1e293b)', lineHeight: '1.6' }}>{viewData.notes}</p>
                 </div>
               )}
             </div>
 
             {adherenceStats && (
-              <div style={{ marginBottom: 32, background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 20, borderRadius: 8 }}>
-                <h3 style={{ margin: '0 0 12px 0', color: '#166534', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ marginBottom: 32, background: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.25)', padding: 20, borderRadius: 8 }}>
+                <h3 style={{ margin: '0 0 12px 0', color: '#22c55e', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Activity size={18} /> Adherence Tracker
                 </h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
                   <div>
-                    <span style={{ display: 'block', fontSize: '0.85rem', color: '#166534', fontWeight: 600 }}>Compliance Rate</span>
-                    <strong style={{ fontSize: '1.5rem', color: '#15803d' }}>{adherenceStats.adherence_rate}%</strong>
+                    <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Compliance Rate</span>
+                    <strong style={{ fontSize: '1.5rem', color: '#22c55e' }}>{adherenceStats.adherence_rate}%</strong>
                   </div>
                   <div>
-                    <span style={{ display: 'block', fontSize: '0.85rem', color: '#166534', fontWeight: 600 }}>Doses Completed</span>
-                    <strong style={{ fontSize: '1.5rem', color: '#15803d' }}>{adherenceStats.completed} <span style={{ fontSize: '1rem', color: '#166534' }}>/ {adherenceStats.total_doses - adherenceStats.pending}</span></strong>
+                    <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Doses Completed</span>
+                    <strong style={{ fontSize: '1.5rem', color: '#38bdf8' }}>{adherenceStats.completed} <span style={{ fontSize: '1rem', color: 'var(--admin-text-muted, #64748b)' }}>/ {adherenceStats.total_doses - adherenceStats.pending}</span></strong>
                   </div>
                   <div>
-                    <span style={{ display: 'block', fontSize: '0.85rem', color: '#166534', fontWeight: 600 }}>Missed / Skipped</span>
-                    <strong style={{ fontSize: '1.5rem', color: '#dc2626' }}>{adherenceStats.missed} / {adherenceStats.skipped}</strong>
+                    <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Missed / Skipped</span>
+                    <strong style={{ fontSize: '1.5rem', color: '#f87171' }}>{adherenceStats.missed} / {adherenceStats.skipped}</strong>
                   </div>
                   <div>
-                    <span style={{ display: 'block', fontSize: '0.85rem', color: '#166534', fontWeight: 600 }}>Pending Doses</span>
-                    <strong style={{ fontSize: '1.5rem', color: '#ca8a04' }}>{adherenceStats.pending}</strong>
+                    <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Pending Doses</span>
+                    <strong style={{ fontSize: '1.5rem', color: '#fbbf24' }}>{adherenceStats.pending}</strong>
                   </div>
                 </div>
               </div>
             )}
 
             <div>
-              <h3 style={{ margin: '0 0 16px 0', color: '#1e293b', display: 'flex', alignItems: 'center', gap: 8, borderBottom: '2px solid #f1f5f9', paddingBottom: 8 }}>
+              <h3 style={{ margin: '0 0 16px 0', color: 'var(--admin-text, #1e293b)', display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid var(--admin-card-border, #e2e8f0)', paddingBottom: 8 }}>
                 <Pill size={18} /> Medication Items
               </h3>
               {viewData.items?.length === 0 ? (
-                <p style={{ color: '#94a3b8' }}>No medication items.</p>
+                <p style={{ color: 'var(--admin-text-muted, #94a3b8)' }}>No medication items.</p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {viewData.items?.map((it, i) => (
-                    <div key={i} style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden' }}>
-                      <div style={{ padding: '12px 16px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong style={{ color: '#334155', fontSize: '0.95rem' }}>{it.medication_name}</strong>
-                        <button onClick={() => setEditItem(it)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, color: '#3b82f6', fontSize: '0.85rem' }}><Edit size={14} /> Edit</button>
+                    <div key={i} style={{ border: '1px solid var(--admin-card-border, #e2e8f0)', borderRadius: 8, overflow: 'hidden' }}>
+                      <div style={{ padding: '12px 16px', background: 'var(--search-box-bg, #f8fafc)', borderBottom: '1px solid var(--admin-card-border, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong style={{ color: 'var(--admin-text, #334155)', fontSize: '0.95rem' }}>{it.medication_name}</strong>
+                        <button onClick={() => setEditItem(it)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, color: 'var(--admin-accent, #3b82f6)', fontSize: '0.85rem' }}><Edit size={14} /> Edit</button>
                       </div>
                       <div style={{ padding: '12px 16px', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16 }}>
-                        <div><span style={{ display: 'block', fontSize: '0.8rem', color: '#64748b', marginBottom: 4 }}>Dosage</span><strong style={{ color: '#0f172a' }}>{it.dosage}</strong></div>
+                        <div><span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)', marginBottom: 4 }}>Dosage</span><strong style={{ color: 'var(--admin-text, #0f172a)' }}>{it.dosage}</strong></div>
                         <div><span style={{ display: 'block', fontSize: '0.8rem', color: '#64748b', marginBottom: 4 }}>Frequency</span><strong style={{ color: '#0f172a' }}>{it.frequency}x / {it.frequency_unit}</strong></div>
                         <div><span style={{ display: 'block', fontSize: '0.8rem', color: '#64748b', marginBottom: 4 }}>Schedule</span><strong style={{ color: '#0f172a' }}>{it.start_time ? `${it.start_time.slice(0, 5)}` : 'Auto'} {it.interval_hours ? ` (q${it.interval_hours}h)` : ''}</strong></div>
                         <div><span style={{ display: 'block', fontSize: '0.8rem', color: '#64748b', marginBottom: 4 }}>Duration</span><strong style={{ color: '#0f172a' }}>{it.duration}</strong></div>
@@ -270,7 +282,7 @@ export default function Prescriptions() {
                 <tr><td colSpan="6" style={{ textAlign: 'center', padding: 32 }}>Loading...</td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan="6" style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>No prescriptions found</td></tr>
-              ) : filtered.map(rx => (
+              ) : paginatedRx.map(rx => (
                 <tr key={rx.id}>
                   <td><strong>{rx.patient?.first_name} {rx.patient?.last_name}</strong></td>
                   <td><span className={`badge ${rx.type === 'discharge' ? 'discharged' : 'active'}`}>{rx.type?.replace('_', ' ')}</span></td>
@@ -289,6 +301,13 @@ export default function Prescriptions() {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filtered.length}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          itemName="prescriptions"
+        />
       </div>
     </>
   );

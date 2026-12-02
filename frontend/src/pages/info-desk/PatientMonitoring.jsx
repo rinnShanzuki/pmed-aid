@@ -1,3 +1,4 @@
+import AutoScrollTable from '../../components/common/AutoScrollTable';
 import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import {
@@ -28,20 +29,20 @@ function timeRemaining(scheduledTime) {
 
 // ─── Badge Styles ──────────────────────────────────────────────────────
 const STATUS_CONFIG = {
-  overdue: { bg: '#fee2e2', color: '#dc2626', label: 'Overdue' },
-  in_progress: { bg: '#dbeafe', color: '#2563eb', label: 'In Progress' },
-  on_track: { bg: '#dcfce7', color: '#16a34a', label: 'On Track' },
-  not_yet_due: { bg: '#f1f5f9', color: '#64748b', label: 'No Meds Due' },
-  due_now: { bg: '#fef3c7', color: '#d97706', label: 'Due Now' },
-  pending: { bg: '#f1f5f9', color: '#64748b', label: 'Pending' },
+  overdue: { bg: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)', color: '#dc2626', label: 'Overdue' },
+  in_progress: { bg: 'rgba(2, 132, 199, 0.08)', border: '1px solid rgba(2, 132, 199, 0.25)', color: '#0284c7', label: 'In Progress' },
+  on_track: { bg: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.25)', color: '#16a34a', label: 'On Track' },
+  not_yet_due: { bg: 'rgba(100, 116, 139, 0.08)', border: '1px solid rgba(100, 116, 139, 0.22)', color: '#64748b', label: 'No Meds Due' },
+  due_now: { bg: 'rgba(217, 119, 6, 0.08)', border: '1px solid rgba(217, 119, 6, 0.25)', color: '#d97706', label: 'Due Now' },
+  pending: { bg: 'rgba(217, 119, 6, 0.08)', border: '1px solid rgba(217, 119, 6, 0.25)', color: '#d97706', label: 'Pending' },
 };
 
 function StatusBadge({ status }) {
   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.not_yet_due;
   return (
     <span style={{
-      display: 'inline-block', padding: '4px 12px', borderRadius: 9999,
-      fontSize: '0.75rem', fontWeight: 700, background: cfg.bg, color: cfg.color,
+      display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 11px', borderRadius: 9999,
+      fontSize: '0.75rem', fontWeight: 700, background: cfg.bg, color: cfg.color, border: cfg.border,
       letterSpacing: '0.02em', textTransform: 'capitalize',
     }}>
       {cfg.label}
@@ -268,26 +269,46 @@ export default function PatientMonitoring() {
       <div className="monitoring-stats-grid">
         <StatCard
           icon={<BedDouble size={24} />} label="Total Confined" value={s.totalConfined}
-          sub="Currently admitted patients" bg="#eff6ff" color="#3b82f6"
+          sub="Currently admitted patients" bg="rgba(59, 130, 246, 0.08)" color="#2563eb"
         />
         <StatCard
           icon={<CheckCircle2 size={24} />} label="Given On Time"
           value={<>{s.givenOnTime.count} <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#16a34a' }}>({s.givenOnTime.pct}%)</span></>}
-          sub="Doses completed on schedule" bg="#f0fdf4" color="#22c55e"
+          sub="Doses completed on schedule" bg="rgba(34, 197, 94, 0.08)" color="#16a34a"
         />
         <StatCard
           icon={<AlertTriangle size={24} />} label="Overdue / Missed"
           value={<>{s.overdueMissed.count} <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#dc2626' }}>({s.overdueMissed.pct}%)</span></>}
-          sub="Passed scheduled time" bg="#fef2f2" color="#ef4444"
+          sub="Passed scheduled time" bg="rgba(239, 68, 68, 0.08)" color="#dc2626"
         />
         <StatCard
           icon={<Clock size={24} />} label="Pending / Upcoming" value={s.pendingUpcoming}
-          sub="Due within the next hour" bg="#fffbeb" color="#d97706"
+          sub="Due within the next hour" bg="rgba(217, 119, 6, 0.08)" color="#d97706"
         />
         <StatCard
           icon={<Activity size={24} />} label="In Progress" value={s.inProgress}
-          sub="Nurse mid-administration" bg="#f0f9ff" color="#0284c7"
+          sub="Nurse mid-administration" bg="rgba(2, 132, 199, 0.08)" color="#0284c7"
         />
+      </div>
+
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      {/* Color / Status Legend — below stat cards                      */}
+      {/* ═══════════════════════════════════════════════════════════════ */}
+      <div className="id-card" style={{ padding: '16px 24px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 24 }}>
+          <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569', marginRight: 8 }}>Status Legend:</span>
+          {[
+            { emoji: '🔵', color: '#3b82f6', label: 'In Progress / Being Attended To' },
+            { emoji: '🟢', color: '#22c55e', label: 'Completed / Given On Time' },
+            { emoji: '🔴', color: '#ef4444', label: 'Missed / Overdue' },
+            { emoji: '⚪', color: '#94a3b8', label: 'Not Yet Due / Scheduled' },
+          ].map(item => (
+            <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ width: 12, height: 12, borderRadius: '50%', background: item.color, flexShrink: 0 }} />
+              <span style={{ fontSize: '0.82rem', color: '#475569' }}>{item.label}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════ */}
@@ -313,7 +334,7 @@ export default function PatientMonitoring() {
             { value: 'not_yet_due', label: 'No Meds Due' },
           ]}
         />
-        <div className="id-table-container">
+        <AutoScrollTable itemsCount={filteredWard.length} maxHeight={360}>
           <table className="id-table">
             <thead>
               <tr>
@@ -351,7 +372,7 @@ export default function PatientMonitoring() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AutoScrollTable>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════ */}
@@ -367,7 +388,7 @@ export default function PatientMonitoring() {
         <TableToolbar
           searchValue={pendingSearch}
           onSearchChange={setPendingSearch}
-          searchPlaceholder="Search patient, room, medication, nurse…"
+          searchPlaceholder={pendingTypeFilter === 'outpatient' ? "Search patient, medication, nurse…" : "Search patient, room, medication, nurse…"}
           statusValue={pendingStatusFilter}
           onStatusChange={setPendingStatusFilter}
           statusOptions={[
@@ -390,12 +411,12 @@ export default function PatientMonitoring() {
             Outpatients
           </button>
         </div>
-        <div className="id-table-container">
+        <AutoScrollTable itemsCount={filteredPending.length} maxHeight={380}>
           <table className="id-table">
             <thead>
               <tr>
                 <th>Patient Name</th>
-                <th>Room</th>
+                {pendingTypeFilter !== 'outpatient' && <th>Room</th>}
                 <th>Medication</th>
                 <th>Scheduled Time</th>
                 <th>Assigned Nurse</th>
@@ -405,13 +426,13 @@ export default function PatientMonitoring() {
             </thead>
             <tbody>
               {filteredPending.length === 0 ? (
-                <tr><td colSpan={7}><EmptyState message={pendingSearch || pendingStatusFilter !== 'all' ? 'No doses match your search / filter.' : 'No pending medications. All doses accounted for!'} color="#16a34a" /></td></tr>
+                <tr><td colSpan={pendingTypeFilter === 'outpatient' ? 6 : 7}><EmptyState message={pendingSearch || pendingStatusFilter !== 'all' ? 'No doses match your search / filter.' : 'No pending medications. All doses accounted for!'} color="#16a34a" /></td></tr>
               ) : filteredPending.map(row => {
                 const tr = timeRemaining(row.scheduledTime);
                 return (
                   <tr key={row.scheduleId}>
                     <td style={{ fontWeight: 600, color: '#0f172a' }}>{row.patientName}</td>
-                    <td>{row.roomNumber}</td>
+                    {pendingTypeFilter !== 'outpatient' && <td>{row.roomNumber}</td>}
                     <td>{row.medicationName}</td>
                     <td style={{ fontWeight: 600 }}>{formatTime(row.scheduledTime)}</td>
                     <td>{row.assignedNurse}</td>
@@ -429,7 +450,7 @@ export default function PatientMonitoring() {
               })}
             </tbody>
           </table>
-        </div>
+        </AutoScrollTable>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════ */}
@@ -445,7 +466,7 @@ export default function PatientMonitoring() {
         <TableToolbar
           searchValue={overdueSearch}
           onSearchChange={setOverdueSearch}
-          searchPlaceholder="Search patient, room, medication, nurse…"
+          searchPlaceholder={overdueTypeFilter === 'outpatient' ? "Search patient, medication, nurse…" : "Search patient, room, medication, nurse…"}
         />
         <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid #e2e8f0', marginBottom: 16, padding: '0 2px' }}>
           <button
@@ -461,12 +482,12 @@ export default function PatientMonitoring() {
             Outpatients
           </button>
         </div>
-        <div className="id-table-container">
+        <AutoScrollTable itemsCount={filteredOverdue.length} maxHeight={360}>
           <table className="id-table">
             <thead>
               <tr>
                 <th>Patient Name</th>
-                <th>Room</th>
+                {overdueTypeFilter !== 'outpatient' && <th>Room</th>}
                 <th>Medication</th>
                 <th>Scheduled Time</th>
                 <th>How Overdue</th>
@@ -476,11 +497,11 @@ export default function PatientMonitoring() {
             </thead>
             <tbody>
               {filteredOverdue.length === 0 ? (
-                <tr><td colSpan={7}><EmptyState message={overdueSearch ? 'No overdue doses match your search.' : 'No overdue medications. All doses on track! ✓'} color="#16a34a" /></td></tr>
+                <tr><td colSpan={overdueTypeFilter === 'outpatient' ? 6 : 7}><EmptyState message={overdueSearch ? 'No overdue doses match your search.' : 'No overdue medications. All doses on track! ✓'} color="#16a34a" /></td></tr>
               ) : filteredOverdue.map(row => (
                 <tr key={row.scheduleId} style={{ background: '#fef2f2' }}>
                   <td style={{ fontWeight: 600, color: '#991b1b' }}>{row.patientName}</td>
-                  <td>{row.roomNumber}</td>
+                  {overdueTypeFilter !== 'outpatient' && <td>{row.roomNumber}</td>}
                   <td>{row.medicationName}</td>
                   <td style={{ fontWeight: 600, color: '#dc2626' }}>{formatTime(row.scheduledTime)}</td>
                   <td>
@@ -515,27 +536,7 @@ export default function PatientMonitoring() {
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      {/* SECTION 6 — Color / Status Legend                             */}
-      {/* ═══════════════════════════════════════════════════════════════ */}
-      <div className="id-card" style={{ padding: '16px 24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 24 }}>
-          <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569', marginRight: 8 }}>Status Legend:</span>
-          {[
-            { emoji: '🔵', color: '#3b82f6', label: 'In Progress / Being Attended To' },
-            { emoji: '🟢', color: '#22c55e', label: 'Completed / Given On Time' },
-            { emoji: '🔴', color: '#ef4444', label: 'Missed / Overdue' },
-            { emoji: '⚪', color: '#94a3b8', label: 'Not Yet Due / Scheduled' },
-          ].map(item => (
-            <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <div style={{ width: 12, height: 12, borderRadius: '50%', background: item.color, flexShrink: 0 }} />
-              <span style={{ fontSize: '0.82rem', color: '#475569' }}>{item.label}</span>
-            </div>
-          ))}
-        </div>
+        </AutoScrollTable>
       </div>
 
       {/* Spin keyframe for loaders */}

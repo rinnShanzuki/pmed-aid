@@ -1,4 +1,4 @@
-const { QrCode, Patient, Admission, User, Prescription } = require('../models');
+const { QrCode, Patient, Admission, User, Prescription, AuditLog } = require('../models');
 const { generateQRDataURL } = require('../utils/qrGenerator');
 
 exports.getAll = async (req, res, next) => {
@@ -25,7 +25,7 @@ exports.getAll = async (req, res, next) => {
       const json = qr.toJSON();
       return {
         ...json,
-        status: json.is_active ? (json.is_bound ? 'bound' : 'active') : 'inactive',
+        status: json.status || (json.bound_user_id ? 'bound' : 'active'),
         qr_image: await generateQRDataURL(json.code),
       };
     }));
@@ -75,5 +75,54 @@ exports.getById = async (req, res, next) => {
     });
     if (!qrCode) return res.status(404).json({ success: false, message: 'QR Code not found.' });
     res.json({ success: true, data: qrCode });
+  } catch (error) { next(error); }
+};
+
+exports.unbind = async (req, res, next) => {
+  try {
+    const qrCode = await QrCode.findByPk(req.params.id);
+    if (!qrCode) return res.status(404).json({ success: false, message: 'QR Code not found.' });
+
+    const prevUserId = qrCode.bound_user_id;
+    await qrCode.update({
+      bound_user_id: null,
+      status: 'active',
+      bound_at: null
+    });
+
+    if (AuditLog) {
+      await AuditLog.create({
+        user_id: req.user.id,
+        action: 'qr_unbound',
+        entity_type: 'qr_code',
+        entity_id: qrCode.id,
+        details: { code: qrCode.code, previous_bound_user_id: prevUserId },
+        ip_address: req.ip
+      });
+    }
+
+    res.json({ success: true, message: 'QR Code unbound successfully.', data: qrCode });
+  } catch (error) { next(error); }
+};
+
+exports.revoke = async (req, res, next) => {
+  try {
+    const qrCode = await QrCode.findByPk(req.params.id);
+    if (!qrCode) return res.status(404).json({ success: false, message: 'QR Code not found.' });
+
+    await qrCode.update({ status: 'inactive' });
+
+    if (AuditLog) {
+      await AuditLog.create({
+        user_id: req.user.id,
+        action: 'qr_revoked',
+        entity_type: 'qr_code',
+        entity_id: qrCode.id,
+        details: { code: qrCode.code },
+        ip_address: req.ip
+      });
+    }
+
+    res.json({ success: true, message: 'QR Code revoked successfully.', data: qrCode });
   } catch (error) { next(error); }
 };

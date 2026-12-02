@@ -1,12 +1,35 @@
-const { Consultation, Patient, User, QrCode, AuditLog, Prescription, Notification } = require('../models');
+const { Consultation, Patient, User, QrCode, AuditLog, Prescription, PrescriptionItem, Notification, Admission, Room } = require('../models');
 const { validationResult } = require('express-validator');
 const { notifyInfoDesk } = require('../utils/notificationHelper');
 const sequelize = require('../config/db');
+const { Op } = require('sequelize');
 const { getIo } = require('../socket');
+
+async function enrichConsultations(consultations) {
+  const enriched = [];
+  for (const c of consultations) {
+    const plain = c.toJSON ? c.toJSON() : { ...c };
+    if (plain.patient_id && (plain.consultation_type === 'inpatient_initial' || plain.consultation_type === 'inpatient_followup' || plain.admission_id)) {
+      const priorOpd = await Consultation.findOne({
+        where: {
+          patient_id: plain.patient_id,
+          admission_required: true,
+        },
+        include: [
+          { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name', 'department'] }
+        ],
+        order: [['created_at', 'DESC']]
+      });
+      plain.prior_opd_consultation = priorOpd ? (priorOpd.toJSON ? priorOpd.toJSON() : priorOpd) : null;
+    }
+    enriched.push(plain);
+  }
+  return enriched;
+}
 
 exports.create = async (req, res, next) => {
   try {
-    const { patient_id, doctor_id, notes, department, chief_complaint, hpi, symptoms, findings, vital_signs, assessment, follow_up_date, scheduled_time } = req.body;
+    const { patient_id, doctor_id, notes, department, chief_complaint, vital_signs, scheduled_time } = req.body;
 
     const consultation = await Consultation.create({
       patient_id,
@@ -15,12 +38,7 @@ exports.create = async (req, res, next) => {
       notes,
       department,
       chief_complaint,
-      hpi,
-      symptoms,
-      findings,
       vital_signs,
-      assessment,
-      follow_up_date,
       scheduled_time
     });
 
@@ -77,14 +95,29 @@ exports.getAll = async (req, res, next) => {
     if (req.query.pending_admission === 'true') {
       where.admission_id = null;
     }
+    if (req.query.consultation_type) {
+      const types = req.query.consultation_type.split(',');
+      where.consultation_type = types.length > 1 ? types : types[0];
+    }
 
-    if (req.user && req.user.role === 'doctor') where.doctor_id = req.user.id;
+    if (req.user && req.user.role === 'doctor') {
+      where.doctor_id = req.user.id;
+    }
 
     const consultations = await Consultation.findAll({
       where,
       include: [
         { model: Patient, as: 'patient' },
-        { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name'] },
+        { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name', 'department'] },
+        { model: User, as: 'referringDoctor', attributes: ['id', 'first_name', 'last_name', 'department'] },
+        {
+          model: Admission,
+          as: 'admission',
+          include: [
+            { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+            { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name', 'department'] }
+          ]
+        }
       ],
       order: [
         [sequelize.literal('scheduled_time IS NULL'), 'ASC'],
@@ -92,7 +125,9 @@ exports.getAll = async (req, res, next) => {
         ['created_at', 'ASC']
       ],
     });
-    res.json({ success: true, data: consultations });
+
+    const enriched = await enrichConsultations(consultations);
+    res.json({ success: true, data: enriched });
   } catch (error) { next(error); }
 };
 
@@ -101,11 +136,22 @@ exports.getById = async (req, res, next) => {
     const consultation = await Consultation.findByPk(req.params.id, {
       include: [
         { model: Patient, as: 'patient' },
-        { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name'] },
+        { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name', 'department'] },
+        { model: User, as: 'referringDoctor', attributes: ['id', 'first_name', 'last_name', 'department'] },
+        {
+          model: Admission,
+          as: 'admission',
+          include: [
+            { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+            { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name', 'department'] }
+          ]
+        }
       ],
     });
     if (!consultation) return res.status(404).json({ success: false, message: 'Consultation not found.' });
-    res.json({ success: true, data: consultation });
+
+    const enrichedList = await enrichConsultations([consultation]);
+    res.json({ success: true, data: enrichedList[0] });
   } catch (error) { next(error); }
 };
 
@@ -146,12 +192,7 @@ exports.requestAdmission = async (req, res, next) => {
       diagnosis: req.body.diagnosis || consultation.diagnosis,
       doctor_notes: req.body.doctor_notes || consultation.doctor_notes,
       chief_complaint: req.body.chief_complaint || consultation.chief_complaint,
-      hpi: req.body.hpi || consultation.hpi,
-      symptoms: req.body.symptoms || consultation.symptoms,
-      findings: req.body.findings || consultation.findings,
       vital_signs: req.body.vital_signs || consultation.vital_signs,
-      assessment: req.body.assessment || consultation.assessment,
-      follow_up_date: req.body.follow_up_date || consultation.follow_up_date,
       status: 'completed',
     });
 
@@ -222,68 +263,66 @@ exports.completeOutpatient = async (req, res, next) => {
       diagnosis: req.body.diagnosis || consultation.diagnosis,
       doctor_notes: req.body.doctor_notes || consultation.doctor_notes,
       chief_complaint: req.body.chief_complaint || consultation.chief_complaint,
-      hpi: req.body.hpi || consultation.hpi,
-      symptoms: req.body.symptoms || consultation.symptoms,
-      findings: req.body.findings || consultation.findings,
       vital_signs: req.body.vital_signs || consultation.vital_signs,
-      assessment: req.body.assessment || consultation.assessment,
-      follow_up_date: req.body.follow_up_date || consultation.follow_up_date,
       status: 'completed',
     });
 
-    // Check if there's a prescription for this consultation
-    const prescription = await Prescription.findOne({
+    // Check if there's an existing prescription for this consultation
+    let prescription = await Prescription.findOne({
       where: { consultation_id: consultation.id, type: 'outpatient' },
+      include: [{ model: PrescriptionItem, as: 'items', attributes: ['id'] }],
       order: [['created_at', 'DESC']],
     });
 
-    // Generate outpatient QR code if it doesn't exist
-    let qrCode = await QrCode.findOne({ where: { consultation_id: consultation.id, type: 'outpatient' } });
-    if (!qrCode) {
-      qrCode = await QrCode.create({
-        patient_id: consultation.patient_id,
-        admission_id: null,
+    const isHandover = req.body.handover === true;
+    if (!prescription && isHandover) {
+      prescription = await Prescription.create({
         consultation_id: consultation.id,
-        prescription_id: prescription?.id || null,
+        patient_id: consultation.patient_id,
+        doctor_id: consultation.doctor_id || req.user.id,
         type: 'outpatient',
+        status: 'pending_encoding',
+        notes: req.body.doctor_notes || consultation.doctor_notes || null,
       });
-    } else if (prescription && qrCode.prescription_id !== prescription.id) {
-      await qrCode.update({ prescription_id: prescription.id });
+    } else if (prescription && isHandover && prescription.status !== 'pending_encoding') {
+      await prescription.update({ status: 'pending_encoding' });
     }
 
-    if (consultation.patient) {
-      if (prescription || req.body.handover === true) {
-        await consultation.patient.update({ patient_type: 'outpatient' });
-      } else {
-        await consultation.patient.update({ patient_type: 'none' });
+    const hasPrescriptionItems = Boolean(prescription?.items?.length);
+    if (prescription && hasPrescriptionItems && !isHandover) {
+      const qrCode = await QrCode.findOne({ where: { consultation_id: consultation.id, type: 'outpatient' } });
+      if (!qrCode) {
+        await QrCode.create({
+          patient_id: consultation.patient_id,
+          admission_id: null,
+          consultation_id: consultation.id,
+          prescription_id: prescription.id,
+          type: 'outpatient',
+        });
+      } else if (qrCode.prescription_id !== prescription.id) {
+        await qrCode.update({ prescription_id: prescription.id });
       }
     }
 
+    if (consultation.patient) {
+      await consultation.patient.update({ patient_type: 'outpatient' });
+    }
+
+    const notifyTitle = isHandover ? 'Prescription Handover' : 'Outpatient Consultation Completed';
+    const notifyMsg = isHandover
+      ? `Dr. has handed over an outpatient prescription for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. Ready for encoding.`
+      : hasPrescriptionItems
+        ? `Consultation completed for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. Prescription #${prescription.id} and QR code ready to print.`
+        : `Consultation completed for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. No prescription was recorded.`;
+
     await notifyInfoDesk({
       type: 'alert',
-      title: 'Outpatient Consultation Completed',
-      message: `Consultation completed for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. Please print prescription and QR code.`,
-      priority: 'medium',
+      title: notifyTitle,
+      message: notifyMsg,
+      priority: isHandover ? 'high' : 'medium',
       related_consultation_id: consultation.id,
+      related_prescription_id: prescription?.id || null,
     });
-
-    if (req.body.handover === true) {
-      const handRx = await Prescription.create({
-        consultation_id: consultation.id,
-        patient_id: consultation.patient_id,
-        doctor_id: req.user.id,
-        type: 'outpatient',
-        status: 'pending_encoding',
-        notes: req.body.doctor_notes || consultation.doctor_notes,
-      });
-      await notifyInfoDesk({
-        type: 'alert',
-        title: 'Prescription Handover',
-        message: `Dr. has handed over an outpatient prescription for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. Ready for encoding.`,
-        priority: 'high',
-        related_prescription_id: handRx.id,
-      });
-    }
 
     await AuditLog.create({
       user_id: req.user.id,
@@ -310,12 +349,7 @@ exports.handoverPrescription = async (req, res, next) => {
       diagnosis: req.body.diagnosis || consultation.diagnosis,
       doctor_notes: req.body.notes || consultation.doctor_notes,
       chief_complaint: req.body.chief_complaint || consultation.chief_complaint,
-      hpi: req.body.hpi || consultation.hpi,
-      symptoms: req.body.symptoms || consultation.symptoms,
-      findings: req.body.findings || consultation.findings,
       vital_signs: req.body.vital_signs || consultation.vital_signs,
-      assessment: req.body.assessment || consultation.assessment,
-      follow_up_date: req.body.follow_up_date || consultation.follow_up_date,
       status: 'completed',
     });
 
@@ -347,6 +381,100 @@ exports.handoverPrescription = async (req, res, next) => {
     });
 
     res.json({ success: true, message: 'Prescription handed over to Information Desk successfully.', data: prescription });
+  } catch (error) { next(error); }
+};
+
+exports.completeInpatient = async (req, res, next) => {
+  try {
+    const consultation = await Consultation.findByPk(req.params.id, {
+      include: [{ model: Patient, as: 'patient' }],
+    });
+    if (!consultation) return res.status(404).json({ success: false, message: 'Consultation not found.' });
+
+    const {
+      admitting_diagnosis,
+      diagnosis,
+      treatment_plan,
+      progress_notes,
+      doctor_notes,
+      vital_signs,
+      chief_complaint,
+      next_consultation_date,
+      handover
+    } = req.body;
+
+    const resolvedAdmittingDiagnosis = admitting_diagnosis || diagnosis || consultation.admitting_diagnosis || consultation.diagnosis;
+
+    await consultation.update({
+      admitting_diagnosis: resolvedAdmittingDiagnosis,
+      diagnosis: diagnosis || resolvedAdmittingDiagnosis,
+      treatment_plan: treatment_plan !== undefined ? treatment_plan : consultation.treatment_plan,
+      progress_notes: progress_notes !== undefined ? progress_notes : consultation.progress_notes,
+      doctor_notes: doctor_notes !== undefined ? doctor_notes : consultation.doctor_notes,
+      vital_signs: vital_signs !== undefined ? vital_signs : consultation.vital_signs,
+      chief_complaint: chief_complaint !== undefined ? chief_complaint : consultation.chief_complaint,
+      next_consultation_date: next_consultation_date || null,
+      status: 'completed',
+    });
+
+    // Sync to admission
+    if (consultation.admission_id) {
+      const admission = await Admission.findByPk(consultation.admission_id);
+      if (admission) {
+        await admission.update({
+          diagnosis: resolvedAdmittingDiagnosis || admission.diagnosis,
+          treatment_plan: treatment_plan !== undefined ? treatment_plan : admission.treatment_plan,
+          progress_notes: progress_notes !== undefined ? progress_notes : admission.progress_notes,
+          notes: doctor_notes !== undefined ? doctor_notes : admission.notes
+        });
+
+        // If next_consultation_date is specified and admission is active, schedule the next ward round consultation
+        if (next_consultation_date && admission.status === 'admitted') {
+          await Consultation.create({
+            patient_id: consultation.patient_id,
+            doctor_id: consultation.doctor_id,
+            admission_id: consultation.admission_id,
+            referring_doctor_id: consultation.referring_doctor_id || null,
+            consultation_type: 'inpatient_followup',
+            admitting_diagnosis: resolvedAdmittingDiagnosis,
+            treatment_plan: treatment_plan !== undefined ? treatment_plan : consultation.treatment_plan,
+            scheduled_time: next_consultation_date,
+            status: 'waiting',
+            notes: `Scheduled ward round on ${new Date(next_consultation_date).toLocaleDateString()}`
+          });
+        }
+      }
+    }
+
+    if (handover === true) {
+      const handRx = await Prescription.create({
+        consultation_id: consultation.id,
+        admission_id: consultation.admission_id || null,
+        patient_id: consultation.patient_id,
+        doctor_id: req.user.id,
+        type: 'in_hospital',
+        status: 'pending_encoding',
+        notes: doctor_notes || treatment_plan || 'In-hospital medication orders',
+      });
+      await notifyInfoDesk({
+        type: 'alert',
+        title: 'Inpatient Orders Handover',
+        message: `Dr. has handed over inpatient medication orders for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}.`,
+        priority: 'high',
+        related_prescription_id: handRx.id,
+      });
+    }
+
+    await AuditLog.create({
+      user_id: req.user.id,
+      action: 'inpatient_consultation_completed',
+      entity_type: 'consultation',
+      entity_id: consultation.id,
+      details: { patient_id: consultation.patient_id, admission_id: consultation.admission_id },
+      ip_address: req.ip,
+    });
+
+    res.json({ success: true, message: 'Inpatient consultation completed successfully.', data: consultation });
   } catch (error) { next(error); }
 };
 
