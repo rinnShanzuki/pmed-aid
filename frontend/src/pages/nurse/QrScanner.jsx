@@ -265,6 +265,79 @@ export default function QrScanner() {
           from { opacity: 0; transform: translateY(24px) scale(0.97); }
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
+        .nurse-qr-modal {
+          width: min(560px, 100%) !important;
+          max-height: min(88vh, 720px) !important;
+          display: flex !important;
+          flex-direction: column !important;
+          overflow: hidden !important;
+        }
+        .nurse-qr-modal .modal-body {
+          overflow-y: auto;
+          flex: 1 1 auto;
+          min-height: 0;
+          padding: 18px 20px !important;
+          gap: 14px !important;
+        }
+        .nurse-qr-modal .modal-header {
+          padding: 18px 20px !important;
+        }
+        .nurse-qr-modal .modal-footer {
+          padding: 14px 20px !important;
+          justify-content: flex-end;
+        }
+        .qr-rights-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 4px 10px;
+          border-radius: 9999px;
+          font-size: 0.76rem;
+          font-weight: 600;
+          background: rgba(56, 189, 248, 0.12);
+          border: 1px solid rgba(56, 189, 248, 0.28);
+          color: var(--admin-text, #0c4a6e);
+        }
+        .qr-med-card-top {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+        .qr-med-verify-btn {
+          width: 100%;
+          justify-content: center;
+          background: #10b981;
+          color: #ffffff;
+          border: none;
+          padding: 11px 16px;
+          border-radius: 10px;
+          font-weight: 600;
+          font-size: 0.9rem;
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          box-shadow: 0 4px 10px rgba(16, 185, 129, 0.28);
+          transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+        @media (min-width: 540px) {
+          .nurse-qr-modal .modal-body,
+          .nurse-qr-modal .modal-header {
+            padding: 20px 24px !important;
+          }
+          .nurse-qr-modal .modal-footer {
+            padding: 14px 24px !important;
+          }
+          .qr-med-card-top {
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+          }
+          .qr-med-verify-btn {
+            width: auto;
+            flex-shrink: 0;
+          }
+        }
       `}</style>
 
       {/* Success Notification */}
@@ -304,8 +377,8 @@ export default function QrScanner() {
           <div className="pulse-icon" style={{ width: 88, height: 88, background: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%)', color: '#0284c7', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px' }}>
             <Camera size={44} strokeWidth={2.5} />
           </div>
-          <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', margin: '0 0 12px', letterSpacing: '-0.5px' }}>Scan Patient Wristband</h2>
-          <p style={{ color: '#64748b', fontSize: '1.05rem', maxWidth: 450, margin: '0 auto' }}>
+          <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--admin-text, #0f172a)', margin: '0 0 12px', letterSpacing: '-0.5px' }}>Scan Patient Wristband</h2>
+          <p style={{ color: 'var(--admin-text-muted, #64748b)', fontSize: '1.05rem', maxWidth: 450, margin: '0 auto' }}>
             Point your device camera at the patient's wristband QR code to securely verify and view pending medications.
           </p>
         </div>
@@ -341,180 +414,171 @@ export default function QrScanner() {
       {/* POPUP MODAL FOR ADMINISTERING MEDICATION */}
       {result && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.7)',
-            backdropFilter: 'blur(5px)',
-            WebkitBackdropFilter: 'blur(5px)',
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            animation: 'fadeIn 0.2s ease-out',
-            boxSizing: 'border-box'
-          }}
+          className="modal-overlay"
           onClick={(e) => {
             if (e.target === e.currentTarget) closeModal();
           }}
         >
           <div
-            style={{
-              backgroundColor: '#fff',
-              borderRadius: 20,
-              width: '100%',
-              maxWidth: 540,
-              maxHeight: '85vh',
-              display: 'flex',
-              flexDirection: 'column',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-              overflow: 'hidden',
-              animation: 'modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
-            }}
+            className="modal pmed-form-modal nurse-qr-modal"
+            onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div style={{
-              background: '#f0fdf4',
-              padding: '18px 24px',
-              borderBottom: '1px solid #bbf7d0',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
                 <div style={{
-                  width: 44,
-                  height: 44,
+                  width: 42,
+                  height: 42,
                   background: '#10b981',
-                  color: 'white',
+                  color: '#ffffff',
                   borderRadius: '50%',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  boxShadow: '0 4px 6px rgba(16, 185, 129, 0.25)',
+                  boxShadow: '0 4px 10px rgba(16, 185, 129, 0.28)',
                   flexShrink: 0
                 }}>
-                  <CheckCircle size={26} />
+                  <CheckCircle size={22} />
                 </div>
-                <div>
-                  <div style={{ color: '#166534', fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ color: '#10b981', fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                     Patient Verified
                   </div>
-                  <h3 style={{ margin: '2px 0 0', color: '#14532d', fontSize: '1.35rem', fontWeight: 800 }}>
+                  <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 700, wordBreak: 'break-word' }}>
                     {result.patient.first_name} {result.patient.last_name}
                   </h3>
+                  <p className="modal-subtitle">
+                    Verify the 5 Rights before recording dose administration.
+                  </p>
                 </div>
               </div>
               <button
+                type="button"
+                className="modal-close"
                 onClick={closeModal}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#64748b',
-                  cursor: 'pointer',
-                  padding: 8,
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transition: 'background-color 0.2s'
-                }}
-                onMouseEnter={e => e.currentTarget.style.backgroundColor = '#e2e8f0'}
-                onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                title="Close"
+                aria-label="Close modal"
               >
-                <X size={22} />
+                <X size={20} />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div style={{ padding: '20px 24px', overflowY: 'auto', flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-                <div style={{ padding: '6px 8px', background: '#f1f5f9', borderRadius: 8, color: '#475569' }}>
-                  <Pill size={18} />
+            <div className="modal-body">
+              {/* 5 Rights of Medication Administration Safety Check */}
+              <div
+                className="modal-patient-banner"
+                style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}
+              >
+                <div className="modal-section-title" style={{ margin: 0, color: '#38bdf8' }}>
+                  5 Rights Safety Verification
                 </div>
-                <h4 style={{ margin: 0, color: '#0f172a', fontSize: '1.1rem', fontWeight: 700 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {['Right Patient', 'Right Drug', 'Right Dose', 'Right Route', 'Right Time'].map((right) => (
+                    <span key={right} className="qr-rights-pill">
+                      <CheckCircle size={12} color="#10b981" /> {right}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Pill size={16} color="#38bdf8" />
+                <span className="modal-section-title" style={{ margin: 0 }}>
                   Current / Nearest Schedule
-                </h4>
+                </span>
               </div>
 
               {result.schedules.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '36px 20px', background: '#f8fafc', borderRadius: 16, border: '2px dashed #e2e8f0' }}>
-                  <div style={{ width: 56, height: 56, background: '#f1f5f9', color: '#94a3b8', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
-                    <CheckCircle size={28} />
+                <div className="modal-subcard" style={{ textAlign: 'center', padding: '28px 18px' }}>
+                  <div style={{
+                    width: 48,
+                    height: 48,
+                    background: 'rgba(16, 185, 129, 0.14)',
+                    color: '#10b981',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    margin: '0 auto 10px'
+                  }}>
+                    <CheckCircle size={24} />
                   </div>
-                  <h5 style={{ margin: '0 0 6px', fontSize: '1.05rem', color: '#334155' }}>All Clear!</h5>
-                  <p style={{ color: '#64748b', margin: 0, fontSize: '0.9rem' }}>There are no pending medications for this patient at the moment.</p>
+                  <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--admin-text, #0f172a)', marginBottom: 4 }}>
+                    All Clear!
+                  </div>
+                  <p style={{ color: 'var(--admin-text-muted, #64748b)', margin: 0, fontSize: '0.88rem' }}>
+                    There are no pending medications for this patient at the moment.
+                  </p>
                 </div>
               ) : (
-                <div style={{ display: 'grid', gap: 12 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {result.schedules.map(s => {
                     const isDueNow = Math.abs(new Date(s.scheduled_time).getTime() - Date.now()) <= 60 * 60 * 1000;
                     return (
                       <div
                         key={s.id}
-                        style={{
-                          padding: '16px',
-                          background: '#ffffff',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: 14,
-                          boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 12
-                        }}
+                        className="modal-subcard"
+                        style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 16px' }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                        <div className="qr-med-card-top">
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-                              <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '1.1rem', wordBreak: 'break-word' }}>
+                              <span style={{ fontWeight: 700, color: 'var(--admin-text, #0f172a)', fontSize: '1.05rem', wordBreak: 'break-word' }}>
                                 {s.prescriptionItem?.medication_name}
                               </span>
-                              <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: 9999, fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase' }}>
+                              <span style={{
+                                background: 'rgba(56, 189, 248, 0.16)',
+                                color: '#38bdf8',
+                                border: '1px solid rgba(56, 189, 248, 0.3)',
+                                padding: '2px 8px',
+                                borderRadius: 9999,
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                                textTransform: 'uppercase'
+                              }}>
                                 {s.prescriptionItem?.route?.replace('_', ' ')}
                               </span>
                             </div>
-                            <div style={{ color: '#475569', fontSize: '0.92rem' }}>
-                              <strong style={{ color: '#334155' }}>Dosage:</strong> {s.prescriptionItem?.dosage}
+                            <div style={{ color: 'var(--admin-text-muted, #64748b)', fontSize: '0.9rem' }}>
+                              <strong style={{ color: 'var(--admin-text, #334155)' }}>Dosage:</strong> {s.prescriptionItem?.dosage}
                             </div>
                           </div>
 
                           <button
+                            type="button"
+                            className="qr-med-verify-btn"
                             style={{
-                              background: '#10b981',
-                              color: 'white',
-                              border: 'none',
-                              padding: '10px 16px',
-                              borderRadius: 10,
-                              fontWeight: 600,
-                              fontSize: '0.88rem',
                               cursor: administeringId === s.id ? 'not-allowed' : 'pointer',
                               opacity: administeringId === s.id ? 0.7 : 1,
-                              boxShadow: '0 4px 6px -1px rgba(16, 185, 129, 0.3)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              flexShrink: 0
                             }}
                             disabled={administeringId === s.id}
                             onClick={() => handleAdminister(s.id, s.prescriptionItem?.medication_name)}
                           >
                             <CheckCircle size={16} />
-                            {administeringId === s.id ? 'Administering...' : 'Administer Dose'}
+                            <span>{administeringId === s.id ? 'Recording...' : 'Verify & Record Administration'}</span>
                           </button>
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#f8fafc', padding: '4px 10px', borderRadius: 6, color: '#64748b', fontSize: '0.82rem', width: 'fit-content' }}>
+                          <div style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            background: 'rgba(148, 163, 184, 0.12)',
+                            border: '1px solid rgba(148, 163, 184, 0.2)',
+                            padding: '4px 10px',
+                            borderRadius: 6,
+                            color: 'var(--admin-text-muted, #64748b)',
+                            fontSize: '0.8rem'
+                          }}>
                             <Clock size={13} />
                             Scheduled: {new Date(s.scheduled_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </div>
                           <span style={{
-                            background: isDueNow ? '#ecfdf5' : '#f0f9ff',
-                            color: isDueNow ? '#059669' : '#0284c7',
-                            border: `1px solid ${isDueNow ? '#a7f3d0' : '#bae6fd'}`,
-                            padding: '2px 8px',
+                            background: isDueNow ? 'rgba(16, 185, 129, 0.15)' : 'rgba(56, 189, 248, 0.14)',
+                            color: isDueNow ? '#10b981' : '#38bdf8',
+                            border: `1px solid ${isDueNow ? 'rgba(16, 185, 129, 0.35)' : 'rgba(56, 189, 248, 0.3)'}`,
+                            padding: '3px 9px',
                             borderRadius: 9999,
                             fontSize: '0.72rem',
                             fontWeight: 700,
@@ -531,18 +595,11 @@ export default function QrScanner() {
             </div>
 
             {/* Modal Footer */}
-            <div style={{
-              padding: '14px 24px',
-              borderTop: '1px solid #f1f5f9',
-              background: '#f8fafc',
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: 12
-            }}>
+            <div className="modal-footer">
               <button
-                className="action-btn outline"
+                type="button"
+                className="admin-btn-secondary"
                 onClick={closeModal}
-                style={{ fontSize: '0.88rem', padding: '8px 18px', background: '#fff' }}
               >
                 Close
               </button>

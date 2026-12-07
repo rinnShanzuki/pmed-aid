@@ -26,7 +26,7 @@ Patient.init(
     relationship: { type: DataTypes.STRING(100), allowNull: true },
     emergency_contact_address: { type: DataTypes.TEXT, allowNull: true },
     category_of_patient: { type: DataTypes.STRING(100), allowNull: true },
-    patient_type: { type: DataTypes.ENUM('none', 'outpatient', 'pending_admission', 'admitted', 'discharged'), defaultValue: 'outpatient' },
+    patient_type: { type: DataTypes.ENUM('none', 'outpatient', 'pending_admission', 'admitted', 'discharged'), defaultValue: 'none' },
     status: { type: DataTypes.ENUM('active', 'inactive'), defaultValue: 'active' },
   },
   {

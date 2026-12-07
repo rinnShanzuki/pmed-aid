@@ -14,7 +14,7 @@ const ACTION_BADGES = {
   user_updated: { label: 'User Updated', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.15)' },
   
   // Clinical / Consultation
-  consultation_created: { label: 'OPD Visit Initiated', color: '#22c55e', bg: 'rgba(34, 197, 94, 0.15)' },
+  consultation_created: { label: 'Consultation Initiated', color: '#22c55e', bg: 'rgba(34, 197, 94, 0.15)' },
   consultation_completed: { label: 'Consultation Done', color: '#10b981', bg: 'rgba(16, 185, 129, 0.15)' },
   consultation_updated: { label: 'Diagnosis Updated', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.15)' },
   
@@ -332,7 +332,7 @@ export default function AuditLogs() {
             {[
               { id: 'all', label: 'All Logs' },
               { id: 'auth', label: 'Auth & Users' },
-              { id: 'consultation', label: 'OPD / Clinical' },
+              { id: 'consultation', label: 'Consultations / Clinical' },
               { id: 'admission', label: 'Admissions' },
               { id: 'prescription', label: 'Prescriptions' },
               { id: 'medication', label: 'Pharmacy' }

@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { CheckCircle, XCircle, Clock, TrendingUp, Calendar, AlertCircle, ShieldCheck, Pill } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { usePortalSync } from '../../hooks/usePortalSync';
 
 export default function AdherenceHistory() {
   const [schedules, setSchedules] = useState([]);
@@ -10,24 +11,30 @@ export default function AdherenceHistory() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        setLoading(true);
-        const meRes = await api.get('/patients/me');
-        const pId = meRes.data.data.id;
-        const schedRes = await api.get(`/schedules/patient/${pId}`);
-        setSchedules(schedRes.data.data || []);
-      } catch (err) {
-        console.error('Failed to load adherence history:', err);
-      } finally {
-        setLoading(false);
-      }
+  const fetchData = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setLoading(true);
+      const meRes = await api.get('/patients/me');
+      const pId = meRes.data.data.id;
+      const schedRes = await api.get(`/schedules/patient/${pId}`);
+      setSchedules(schedRes.data.data || []);
+    } catch (err) {
+      console.error('Failed to load adherence history:', err);
+    } finally {
+      if (!silent) setLoading(false);
     }
-    fetchData();
   }, []);
 
-  const completed = schedules.filter(s => s.status === 'completed');
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  usePortalSync(['schedule:updated', 'prescription:created', 'prescription:updated'], () => {
+    fetchData(true);
+  });
+
+  const isTaken = (s) => s.status === 'completed' || s.status === 'administered';
+  const completed = schedules.filter(isTaken);
   const missed = schedules.filter(s => s.status === 'missed');
   const pending = schedules.filter(s => s.status === 'pending');
 
@@ -49,7 +56,7 @@ export default function AdherenceHistory() {
     }
     const day = dateMap.get(dStr);
     day.total += 1;
-    if (s.status === 'completed') day.completed += 1;
+    if (isTaken(s)) day.completed += 1;
     if (s.status === 'missed') day.missed += 1;
   });
 
@@ -294,7 +301,7 @@ export default function AdherenceHistory() {
                 </thead>
                 <tbody>
                   {paginatedList.map((s) => {
-                    const isDone = s.status === 'completed';
+                    const isDone = isTaken(s);
                     const isMissed = s.status === 'missed';
                     const dateObj = new Date(s.scheduled_time);
 

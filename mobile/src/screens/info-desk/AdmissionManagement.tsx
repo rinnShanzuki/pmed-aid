@@ -69,17 +69,14 @@ interface Patient {
   contact_number?: string;
   civil_status?: string;
   address?: string;
-  emergency_contact_name?: string;
-  emergency_contact_number?: string;
-  blood_type?: string;
-  allergies?: string;
-  isNew?: boolean;
+    isNew?: boolean;
 }
 
 interface Doctor {
   id: number;
   first_name: string;
   last_name: string;
+  department?: string;
 }
 
 interface Room {
@@ -176,11 +173,7 @@ export default function AdmissionManagement() {
     contact_number: '',
     civil_status: 'single',
     address: '',
-    emergency_contact_name: '',
-    emergency_contact_number: '',
-    blood_type: '',
-    allergies: '',
-  });
+      });
 
   const [consultationForm, setConsultationForm] = useState({
     doctor_id: '',
@@ -193,6 +186,13 @@ export default function AdmissionManagement() {
     attending_doctor_id: '',
     assigned_nurse_id: '',
     notes: '',
+    occupation: '',
+    place_of_birth: '',
+    religion: '',
+    nationality: 'Filipino',
+    next_of_kin: '',
+    relationship: '',
+    emergency_contact_address: '',
   });
 
   // Store all data
@@ -319,11 +319,7 @@ export default function AdmissionManagement() {
       contact_number: '',
       civil_status: 'single',
       address: '',
-      emergency_contact_name: '',
-      emergency_contact_number: '',
-      blood_type: '',
-      allergies: '',
-    });
+          });
     setModal('new-patient');
   };
 
@@ -378,11 +374,19 @@ export default function AdmissionManagement() {
 
   const openAssignRoom = (consultation: Consultation) => {
     setSelectedConsultation(consultation);
+    const p = (consultation.patient || {}) as any;
     setAdmissionForm({
       room_id: '',
-      attending_doctor_id: consultation.doctor_id.toString(),
+      attending_doctor_id: consultation.doctor_id ? consultation.doctor_id.toString() : '',
       assigned_nurse_id: '',
       notes: consultation.notes || '',
+      occupation: p.occupation || '',
+      place_of_birth: p.place_of_birth || '',
+      religion: p.religion || '',
+      nationality: p.nationality || 'Filipino',
+      next_of_kin: p.next_of_kin || '',
+      relationship: p.relationship || '',
+      emergency_contact_address: p.emergency_contact_address || '',
     });
     setModal('assign-room');
   };
@@ -400,6 +404,13 @@ export default function AdmissionManagement() {
         assigned_nurse_id: admissionForm.assigned_nurse_id || null,
         notes: admissionForm.notes,
         consultation_id: selectedConsultation.id,
+        occupation: admissionForm.occupation || null,
+        place_of_birth: admissionForm.place_of_birth || null,
+        religion: admissionForm.religion || null,
+        nationality: admissionForm.nationality || 'Filipino',
+        next_of_kin: admissionForm.next_of_kin || null,
+        relationship: admissionForm.relationship || null,
+        emergency_contact_address: admissionForm.emergency_contact_address || null,
       });
 
       setSuccess('Patient admitted successfully!');
@@ -915,85 +926,7 @@ export default function AdmissionManagement() {
                   placeholderTextColor={theme.colors.textTertiary}
                 />
               </View>
-
-              <View style={styles.formGrid2}>
-                <View style={styles.formItem}>
-                  <Text style={styles.formLabel}>Emergency Contact Name</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="e.g. Maria Dela Cruz"
-                    value={patientForm.emergency_contact_name}
-                    onChangeText={v => setPatientForm({ ...patientForm, emergency_contact_name: v })}
-                    placeholderTextColor={theme.colors.textTertiary}
-                  />
-                </View>
-                <View style={styles.formItem}>
-                  <Text style={styles.formLabel}>Emergency Contact Number</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    placeholder="e.g. 09XX-XXX-XXXX"
-                    value={patientForm.emergency_contact_number}
-                    onChangeText={v => setPatientForm({ ...patientForm, emergency_contact_number: v })}
-                    placeholderTextColor={theme.colors.textTertiary}
-                  />
-                </View>
-              </View>
-
-              <View>
-                <Text style={styles.formLabel}>Blood Type</Text>
-                <TouchableOpacity 
-                  style={styles.bloodTypeDropdown}
-                  onPress={() => setBloodTypeDropdownOpen(!bloodTypeDropdownOpen)}
-                >
-                  <Text style={styles.bloodTypeDropdownText}>
-                    {patientForm.blood_type || 'Select Blood Type'}
-                  </Text>
-                  <Text style={styles.bloodTypeDropdownIcon}>▼</Text>
-                </TouchableOpacity>
-                {bloodTypeDropdownOpen && (
-                  <View style={styles.bloodTypeDropdownMenu}>
-                    {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((type) => (
-                      <TouchableOpacity 
-                        key={type}
-                        style={styles.bloodTypeOption}
-                        onPress={() => {
-                          setPatientForm({ ...patientForm, blood_type: type });
-                          setBloodTypeDropdownOpen(false);
-                        }}
-                      >
-                        <Text style={[
-                          styles.bloodTypeOptionText,
-                          patientForm.blood_type === type && styles.bloodTypeOptionSelected
-                        ]}>
-                          {type}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                )}
-              </View>
-
-              <View>
-                <Text style={styles.formLabel}>Allergies</Text>
-                <TextInput
-                  style={[styles.formInput, { minHeight: 80 }]}
-                  placeholder="e.g. Penicillin, Sulfa drugs, Latex"
-                  value={patientForm.allergies}
-                  onChangeText={v => setPatientForm({ ...patientForm, allergies: v })}
-                  multiline
-                  placeholderTextColor={theme.colors.textTertiary}
-                />
-              </View>
             </ScrollView>
-
-            <View style={styles.modalActions}>
-              <Button variant="outline" onPress={() => setModal(null)}>
-                Cancel
-              </Button>
-              <Button variant="primary" onPress={createNewPatient} loading={isSubmitting}>
-                Continue to Doctor
-              </Button>
-            </View>
           </View>
         </View>
       </Modal>
@@ -1033,7 +966,7 @@ export default function AdmissionManagement() {
                     onPress={() => setConsultationForm({ ...consultationForm, doctor_id: doc.id.toString() })}
                   >
                     <Text style={styles.optionItemText}>
-                      Dr. {doc.first_name} {doc.last_name}
+                      Dr. {doc.first_name} {doc.last_name} {doc.department ? `(${doc.department})` : ''}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -1079,16 +1012,29 @@ export default function AdmissionManagement() {
             </View>
 
             <ScrollView style={styles.modalBody}>
-              {selectedConsultation && (
-                <>
-                  <Text style={styles.modalLabel}>Patient</Text>
-                  <View style={styles.infoBox}>
-                    <Text style={styles.infoBoxText}>
-                      {selectedConsultation.patient?.first_name} {selectedConsultation.patient?.last_name}
+              {selectedConsultation && (() => {
+                const p = (selectedConsultation.patient || {}) as any;
+                const calcAge = p.age || (p.date_of_birth ? Math.floor((new Date().getTime() - new Date(p.date_of_birth).getTime()) / (365.25 * 24 * 3600 * 1000)) : null);
+                return (
+                  <View style={[styles.infoBox, { marginBottom: 16, padding: 12 }]}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: theme.colors.primary, textTransform: 'uppercase', marginBottom: 4 }}>
+                      Phase 1 Registered Info
+                    </Text>
+                    <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary }}>
+                      {p.first_name} {p.last_name}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 }}>
+                      {calcAge ? `${calcAge} yrs` : '—'} • {p.gender || '—'} • {p.civil_status || 'Single'}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 }}>
+                      Contact: {p.contact_number || '—'}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 }}>
+                      Address: {p.address || '—'}
                     </Text>
                   </View>
-                </>
-              )}
+                );
+              })()}
 
               <Text style={styles.modalLabel}>Select Room *</Text>
               <View style={styles.optionsList}>
@@ -1108,10 +1054,117 @@ export default function AdmissionManagement() {
                 ))}
               </View>
 
-              <Text style={styles.modalLabel}>Notes (optional)</Text>
+              <Text style={styles.modalLabel}>Attending Doctor *</Text>
+              <View style={styles.optionsList}>
+                {doctors.map(doc => (
+                  <TouchableOpacity
+                    key={doc.id}
+                    style={[
+                      styles.optionItem,
+                      admissionForm.attending_doctor_id === doc.id.toString() && styles.optionItemSelected,
+                    ]}
+                    onPress={() => setAdmissionForm({ ...admissionForm, attending_doctor_id: doc.id.toString() })}
+                  >
+                    <Text style={styles.optionItemText}>
+                      Dr. {doc.first_name} {doc.last_name} {doc.department ? `(${doc.department})` : ''}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.modalLabel}>Assigned Nurse (Optional)</Text>
+              <View style={styles.optionsList}>
+                {nurses.map(nurse => (
+                  <TouchableOpacity
+                    key={nurse.id}
+                    style={[
+                      styles.optionItem,
+                      admissionForm.assigned_nurse_id === nurse.id.toString() && styles.optionItemSelected,
+                    ]}
+                    onPress={() => setAdmissionForm({ 
+                      ...admissionForm, 
+                      assigned_nurse_id: admissionForm.assigned_nurse_id === nurse.id.toString() ? '' : nurse.id.toString() 
+                    })}
+                  >
+                    <Text style={styles.optionItemText}>
+                      {nurse.first_name} {nurse.last_name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={[styles.modalLabel, { marginTop: 12 }]}>Inpatient Admission Details</Text>
+              
+              <Text style={styles.formLabel}>Occupation</Text>
               <TextInput
-                style={[styles.formInput, { minHeight: 100 }]}
-                placeholder="Additional notes…"
+                style={styles.formInput}
+                placeholder="e.g. Teacher, Engineer"
+                value={admissionForm.occupation}
+                onChangeText={v => setAdmissionForm({ ...admissionForm, occupation: v })}
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>Place of Birth</Text>
+              <TextInput
+                style={styles.formInput}
+                placeholder="e.g. Batangas City"
+                value={admissionForm.place_of_birth}
+                onChangeText={v => setAdmissionForm({ ...admissionForm, place_of_birth: v })}
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>Religion</Text>
+              <TextInput
+                style={styles.formInput}
+                placeholder="e.g. Roman Catholic, Christian"
+                value={admissionForm.religion}
+                onChangeText={v => setAdmissionForm({ ...admissionForm, religion: v })}
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>Nationality</Text>
+              <TextInput
+                style={styles.formInput}
+                placeholder="e.g. Filipino"
+                value={admissionForm.nationality}
+                onChangeText={v => setAdmissionForm({ ...admissionForm, nationality: v })}
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={[styles.modalLabel, { marginTop: 12 }]}>Next of Kin & Emergency Contact</Text>
+
+              <Text style={styles.formLabel}>Next of Kin Name</Text>
+              <TextInput
+                style={styles.formInput}
+                placeholder="e.g. Maria Clara"
+                value={admissionForm.next_of_kin}
+                onChangeText={v => setAdmissionForm({ ...admissionForm, next_of_kin: v })}
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>Relationship</Text>
+              <TextInput
+                style={styles.formInput}
+                placeholder="e.g. Spouse, Parent, Sibling"
+                value={admissionForm.relationship}
+                onChangeText={v => setAdmissionForm({ ...admissionForm, relationship: v })}
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>Emergency Contact's Address</Text>
+              <TextInput
+                style={[styles.formInput, { minHeight: 60 }]}
+                placeholder="Complete address of next of kin"
+                value={admissionForm.emergency_contact_address}
+                onChangeText={v => setAdmissionForm({ ...admissionForm, emergency_contact_address: v })}
+                multiline
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={[styles.modalLabel, { marginTop: 12 }]}>Admission Notes (Optional)</Text>
+              <TextInput
+                style={[styles.formInput, { minHeight: 80 }]}
+                placeholder="Additional admission notes…"
                 value={admissionForm.notes}
                 onChangeText={v => setAdmissionForm({ ...admissionForm, notes: v })}
                 multiline

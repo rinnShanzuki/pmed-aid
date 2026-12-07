@@ -29,6 +29,7 @@ User.init(
       defaultValue: 'patient',
     },
     department: { type: DataTypes.STRING(100), allowNull: true, defaultValue: 'General' },
+    staff_position: { type: DataTypes.STRING(60), allowNull: true },
     google_id: { type: DataTypes.STRING(255), allowNull: true },
     is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     last_login: { type: DataTypes.DATE, allowNull: true },

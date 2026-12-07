@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { Search, Plus, Pencil, X, UserPlus, Eye, Power, PowerOff } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { validatePersonName, validateDateOfBirth, validatePhoneNumber } from '../../utils/validation';
 
 const INITIAL_FORM = {
   first_name: '', last_name: '', date_of_birth: '', gender: 'male',
@@ -65,12 +66,28 @@ export default function PatientRegistration() {
 
   async function handleSubmit(e) {
     e.preventDefault(); setError('');
+    const errMsg =
+      validatePersonName(form.first_name, 'First name') ||
+      validatePersonName(form.last_name, 'Last name') ||
+      validateDateOfBirth(form.date_of_birth, { required: true }) ||
+      validatePhoneNumber(form.contact_number, { required: false });
+    if (errMsg) {
+      setError(errMsg);
+      return;
+    }
+
     try {
-      await api.put(`/patients/${editId}`, form);
+      await api.put(`/patients/${editId}`, {
+        ...form,
+        first_name: form.first_name.trim(),
+        last_name: form.last_name.trim(),
+        contact_number: (form.contact_number || '').trim(),
+        address: (form.address || '').trim(),
+      });
       setSuccess('Patient information updated!');
       setModal(null); fetchPatients();
       setTimeout(() => setSuccess(''), 3000);
-    } catch (err) { setError(err.response?.data?.message || 'Operation failed.'); }
+    } catch (err) { setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Operation failed.'); }
   }
 
   async function toggleStatus(id, currentStatus) {
@@ -223,43 +240,47 @@ export default function PatientRegistration() {
       </div>
 
       {modal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }} onClick={() => setModal(null)}>
-          <div className="pmed-modal" style={{ background: 'var(--modal-bg, #fff)', color: 'var(--text-main, #0f172a)', borderRadius: 16, width: '100%', maxWidth: 640, maxHeight: '90vh', overflow: 'auto', border: '1px solid var(--modal-border, rgba(226, 232, 240, 0.8))', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.4)' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid var(--divider-color, #f1f5f9)' }}>
-              <h3 style={{ margin: 0 }}>Edit Patient</h3>
-              <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}><X size={20} /></button>
+        <div className="modal-overlay" onClick={() => setModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 600 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Edit Patient</h3>
+                <p className="modal-subtitle">Update patient demographic and contact details.</p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
+                <X size={20} />
+              </button>
             </div>
-            <form onSubmit={handleSubmit}>
-              <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {error && <div style={{ padding: '10px 14px', background: '#fee2e2', color: '#991b1b', borderRadius: 8, fontSize: '0.85rem' }}>{error}</div>}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  <div><label style={lbl}>First Name *</label><input style={inp} value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} required /></div>
-                  <div><label style={lbl}>Last Name *</label><input style={inp} value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} required /></div>
-                  <div><label style={lbl}>Date of Birth *</label>
+            <form className="modal-form" onSubmit={handleSubmit}>
+              <div className="modal-body">
+                {error && <div className="modal-alert-error">{error}</div>}
+                <div className="modal-form-row">
+                  <div className="modal-form-group"><label>First Name *</label><input value={form.first_name} onChange={e => setForm({ ...form, first_name: e.target.value })} required /></div>
+                  <div className="modal-form-group"><label>Last Name *</label><input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} required /></div>
+                  <div className="modal-form-group"><label>Date of Birth *</label>
                     <input
                       type="date"
-                      style={inp}
                       max={new Date().toISOString().split('T')[0]}
                       value={form.date_of_birth || ''}
                       onChange={e => setForm({ ...form, date_of_birth: e.target.value })}
                     />
                   </div>
-                  <div><label style={lbl}>Gender *</label>
-                    <select style={inp} value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })}>
+                  <div className="modal-form-group"><label>Gender *</label>
+                    <select value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })}>
                       <option value="male">Male</option><option value="female">Female</option>
                     </select>
                   </div>
-                  <div><label style={lbl}>Civil Status *</label>
-                    <select style={inp} value={form.civil_status} onChange={e => setForm({ ...form, civil_status: e.target.value })}>
+                  <div className="modal-form-group"><label>Civil Status *</label>
+                    <select value={form.civil_status} onChange={e => setForm({ ...form, civil_status: e.target.value })}>
                       <option value="single">Single</option><option value="married">Married</option><option value="divorced">Divorced</option><option value="widowed">Widowed</option>
                     </select></div>
-                  <div><label style={lbl}>Contact Number</label><input style={inp} value={form.contact_number} onChange={e => setForm({ ...form, contact_number: e.target.value })} /></div>
+                  <div className="modal-form-group"><label>Contact Number</label><input value={form.contact_number} onChange={e => setForm({ ...form, contact_number: e.target.value })} /></div>
                 </div>
-                <div><label style={lbl}>Address</label><input style={inp} value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} /></div>
+                <div className="modal-form-group"><label>Address</label><input value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} /></div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 24px', borderTop: '1px solid var(--divider-color, #f1f5f9)' }}>
-                <button type="button" className="action-btn outline" onClick={() => setModal(null)}>Cancel</button>
-                <button type="submit" className="action-btn primary">Save Changes</button>
+              <div className="modal-footer">
+                <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>Cancel</button>
+                <button type="submit" className="admin-btn-primary">Save Changes</button>
               </div>
             </form>
           </div>

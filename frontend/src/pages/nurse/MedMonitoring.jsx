@@ -16,6 +16,8 @@ import {
   Activity
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { usePortalSync } from '../../hooks/usePortalSync';
+import AtRiskPatientsWidget from '../../components/common/AtRiskPatientsWidget';
 
 export default function MedMonitoring() {
   const { user } = useAuth();
@@ -33,7 +35,7 @@ export default function MedMonitoring() {
     try {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
-      const { data } = await api.get('/schedules');
+      const { data } = await api.get('/schedules', { params: { all_ward: 'true' } });
       setSchedules(data.data || []);
     } catch (err) {
       console.error('Failed to fetch schedules:', err);
@@ -48,6 +50,10 @@ export default function MedMonitoring() {
     const interval = setInterval(() => fetchStatus(true), 60000); // auto-refresh every minute
     return () => clearInterval(interval);
   }, [fetchStatus]);
+
+  usePortalSync(['schedule:updated', 'prescription:created', 'prescription:updated', 'admission:created', 'admission:discharged'], () => {
+    fetchStatus(true);
+  });
 
   const now = new Date();
   const soonThreshold = new Date(now.getTime() + 60 * 60 * 1000); // 1 hour from now
@@ -97,7 +103,7 @@ export default function MedMonitoring() {
   );
 
   const completedTodayList = schedules.filter(s =>
-    s.status === 'completed' &&
+    (s.status === 'completed' || s.status === 'administered') &&
     new Date(s.administered_at || s.updatedAt || s.scheduled_time) >= todayStart
   );
 
@@ -310,6 +316,8 @@ export default function MedMonitoring() {
         </div>
       </div>
 
+      <AtRiskPatientsWidget portalRole="nurse" limit={20} />
+
       {/* ── Main Monitoring Card ── */}
       <div className="id-card">
         {/* Tab Navigation Row & Refresh */}
@@ -456,7 +464,7 @@ export default function MedMonitoring() {
                   const sDate = new Date(s.scheduled_time);
                   const isOverdue = s.status === 'pending' && sDate < now;
                   const isDueSoon = s.status === 'pending' && sDate >= now && sDate <= soonThreshold;
-                  const isCompleted = s.status === 'completed';
+                  const isCompleted = s.status === 'completed' || s.status === 'administered';
 
                   return (
                     <tr key={s.id} style={{ transition: 'background-color 0.15s ease' }}>

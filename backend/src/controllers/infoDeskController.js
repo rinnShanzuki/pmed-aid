@@ -1,15 +1,13 @@
 const { Admission, Prescription, Patient, User, QrCode, AuditLog, Room, MedicationSchedule, PrescriptionItem, Consultation } = require('../models');
 const { Op } = require('sequelize');
 const { notifyInfoDesk, createNotification } = require('../utils/notificationHelper');
+const { getManilaDayBounds, formatManilaDate } = require('../utils/timezone');
 
 // ─── Comprehensive Medication Dashboard (all 6 sections) ───────────────
 exports.getMedicationDashboard = async (req, res, next) => {
   try {
     const now = new Date();
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const { start: today, end: tomorrow } = getManilaDayBounds(now, 0);
     const oneHourFromNow = new Date(now.getTime() + 60 * 60 * 1000);
 
     // ── 1. Fetch all admitted admissions with joins ──
@@ -194,8 +192,8 @@ exports.getMedicationDashboard = async (req, res, next) => {
 
 exports.getDashboardStats = async (req, res, next) => {
   try {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const now = new Date();
+    const { start: today } = getManilaDayBounds(now, 0);
 
     // New admissions today
     const newAdmissions = await Admission.count({
@@ -239,10 +237,8 @@ exports.getDashboardStats = async (req, res, next) => {
       }
     });
 
-    // Admission Trend (Last 7 days)
-    const trendStartDate = new Date();
-    trendStartDate.setDate(trendStartDate.getDate() - 6);
-    trendStartDate.setHours(0, 0, 0, 0);
+    // Admission Trend (Last 7 days in Asia/Manila)
+    const { start: trendStartDate } = getManilaDayBounds(now, -6);
 
     const admissionsList = await Admission.findAll({
       where: {
@@ -253,17 +249,16 @@ exports.getDashboardStats = async (req, res, next) => {
 
     const trendMap = {};
     for (let i = 0; i < 7; i++) {
-      const d = new Date(trendStartDate);
-      d.setDate(d.getDate() + i);
-      const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
-      const dayNum = d.getDate();
+      const { start: dayStart } = getManilaDayBounds(now, i - 6);
+      const dayName = formatManilaDate(dayStart, { weekday: 'short' });
+      const dayNum = formatManilaDate(dayStart, { day: 'numeric' });
       trendMap[`${dayName} ${dayNum}`] = 0;
     }
 
     admissionsList.forEach(adm => {
       const d = new Date(adm.admission_date);
-      const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
-      const dayNum = d.getDate();
+      const dayName = formatManilaDate(d, { weekday: 'short' });
+      const dayNum = formatManilaDate(d, { day: 'numeric' });
       const key = `${dayName} ${dayNum}`;
       if (trendMap[key] !== undefined) {
         trendMap[key]++;
@@ -275,10 +270,8 @@ exports.getDashboardStats = async (req, res, next) => {
       admissions: trendMap[key]
     }));
 
-    // Medication Adherence Trend (Last 7 days)
-    const adherenceStartDate = new Date();
-    adherenceStartDate.setDate(adherenceStartDate.getDate() - 6);
-    adherenceStartDate.setHours(0, 0, 0, 0);
+    // Medication Adherence Trend (Last 7 days in Asia/Manila)
+    const { start: adherenceStartDate } = getManilaDayBounds(now, -6);
 
     const allSchedules = await MedicationSchedule.findAll({
       where: {
@@ -290,16 +283,14 @@ exports.getDashboardStats = async (req, res, next) => {
     // Build a map: date string → { given, overdue, total }
     const adherenceMap = {};
     for (let i = 0; i < 7; i++) {
-      const d = new Date(adherenceStartDate);
-      d.setDate(d.getDate() + i);
-      const key = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const { start: dayStart } = getManilaDayBounds(now, i - 6);
+      const key = formatManilaDate(dayStart, { month: 'short', day: 'numeric' });
       adherenceMap[key] = { given: 0, overdue: 0, total: 0 };
     }
 
-    const now = new Date();
     allSchedules.forEach(sched => {
       const d = new Date(sched.scheduled_time);
-      const key = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const key = formatManilaDate(d, { month: 'short', day: 'numeric' });
       if (adherenceMap[key] === undefined) return;
       adherenceMap[key].total++;
       if (sched.status === 'completed' || sched.status === 'administered') {

@@ -1,4 +1,5 @@
 const { Medication } = require('../models');
+const { validationResult } = require('express-validator');
 
 exports.getAll = async (req, res, next) => {
   try {
@@ -17,8 +18,21 @@ exports.getById = async (req, res, next) => {
 
 exports.create = async (req, res, next) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Validation failed.', errors: errors.array() });
+    }
+
     const { name, generic_name, category, stock, unit_price, status, description } = req.body;
-    const medication = await Medication.create({ name, generic_name, category, stock, unit_price, status, description });
+    const medication = await Medication.create({
+      name: String(name).trim(),
+      generic_name: generic_name ? String(generic_name).trim() : null,
+      category: category ? String(category).trim() : null,
+      stock: stock ?? 0,
+      unit_price: unit_price ?? 0,
+      status,
+      description
+    });
     
     try {
       const { getIo } = require('../socket');
@@ -34,6 +48,11 @@ exports.create = async (req, res, next) => {
 
 exports.update = async (req, res, next) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Validation failed.', errors: errors.array() });
+    }
+
     const medication = await Medication.findByPk(req.params.id);
     if (!medication) return res.status(404).json({ success: false, message: 'Medication not found.' });
     

@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../../services/api';
+import { usePortalSync } from '../../hooks/usePortalSync';
+import AtRiskPatientsWidget from '../../components/common/AtRiskPatientsWidget';
 import {
   TrendingUp, Users, BedDouble, Stethoscope, Pill,
   Activity, CalendarDays, BarChart3, AlertCircle, ArrowUpRight,
@@ -17,24 +19,31 @@ const DIAG_COLORS = ['#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#10b981', '#06
 
 export default function ReportsAnalytics() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isInfoDesk = location.pathname.startsWith('/info-desk');
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [inflowTimeframe, setInflowTimeframe] = useState('monthly'); // 'daily', 'weekly', 'monthly'
   const [wardViewMode, setWardViewMode] = useState('floorplan'); // 'floorplan' or 'summary'
 
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const { data } = await api.get('/admin/dashboard');
-        setStats(data.data);
-      } catch (err) {
-        console.error('Failed to load reports stats:', err);
-      } finally {
-        setLoading(false);
-      }
+  const fetchData = useCallback(async (silent = false) => {
+    try {
+      const { data } = await api.get('/admin/dashboard');
+      setStats(data.data);
+    } catch (err) {
+      console.error('Failed to load reports stats:', err);
+    } finally {
+      if (!silent) setLoading(false);
     }
-    fetchData();
   }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  usePortalSync(['schedule:updated', 'prescription:created', 'prescription:updated', 'admission:created', 'admission:discharged', 'consultation:completed'], () => {
+    fetchData(true);
+  });
 
   if (loading) {
     return (
@@ -91,16 +100,16 @@ export default function ReportsAnalytics() {
       icon: <Users size={20} />,
       color: '#3b82f6',
       bg: 'rgba(59, 130, 246, 0.1)',
-      route: '/admin/patients'
+      route: isInfoDesk ? '/info-desk/registration' : '/admin/patients'
     },
     {
-      label: 'Outpatient Consultations',
-      value: stats?.totalConsultations ?? 74,
-      sub: 'Completed OPD visits',
+      label: 'Inpatient Consultations',
+      value: stats?.totalConsultations ?? 0,
+      sub: 'Completed inpatient rounds & visits',
       icon: <Stethoscope size={20} />,
       color: '#8b5cf6',
       bg: 'rgba(139, 92, 246, 0.1)',
-      route: '/admin/clinical-ledger'
+      route: isInfoDesk ? '/info-desk/admissions?tab=rounds' : '/admin/admissions'
     },
     {
       label: 'Inpatient Admissions',
@@ -109,7 +118,7 @@ export default function ReportsAnalytics() {
       icon: <BedDouble size={20} />,
       color: '#0ea5e9',
       bg: 'rgba(14, 165, 233, 0.1)',
-      route: '/admin/clinical-ledger'
+      route: isInfoDesk ? '/info-desk/admissions' : '/admin/admissions'
     },
     {
       label: 'Medication Adherence',
@@ -126,7 +135,7 @@ export default function ReportsAnalytics() {
       icon: <Activity size={20} />,
       color: '#f59e0b',
       bg: 'rgba(245, 158, 11, 0.1)',
-      route: '/admin/rooms'
+      route: isInfoDesk ? '/info-desk/monitoring' : '/admin/rooms'
     }
   ];
 
@@ -169,7 +178,7 @@ export default function ReportsAnalytics() {
       {/* ── Trend Grid Row 1: Patient Traffic & Morbidity ── */}
       <div className="charts-grid" style={{ gap: 16, marginBottom: 0 }}>
         
-        {/* Trend 1: Patient Inflow & Volume Trend (OPD vs Inpatient) */}
+        {/* Trend 1: Patient Inflow & Volume Trend (Consultations vs Admissions) */}
         <div className="chart-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
             <div>
@@ -178,7 +187,7 @@ export default function ReportsAnalytics() {
                 Patient Traffic & Inflow Trend
               </h3>
               <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)' }}>
-                Comparing Outpatient (OPD) Consultations vs. Inpatient Admissions
+                Comparing Inpatient Consultations vs. Admissions
               </p>
             </div>
             <div style={{ display: 'flex', gap: 6, background: 'var(--search-box-bg, #f1f5f9)', padding: 4, borderRadius: 8 }}>
@@ -220,7 +229,7 @@ export default function ReportsAnalytics() {
                 }}
               />
               <Legend verticalAlign="top" align="right" height={32} iconType="circle" wrapperStyle={{ fontSize: '0.8rem' }} />
-              <Bar dataKey="consultations" name="Outpatient Consultations" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={36} />
+              <Bar dataKey="consultations" name="Inpatient Consultations" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={36} />
               <Bar dataKey="admissions" name="Inpatient Admissions" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={36} />
             </BarChart>
           </ResponsiveContainer>
@@ -669,6 +678,9 @@ export default function ReportsAnalytics() {
           </div>
         </div>
       </div>
+
+      {/* ── Predictive Non-Adherence & Readmission Risk Scoring ── */}
+      <AtRiskPatientsWidget portalRole={isInfoDesk ? 'info_desk' : 'admin'} limit={20} />
     </div>
   );
 }

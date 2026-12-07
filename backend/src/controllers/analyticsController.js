@@ -1,5 +1,6 @@
 const { MedicationSchedule, Prescription, PrescriptionItem, MedicationLog, User } = require('../models');
 const { fn, col, Op, literal } = require('sequelize');
+const { computeAllPatientRisks } = require('../ml/riskScorer');
 
 exports.adherence = async (req, res, next) => {
   try {
@@ -17,16 +18,18 @@ exports.adherence = async (req, res, next) => {
 
     const stats = rows.reduce((acc, r) => { acc[r.status] = parseInt(r.count, 10); return acc; }, {});
     const total = Object.values(stats).reduce((a, b) => a + b, 0);
+    const takenCount = (stats.completed || 0) + (stats.administered || 0);
     const nonPending = total - (stats.pending || 0);
     const adherenceRate = nonPending > 0
-      ? Math.round(((stats.completed || 0) / nonPending) * 10000) / 100
+      ? Math.round((takenCount / nonPending) * 1000) / 10
       : 0;
 
     res.json({
       success: true,
       data: {
         total_doses: total,
-        completed:   stats.completed || 0,
+        completed:   takenCount,
+        administered: stats.administered || 0,
         missed:      stats.missed    || 0,
         skipped:     stats.skipped   || 0,
         pending:     stats.pending   || 0,
@@ -91,5 +94,51 @@ exports.staffPerformance = async (req, res, next) => {
     });
 
     res.json({ success: true, data: staff });
+  } catch (error) { next(error); }
+};
+
+exports.riskPredictions = async (req, res, next) => {
+  try {
+    const forceRefresh = req.query.refresh === 'true';
+    const result = await computeAllPatientRisks({ forceRefresh });
+    let list = result.patients || [];
+
+    if (req.query.scope === 'admitted') {
+      list = list.filter((p) => p.isAdmitted);
+    } else if (req.query.scope === 'discharged' || req.query.scope === 'outpatient') {
+      list = list.filter((p) => !p.isAdmitted);
+    }
+
+    if (req.query.tier === 'high_only') {
+      list = list.filter((p) => p.riskTier === 'critical' || p.riskTier === 'high');
+    } else if (req.query.tier === 'at_risk') {
+      list = list.filter((p) => p.riskTier !== 'low');
+    }
+
+    const limit = parseInt(req.query.limit, 10) || 15;
+    const sliced = limit > 0 ? list.slice(0, limit) : list;
+
+    res.json({
+      success: true,
+      data: {
+        summary: result.summary,
+        patients: sliced,
+        totalMatched: list.length,
+      },
+    });
+  } catch (error) { next(error); }
+};
+
+exports.retrainRiskModel = async (req, res, next) => {
+  try {
+    const result = await computeAllPatientRisks({ forceRefresh: true });
+    res.json({
+      success: true,
+      message: 'Predictive risk model retrained on latest MedicationLog history.',
+      data: {
+        summary: result.summary,
+        topPatientsCount: result.patients.length,
+      },
+    });
   } catch (error) { next(error); }
 };

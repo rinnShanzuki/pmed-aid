@@ -25,11 +25,7 @@ interface PatientForm {
   civil_status: string;
   contact_number: string;
   address: string;
-  emergency_contact_name: string;
-  emergency_contact_number: string;
-  blood_type: string;
-  allergies: string;
-  medical_history?: string;
+    medical_history?: string;
 }
 
 const INITIAL_FORM: PatientForm = {
@@ -40,11 +36,7 @@ const INITIAL_FORM: PatientForm = {
   civil_status: 'single',
   contact_number: '',
   address: '',
-  emergency_contact_name: '',
-  emergency_contact_number: '',
-  blood_type: '',
-  allergies: '',
-  medical_history: '',
+    medical_history: '',
 };
 
 // Formats MM/DD/YYYY with character masking
@@ -176,11 +168,7 @@ export default function PatientRegistration() {
       civil_status: p.civil_status || 'single',
       contact_number: p.contact_number || '',
       address: p.address || '',
-      emergency_contact_name: p.emergency_contact_name || '',
-      emergency_contact_number: p.emergency_contact_number || '',
-      blood_type: p.blood_type || '',
-      allergies: p.allergies || '',
-      medical_history: p.medical_history || '',
+            medical_history: p.medical_history || '',
     });
   };
 
@@ -433,45 +421,6 @@ export default function PatientRegistration() {
                   </View>
                 )}
               </View>
-
-              <View style={styles.fieldHalf}>
-                <Text style={styles.fieldLabel}>Blood Type</Text>
-                <TouchableOpacity
-                  style={styles.selectInput}
-                  onPress={() => setBloodTypePickerOpen(!bloodTypePickerOpen)}
-                >
-                  <Text style={styles.selectInputText}>{form.blood_type || 'Select Blood Type'}</Text>
-                  <MaterialCommunityIcons name="chevron-down" size={18} color="#64748b" />
-                </TouchableOpacity>
-
-                {bloodTypePickerOpen && (
-                  <View style={styles.dropdownMenu}>
-                    <TouchableOpacity
-                      style={styles.dropdownItem}
-                      onPress={() => {
-                        setForm({ ...form, blood_type: '' });
-                        setBloodTypePickerOpen(false);
-                      }}
-                    >
-                      <Text style={styles.dropdownItemText}>None / Unknown</Text>
-                    </TouchableOpacity>
-                    {bloodTypes.map((bt) => (
-                      <TouchableOpacity
-                        key={bt}
-                        style={[styles.dropdownItem, form.blood_type === bt && styles.dropdownItemActive]}
-                        onPress={() => {
-                          setForm({ ...form, blood_type: bt });
-                          setBloodTypePickerOpen(false);
-                        }}
-                      >
-                        <Text style={[styles.dropdownItemText, form.blood_type === bt && styles.dropdownItemTextActive]}>
-                          {bt}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                )}
-              </View>
             </View>
           </View>
 
@@ -504,58 +453,11 @@ export default function PatientRegistration() {
                 onChangeText={(v) => setForm({ ...form, address: v })}
               />
             </View>
-          </View>
-
-          {/* Section 3: Emergency Contacts */}
-          <View style={styles.formCard}>
-            <View style={styles.sectionHeader}>
-              <MaterialCommunityIcons name="shield-account" size={18} color="#2563eb" />
-              <Text style={styles.sectionTitle}>3. Emergency Contact Details</Text>
-            </View>
-
-            <View style={styles.row2}>
-              <View style={styles.fieldHalf}>
-                <Text style={styles.fieldLabel}>Contact Person</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g. Pedro Santos (Spouse)"
-                  placeholderTextColor="#94a3b8"
-                  value={form.emergency_contact_name}
-                  onChangeText={(v) => setForm({ ...form, emergency_contact_name: v })}
-                />
-              </View>
-              <View style={styles.fieldHalf}>
-                <Text style={styles.fieldLabel}>Emergency Phone</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g. 0918-987-6543"
-                  placeholderTextColor="#94a3b8"
-                  keyboardType="phone-pad"
-                  value={form.emergency_contact_number}
-                  onChangeText={(v) => setForm({ ...form, emergency_contact_number: v })}
-                />
-              </View>
-            </View>
-          </View>
-
-          {/* Section 4: Clinical History & Allergies */}
+          </View>{/* Section 3: Clinical History & Allergies */}
           <View style={styles.formCard}>
             <View style={styles.sectionHeader}>
               <MaterialCommunityIcons name="heart-pulse" size={18} color="#2563eb" />
-              <Text style={styles.sectionTitle}>4. Medical Notes & Allergies</Text>
-            </View>
-
-            <View style={styles.fieldFull}>
-              <Text style={styles.fieldLabel}>Known Allergies (Food / Drugs)</Text>
-              <TextInput
-                style={[styles.input, styles.textArea]}
-                placeholder="e.g. Penicillin, Amoxicillin, Peanuts (or None)"
-                placeholderTextColor="#94a3b8"
-                multiline
-                numberOfLines={2}
-                value={form.allergies}
-                onChangeText={(v) => setForm({ ...form, allergies: v })}
-              />
+              <Text style={styles.sectionTitle}>3. Medical Notes</Text>
             </View>
 
             <View style={styles.fieldFull}>
@@ -683,7 +585,7 @@ export default function PatientRegistration() {
                           {p.first_name} {p.last_name}
                         </Text>
                         <Text style={styles.patientCardMeta}>
-                          ID: #{p.id} • {p.gender ? p.gender.toUpperCase() : '—'} • Blood: {p.blood_type || '—'}
+                          ID: #{p.id} • {p.gender ? p.gender.toUpperCase() : '—'}
                         </Text>
                       </View>
                       <View style={[styles.badge, isActive ? styles.badgeActive : styles.badgeInactive]}>
@@ -833,16 +735,6 @@ export default function PatientRegistration() {
                   style={styles.input}
                   value={editForm.address}
                   onChangeText={(v) => setEditForm({ ...editForm, address: v })}
-                />
-              </View>
-
-              <View style={styles.fieldFull}>
-                <Text style={styles.fieldLabel}>Allergies</Text>
-                <TextInput
-                  style={[styles.input, styles.textArea]}
-                  value={editForm.allergies}
-                  onChangeText={(v) => setEditForm({ ...editForm, allergies: v })}
-                  multiline
                 />
               </View>
 

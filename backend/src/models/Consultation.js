@@ -26,7 +26,7 @@ Consultation.init(
     consultation_type: {
       type: DataTypes.ENUM('opd', 'inpatient_initial', 'inpatient_followup'),
       allowNull: false,
-      defaultValue: 'opd',
+      defaultValue: 'inpatient_initial',
     },
     admitting_diagnosis: { type: DataTypes.TEXT, allowNull: true },
     treatment_plan: { type: DataTypes.TEXT, allowNull: true },

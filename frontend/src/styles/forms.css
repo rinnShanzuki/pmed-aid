@@ -1,63 +1,63 @@
-:is(form, .modal-form-group, .form-group, .patient-field) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="color"]), select, textarea) {
+:is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="color"]), select, textarea) {
   min-height: 44px;
   border-radius: 10px;
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 
-:is(form, .modal-form-group, .form-group, .patient-field) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="color"]), select, textarea):focus {
+:is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="color"]), select, textarea):focus {
   outline: none;
   border-color: var(--admin-accent, #3b82f6) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent, #3b82f6) 18%, transparent) !important;
 }
 
-:is(form, .modal-form-group, .form-group, .patient-field) select {
+:is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) select {
   cursor: pointer;
 }
 
-:is(form, .modal-form-group, .form-group, .patient-field) textarea {
+:is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) textarea {
   min-height: 104px;
   line-height: 1.55;
   resize: vertical;
 }
 
-:is(form, .modal-form-group, .form-group, .patient-field) label {
+:is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) label {
   color: var(--admin-text, #334155);
   font-weight: 600;
 }
 
-:is(form, .modal-form-group, .form-group, .patient-field) :is(input, select, textarea):disabled {
+:is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) :is(input, select, textarea):disabled {
   cursor: not-allowed;
   opacity: 0.65;
 }
 
-:is(form, .modal-form-group, .form-group, .patient-field) :is(input, select, textarea)[aria-invalid="true"] {
+:is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) :is(input, select, textarea)[aria-invalid="true"] {
   border-color: #ef4444 !important;
 }
 
-:is(form, .modal-form-group, .form-group, .patient-field) :is(input[type="checkbox"], input[type="radio"]) {
+:is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) :is(input[type="checkbox"], input[type="radio"]) {
   accent-color: var(--admin-accent, #2563eb);
 }
 
-html:not([data-theme="dark"]) :is(form, .modal-form-group, .form-group, .patient-field) :is(input[type="email"], input[type="password"], input[type="tel"], input[type="url"]) {
+html:not([data-theme="dark"]) :is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) :is(input[type="email"], input[type="password"], input[type="tel"], input[type="url"]) {
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid #e2e8f0;
   color: #0f172a;
 }
 
-html[data-theme="dark"] :is(form, .modal-form-group, .form-group, .patient-field) :is(input[type="email"], input[type="password"], input[type="tel"], input[type="url"]) {
+html[data-theme="dark"] :is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) :is(input[type="email"], input[type="password"], input[type="tel"], input[type="url"]) {
   background: #162035;
   border: 1px solid #334155;
   color: #f8fafc;
   color-scheme: dark;
 }
 
-html:not([data-theme="dark"]) .modal-overlay:has(.modal form) {
+html:not([data-theme="dark"]) .modal-overlay:has(.modal form, .modal.pmed-form-modal) {
   background: rgba(15, 23, 42, 0.3) !important;
   backdrop-filter: blur(20px) saturate(145%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
 }
 
-html:not([data-theme="dark"]) .modal:has(form) {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) {
   color: #172033;
   background:
     radial-gradient(ellipse at 8% 0%, rgba(147, 197, 253, 0.28), transparent 45%),
@@ -74,23 +74,23 @@ html:not([data-theme="dark"]) .modal:has(form) {
   -webkit-backdrop-filter: blur(38px) saturate(180%) !important;
 }
 
-html:not([data-theme="dark"]) .modal:has(form) .modal-header {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) .modal-header {
   background: linear-gradient(120deg, rgba(255, 255, 255, 0.52), rgba(219, 234, 254, 0.2)) !important;
   border-bottom-color: rgba(148, 163, 184, 0.24) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
-html:not([data-theme="dark"]) .modal:has(form) .modal-header h3 {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) .modal-header h3 {
   color: #172033 !important;
   font-size: 1.12rem;
   letter-spacing: -0.025em;
 }
 
-html:not([data-theme="dark"]) .modal:has(form) :is(.modal-form-group label, label) {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) :is(.modal-form-group label, label) {
   color: #334155 !important;
 }
 
-html:not([data-theme="dark"]) .modal:has(form) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]), select, textarea) {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]), select, textarea) {
   color: #172033 !important;
   background: rgba(255, 255, 255, 0.28) !important;
   border: 1px solid rgba(148, 163, 184, 0.38) !important;
@@ -102,11 +102,11 @@ html:not([data-theme="dark"]) .modal:has(form) :is(input:not([type="checkbox"]):
   -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
 }
 
-html:not([data-theme="dark"]) .modal:has(form) :is(input, select, textarea)::placeholder {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) :is(input, select, textarea)::placeholder {
   color: #718096 !important;
 }
 
-html:not([data-theme="dark"]) .modal:has(form) :is(input, select, textarea):focus {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) :is(input, select, textarea):focus {
   background: rgba(255, 255, 255, 0.72) !important;
   border-color: rgba(59, 130, 246, 0.68) !important;
   box-shadow:
@@ -114,12 +114,12 @@ html:not([data-theme="dark"]) .modal:has(form) :is(input, select, textarea):focu
     0 6px 16px rgba(59, 130, 246, 0.08) !important;
 }
 
-html:not([data-theme="dark"]) .modal:has(form) .modal-footer {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) .modal-footer {
   background: linear-gradient(120deg, rgba(226, 232, 240, 0.38), rgba(255, 255, 255, 0.2)) !important;
   border-top-color: rgba(148, 163, 184, 0.24) !important;
 }
 
-html:not([data-theme="dark"]) .modal:has(form) :is(.modal-close, .btn-cancel, .admin-btn-secondary) {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) :is(.modal-close, .btn-cancel, .admin-btn-secondary) {
   color: #334155 !important;
   background: rgba(255, 255, 255, 0.35) !important;
   border: 1px solid rgba(148, 163, 184, 0.28) !important;
@@ -128,23 +128,23 @@ html:not([data-theme="dark"]) .modal:has(form) :is(.modal-close, .btn-cancel, .a
   -webkit-backdrop-filter: blur(12px);
 }
 
-html:not([data-theme="dark"]) .modal:has(form) :is(.modal-close, .btn-cancel, .admin-btn-secondary):hover {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) :is(.modal-close, .btn-cancel, .admin-btn-secondary):hover {
   background: rgba(255, 255, 255, 0.68) !important;
 }
 
-html:not([data-theme="dark"]) .modal:has(form) :is(.modal-form-group:has(input[type="checkbox"]), .modal-form-group:has(input[type="radio"])) {
+html:not([data-theme="dark"]) .modal:is(:has(form), .pmed-form-modal) :is(.modal-form-group:has(input[type="checkbox"]), .modal-form-group:has(input[type="radio"])) {
   background: rgba(255, 255, 255, 0.36) !important;
   border: 1px solid rgba(148, 163, 184, 0.25) !important;
   border-radius: 12px;
 }
 
-html[data-theme="dark"] .modal-overlay:has(.modal form) {
+html[data-theme="dark"] .modal-overlay:has(.modal form, .modal.pmed-form-modal) {
   background: rgba(2, 6, 23, 0.42) !important;
   backdrop-filter: blur(22px) saturate(140%) !important;
   -webkit-backdrop-filter: blur(22px) saturate(140%) !important;
 }
 
-html[data-theme="dark"] .modal:has(form) {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) {
   color: #f1f5f9;
   background:
     radial-gradient(ellipse at 8% 0%, rgba(56, 189, 248, 0.2), transparent 45%),
@@ -161,18 +161,18 @@ html[data-theme="dark"] .modal:has(form) {
   -webkit-backdrop-filter: blur(40px) saturate(175%) !important;
 }
 
-html[data-theme="dark"] .modal:has(form) .modal-header {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) .modal-header {
   background: linear-gradient(120deg, rgba(148, 163, 184, 0.16), rgba(30, 41, 59, 0.08)) !important;
   border-bottom-color: rgba(148, 163, 184, 0.22) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11);
 }
 
-html[data-theme="dark"] .modal:has(form) .modal-header h3,
-html[data-theme="dark"] .modal:has(form) :is(.modal-form-group label, label) {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) .modal-header h3,
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) :is(.modal-form-group label, label) {
   color: #e2e8f0 !important;
 }
 
-html[data-theme="dark"] .modal:has(form) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]), select, textarea) {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]), select, textarea) {
   color: #f8fafc !important;
   background: rgba(148, 163, 184, 0.055) !important;
   border: 1px solid rgba(203, 213, 225, 0.26) !important;
@@ -184,11 +184,11 @@ html[data-theme="dark"] .modal:has(form) :is(input:not([type="checkbox"]):not([t
   -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
 }
 
-html[data-theme="dark"] .modal:has(form) :is(input, select, textarea)::placeholder {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) :is(input, select, textarea)::placeholder {
   color: #8492a8 !important;
 }
 
-html[data-theme="dark"] .modal:has(form) :is(input, select, textarea):focus {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) :is(input, select, textarea):focus {
   background: rgba(30, 41, 59, 0.78) !important;
   border-color: rgba(56, 189, 248, 0.72) !important;
   box-shadow:
@@ -196,12 +196,12 @@ html[data-theme="dark"] .modal:has(form) :is(input, select, textarea):focus {
     0 6px 18px rgba(14, 165, 233, 0.1) !important;
 }
 
-html[data-theme="dark"] .modal:has(form) .modal-footer {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) .modal-footer {
   background: linear-gradient(120deg, rgba(15, 23, 42, 0.28), rgba(148, 163, 184, 0.09)) !important;
   border-top-color: rgba(148, 163, 184, 0.22) !important;
 }
 
-html[data-theme="dark"] .modal:has(form) :is(.modal-close, .btn-cancel, .admin-btn-secondary) {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) :is(.modal-close, .btn-cancel, .admin-btn-secondary) {
   color: #e2e8f0 !important;
   background: rgba(148, 163, 184, 0.09) !important;
   border: 1px solid rgba(148, 163, 184, 0.22) !important;
@@ -210,23 +210,190 @@ html[data-theme="dark"] .modal:has(form) :is(.modal-close, .btn-cancel, .admin-b
   -webkit-backdrop-filter: blur(12px);
 }
 
-html[data-theme="dark"] .modal:has(form) :is(.modal-close, .btn-cancel, .admin-btn-secondary):hover {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) :is(.modal-close, .btn-cancel, .admin-btn-secondary):hover {
   background: rgba(148, 163, 184, 0.18) !important;
 }
 
-html[data-theme="dark"] .modal:has(form) :is(.modal-form-group:has(input[type="checkbox"]), .modal-form-group:has(input[type="radio"])) {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) :is(.modal-form-group:has(input[type="checkbox"]), .modal-form-group:has(input[type="radio"])) {
   background: rgba(148, 163, 184, 0.07) !important;
   border: 1px solid rgba(148, 163, 184, 0.18) !important;
   border-radius: 12px;
 }
 
-html[data-theme="dark"] .modal:has(form) select option {
+html[data-theme="dark"] .modal:is(:has(form), .pmed-form-modal) select option {
   color: #f8fafc;
   background: #162035;
 }
 
+/* ─── Shared Modal Subcomponents (Info Desk + Admin Consistency) ─── */
+.pmed-form-modal .modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+.pmed-form-modal .modal-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: #64748b;
+  font-weight: 400;
+}
+
+html[data-theme="dark"] .pmed-form-modal .modal-subtitle {
+  color: #94a3b8;
+}
+
+.pmed-form-modal .modal-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pmed-form-modal .modal-section-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  margin: 4px 0 0;
+}
+
+html[data-theme="dark"] .pmed-form-modal .modal-section-title {
+  color: #94a3b8;
+}
+
+.pmed-form-modal .modal-section-divider {
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  padding-top: 16px;
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pmed-form-modal .modal-alert-error {
+  padding: 10px 14px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.pmed-form-modal .modal-patient-banner {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(59, 130, 246, 0.08);
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+html[data-theme="dark"] .pmed-form-modal .modal-patient-banner {
+  background: rgba(148, 163, 184, 0.08);
+  border-color: rgba(203, 213, 225, 0.2);
+}
+
+.pmed-form-modal .modal-search-input-wrap {
+  position: relative;
+}
+
+.pmed-form-modal .modal-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pmed-form-modal .modal-search-input {
+  width: 100%;
+  padding: 11px 14px 11px 40px !important;
+  box-sizing: border-box;
+}
+
+.pmed-form-modal .modal-search-box {
+  max-height: 320px;
+  overflow-y: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+html[data-theme="dark"] .pmed-form-modal .modal-search-box {
+  background: rgba(15, 23, 42, 0.42) !important;
+  border-color: rgba(203, 213, 225, 0.2) !important;
+}
+
+.pmed-form-modal .modal-search-item {
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.pmed-form-modal .modal-search-item:last-child {
+  border-bottom: none;
+}
+
+.pmed-form-modal .modal-search-item:hover {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.pmed-form-modal .modal-search-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 0.88rem;
+  color: #64748b;
+}
+
+html[data-theme="dark"] .pmed-form-modal .modal-search-empty {
+  color: #94a3b8;
+}
+
+.pmed-form-modal .modal-search-create {
+  padding: 14px 16px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: background-color 150ms ease;
+}
+
+.pmed-form-modal .modal-search-create:hover {
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.pmed-form-modal .modal-subcard {
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+html[data-theme="dark"] .pmed-form-modal .modal-subcard {
+  background: rgba(15, 23, 42, 0.45);
+  border-color: rgba(203, 213, 225, 0.2);
+}
+
+.pmed-form-modal .modal-footer :is(.btn-cancel, .btn-save, .admin-btn-primary, .admin-btn-secondary) {
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :is(form, .modal-form-group, .form-group, .patient-field) :is(input, select, textarea) {
+  :is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) :is(input, select, textarea) {
     transition: none;
   }
 }

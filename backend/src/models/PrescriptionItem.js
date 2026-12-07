@@ -27,6 +27,9 @@ PrescriptionItem.init(
       allowNull: false,
       defaultValue: 'active',
     },
+    dispensed: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    dispensed_at: { type: DataTypes.DATE, allowNull: true },
+    bought_outside: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   },
   {
     sequelize,

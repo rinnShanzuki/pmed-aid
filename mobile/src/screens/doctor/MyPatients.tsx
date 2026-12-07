@@ -25,8 +25,7 @@ interface Patient {
   contact_number?: string;
   address?: string;
   medical_history?: string;
-  allergies?: string;
-}
+  }
 
 interface Prescription {
   id: number;
@@ -214,18 +213,6 @@ export default function MyPatients() {
               <View style={styles.textBox}>
                 <Text style={styles.textContent}>
                   {viewData.medical_history || 'No medical history recorded.'}
-                </Text>
-              </View>
-            </View>
-
-            {/* Allergies */}
-            <View style={styles.section}>
-              <Text style={[styles.sectionTitle, styles.allergyTitle]}>
-                ⚠️ Allergies
-              </Text>
-              <View style={[styles.textBox, styles.allergyBox]}>
-                <Text style={[styles.textContent, styles.allergyText]}>
-                  {viewData.allergies || 'No known allergies.'}
                 </Text>
               </View>
             </View>

@@ -7,7 +7,8 @@ import {
   Activity,
   LogOut,
   Menu,
-  X
+  X,
+  ClipboardCheck
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
 import ThemeToggle from '../common/ThemeToggle';
@@ -49,8 +50,9 @@ export default function NurseLayout() {
 
   const navItems = [
     { path: '/nurse', label: 'Nurse Dashboard', mobileLabel: 'Home', icon: LayoutDashboard, exact: true },
-    { path: '/nurse/patients', label: 'Patient Monitoring', mobileLabel: 'Patients', icon: Users },
+    { path: '/nurse/patients', label: 'Ward Patients & Activities', mobileLabel: 'Patients', icon: Users },
     { path: '/nurse/monitoring', label: 'Medication Schedule Monitoring', mobileLabel: 'Meds', icon: Activity },
+    { path: '/nurse/endorsement', label: 'Shift Endorsement & Census', mobileLabel: 'Shift', icon: ClipboardCheck },
     { path: '/nurse/scanner', label: 'QR Scanner', mobileLabel: 'Scan', icon: ScanLine },
   ];
 

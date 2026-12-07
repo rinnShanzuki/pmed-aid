@@ -11,7 +11,10 @@ import {
   Menu,
   X,
   Pill,
-  ClipboardList
+  ClipboardList,
+  BarChart3,
+  CalendarDays,
+  ClipboardCheck
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
 import ThemeToggle from '../common/ThemeToggle';
@@ -50,12 +53,14 @@ export default function InfoDeskLayout() {
     { section: 'Main' },
     { path: '/info-desk', label: 'Dashboard', icon: LayoutDashboard, exact: true },
     { section: 'Management' },
-    { path: '/info-desk/opd', label: 'OPD Management', icon: ClipboardList },
     { path: '/info-desk/admissions', label: 'Admission Management', icon: BedDouble },
+    { path: '/info-desk/doctor-schedule', label: 'Doctor Duty Roster', icon: CalendarDays },
     { path: '/info-desk/prescriptions', label: 'Prescription Management', icon: FileSignature },
     { path: '/info-desk/registration', label: 'Patient Records', icon: UserPlus },
     { section: 'Monitoring' },
     { path: '/info-desk/monitoring', label: 'Patient Monitoring', icon: Activity },
+    { path: '/info-desk/endorsement', label: 'Shift Endorsement & Census', icon: ClipboardCheck },
+    { path: '/info-desk/reports', label: 'Reports & Analytics', icon: BarChart3 },
   ];
 
   const getPageTitle = () => {

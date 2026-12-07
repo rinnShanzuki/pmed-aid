@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import { usePortalSync } from '../../hooks/usePortalSync';
+import AtRiskPatientsWidget from '../../components/common/AtRiskPatientsWidget';
 import {
   Users, Pill, Stethoscope, TrendingUp, Activity,
   BarChart3, PieChart as PieIcon, LineChart as LineIcon
@@ -26,61 +28,66 @@ export default function DoctorDashboard() {
   const [adherenceRate, setAdherenceRate] = useState(100);
   const [timeframe, setTimeframe] = useState('monthly');
 
-  useEffect(() => {
-    async function loadDoctorData() {
-      setLoading(true);
-      try {
-        const [dashRes, consultRes, patientsRes, rxRes, adhRes] = await Promise.allSettled([
-          api.get('/doctor/dashboard-stats'),
-          api.get('/consultations'),
-          api.get('/patients'),
-          api.get('/prescriptions'),
-          api.get('/analytics/adherence')
-        ]);
+  const loadDoctorData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [dashRes, consultRes, patientsRes, rxRes, adhRes] = await Promise.allSettled([
+        api.get('/doctor/dashboard-stats'),
+        api.get('/consultations'),
+        api.get('/patients'),
+        api.get('/prescriptions'),
+        api.get('/analytics/adherence')
+      ]);
 
-        if (dashRes.status === 'fulfilled' && dashRes.value.data?.data) {
-          setStats(dashRes.value.data.data);
-        }
-
-        // 1. Queue count
-        if (consultRes.status === 'fulfilled') {
-          const allConsults = consultRes.value.data?.data || [];
-          const waiting = allConsults.filter(c =>
-            (c.status === 'waiting' || c.status === 'in_session') &&
-            (!c.doctor_id || String(c.doctor_id) === String(user?.id))
-          );
-          setQueueCount(waiting.length);
-        }
-
-        // 2. Total Patients
-        if (patientsRes.status === 'fulfilled') {
-          const pts = patientsRes.value.data?.data || [];
-          setTotalPatients(pts.length);
-        }
-
-        // 3. Active Prescriptions
-        if (rxRes.status === 'fulfilled') {
-          const rxs = rxRes.value.data?.data || [];
-          const doctorActiveRxs = rxs.filter(rx =>
-            (!rx.doctor_id || String(rx.doctor_id) === String(user?.id)) &&
-            rx.status === 'active'
-          );
-          setActivePrescriptions(doctorActiveRxs.length);
-        }
-
-        // 4. Adherence Rate
-        if (adhRes.status === 'fulfilled') {
-          const adh = adhRes.value.data?.data;
-          setAdherenceRate(adh?.adherence_rate ? Math.round(adh.adherence_rate * 10) / 10 : 100);
-        }
-      } catch (err) {
-        console.error('Failed to load doctor dashboard stats:', err);
-      } finally {
-        setLoading(false);
+      if (dashRes.status === 'fulfilled' && dashRes.value.data?.data) {
+        setStats(dashRes.value.data.data);
       }
+
+      // 1. Queue count
+      if (consultRes.status === 'fulfilled') {
+        const allConsults = consultRes.value.data?.data || [];
+        const waiting = allConsults.filter(c =>
+          (c.status === 'waiting' || c.status === 'in_session') &&
+          (!c.doctor_id || String(c.doctor_id) === String(user?.id))
+        );
+        setQueueCount(waiting.length);
+      }
+
+      // 2. Total Patients
+      if (patientsRes.status === 'fulfilled') {
+        const pts = patientsRes.value.data?.data || [];
+        setTotalPatients(pts.length);
+      }
+
+      // 3. Active Prescriptions
+      if (rxRes.status === 'fulfilled') {
+        const rxs = rxRes.value.data?.data || [];
+        const doctorActiveRxs = rxs.filter(rx =>
+          (!rx.doctor_id || String(rx.doctor_id) === String(user?.id)) &&
+          rx.status === 'active'
+        );
+        setActivePrescriptions(doctorActiveRxs.length);
+      }
+
+      // 4. Adherence Rate
+      if (adhRes.status === 'fulfilled') {
+        const adh = adhRes.value.data?.data;
+        setAdherenceRate(adh?.adherence_rate ? Math.round(adh.adherence_rate * 10) / 10 : 100);
+      }
+    } catch (err) {
+      console.error('Failed to load doctor dashboard stats:', err);
+    } finally {
+      if (!silent) setLoading(false);
     }
-    loadDoctorData();
   }, [user]);
+
+  useEffect(() => {
+    loadDoctorData();
+  }, [loadDoctorData]);
+
+  usePortalSync(['schedule:updated', 'prescription:created', 'prescription:updated', 'admission:created', 'admission:discharged', 'consultation:created', 'consultation:completed'], () => {
+    loadDoctorData(true);
+  });
 
   // 1. Top Diagnoses
   const topDiagnoses = stats?.topDiagnoses || [
@@ -196,6 +203,9 @@ export default function DoctorDashboard() {
           </div>
         ))}
       </div>
+
+      {/* ── Predictive At-Risk Patients Widget ── */}
+      <AtRiskPatientsWidget portalRole="doctor" limit={20} />
 
       {/* ── Charts Row 1: Clinical Morbidity & Dosing Adherence Breakdown ── */}
       <div className="charts-grid" style={{ gap: 24 }}>

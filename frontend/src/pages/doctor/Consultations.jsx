@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
-import { Stethoscope, Search, Plus, Save, CheckCircle, LogOut, AlertCircle, Pill, ArrowLeft, Trash2, User, Clock, FileText, BedDouble, Send, Activity } from 'lucide-react';
+import { Stethoscope, Search, Plus, Save, CheckCircle, LogOut, AlertCircle, Pill, ArrowLeft, Trash2, User, Clock, FileText, BedDouble, Send, Activity, Ambulance, ArrowRightLeft } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import TransferModals from '../../components/common/TransferModals';
+import { validateMedicationItem, validateVitalSigns } from '../../utils/validation';
 
 export default function Consultations() {
   const { on, off } = useRealtimeSync();
@@ -35,9 +37,10 @@ export default function Consultations() {
   const [medications, setMedications] = useState([]);
   const [showPrescriptionForm, setShowPrescriptionForm] = useState(false);
 
-  // Handover flow states
+  // Handover & transfer flow states
   const [actionDialog, setActionDialog] = useState(null); // 'outpatient' | 'admission' | 'session' | null
   const [pendingSubmitAction, setPendingSubmitAction] = useState(null);
+  const [transferModal, setTransferModal] = useState({ mode: null, admission: null });
 
   useEffect(() => {
     fetchData();
@@ -105,7 +108,6 @@ export default function Consultations() {
     setAdmittingDiagnosis(
       consultation.admitting_diagnosis ||
       consultation.admission?.diagnosis ||
-      consultation.prior_opd_consultation?.diagnosis ||
       consultation.diagnosis ||
       ''
     );
@@ -167,20 +169,57 @@ export default function Consultations() {
     }
   }
 
-  function addPrescriptionItem() {
-    if (!newMedication.medication_name.trim() || !newMedication.dosage.trim()) {
-      setError('Please fill in medication name and dosage.');
-      return;
-    }
-    const val = newMedication.dosage.trim();
-    const unit = newMedication.dosage_unit;
+  function formatPrescriptionDraft(draft) {
+    const medErr = validateMedicationItem(draft, { requireDuration: true });
+    if (medErr) return { error: medErr };
+    const val = draft.dosage.trim();
+    const unit = draft.dosage_unit;
     const formattedDosage = (unit && unit !== 'custom' && !new RegExp(`\\b${unit}\\b`, 'i').test(val))
       ? `${val} ${unit}`
       : val;
+    return {
+      item: {
+        ...draft,
+        medication_name: draft.medication_name.trim(),
+        dosage: formattedDosage,
+        id: Date.now()
+      }
+    };
+  }
 
-    setPrescriptionItems([...prescriptionItems, { ...newMedication, dosage: formattedDosage, id: Date.now() }]);
+  function addPrescriptionItem() {
+    const { item, error: draftErr } = formatPrescriptionDraft(newMedication);
+    if (draftErr) {
+      setError(draftErr);
+      return;
+    }
+    setPrescriptionItems([...prescriptionItems, item]);
     setNewMedication({ medication_name: '', dosage: '', dosage_unit: 'mg', frequency: 1, frequency_unit: 'daily', duration: '', route: 'oral', instructions: '', start_time: '', interval_hours: '24' });
     setError('');
+  }
+
+  function resolveItemsBeforeSubmit() {
+    const items = [...prescriptionItems];
+    if (showPrescriptionForm) {
+      const hasDraft = Boolean(
+        newMedication.medication_name.trim() ||
+        newMedication.dosage.trim() ||
+        newMedication.duration.trim()
+      );
+      if (hasDraft) {
+        const { item, error: draftErr } = formatPrescriptionDraft(newMedication);
+        if (draftErr) {
+          setError(draftErr);
+          return null;
+        }
+        items.push(item);
+      }
+      if (items.length === 0) {
+        setError('Please add at least one medication to the prescription list before saving.');
+        return null;
+      }
+    }
+    return items;
   }
 
   function removePrescriptionItem(id) {
@@ -188,70 +227,57 @@ export default function Consultations() {
   }
 
   // --- CONSULTATION FLOW ACTIONS ---
-  async function completeOutpatientConsultation(handover = false) {
-    if (!diagnosis.trim()) { setError('Please enter diagnosis.'); return; }
-    setError('');
-    try {
-      if (prescriptionItems.length > 0 && !handover) {
-        await api.post('/prescriptions', {
-          consultation_id: selectedRecord.id,
-          patient_id: selectedRecord.patient_id,
-          type: 'outpatient',
-          notes: notes || 'Outpatient prescription',
-          items: prescriptionItems.map(({ id, ...item }) => item)
-        });
-      }
-      await api.post(`/consultations/${selectedRecord.id}/complete-outpatient`, {
-        diagnosis, doctor_notes: notes || '', chief_complaint: chiefComplaint, vital_signs: vitals, handover
-      });
-      setSuccess('Outpatient session completed successfully.');
-      setModal(null); setTimeout(() => { setSuccess(''); fetchData(); }, 2000);
-    } catch (err) { setError(err.response?.data?.message || 'Failed to complete outpatient session.'); }
-  }
-
   async function requestAdmissionConsultation(handover = false) {
     if (!diagnosis.trim()) { setError('Please enter diagnosis.'); return; }
+    const vitalsErr = validateVitalSigns(vitals);
+    if (vitalsErr) { setError(vitalsErr); return; }
+    const itemsToSave = handover ? [] : resolveItemsBeforeSubmit();
+    if (!handover && itemsToSave === null) return;
     setError('');
     try {
-      if (prescriptionItems.length > 0 && !handover) {
+      if (itemsToSave.length > 0 && !handover) {
         await api.post('/prescriptions', {
           consultation_id: selectedRecord.id,
           patient_id: selectedRecord.patient_id,
           type: 'in_hospital',
           notes: notes || 'Admission prescription',
-          items: prescriptionItems.map(({ id, ...item }) => item)
+          items: itemsToSave.map(({ id, ...item }) => item)
         });
       }
       await api.post(`/consultations/${selectedRecord.id}/request-admission`, {
-        diagnosis, doctor_notes: notes || '', chief_complaint: chiefComplaint, vital_signs: vitals, handover
+        diagnosis: diagnosis.trim(), doctor_notes: notes || '', chief_complaint: chiefComplaint, vital_signs: vitals, handover
       });
       setSuccess('Admission requested successfully.');
       setModal(null); setTimeout(() => { setSuccess(''); fetchData(); }, 2000);
-    } catch (err) { setError(err.response?.data?.message || 'Failed to request admission.'); }
+    } catch (err) { setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to request admission.'); }
   }
 
-  async function completeInpatientConsultation(handover = false) {
+  async function completeInpatientConsultation(handover = false, skipPrescription = false) {
     const isDirectInitial = Boolean(selectedRecord.admission_id && selectedRecord.consultation_type === 'inpatient_initial');
     const diagToCheck = isDirectInitial ? (admittingDiagnosis || diagnosis) : admittingDiagnosis;
     if (!diagToCheck || !diagToCheck.trim()) {
       setError(isDirectInitial ? 'Please enter the initial / admitting diagnosis.' : 'Please enter the admitting diagnosis.');
       return;
     }
+    const vitalsErr = validateVitalSigns(vitals);
+    if (vitalsErr) { setError(vitalsErr); return; }
+    const itemsToSave = (handover || skipPrescription) ? [] : resolveItemsBeforeSubmit();
+    if (!handover && !skipPrescription && itemsToSave === null) return;
     setError('');
     try {
-      if (prescriptionItems.length > 0 && !handover) {
+      if (itemsToSave.length > 0 && !handover && !skipPrescription) {
         await api.post('/prescriptions', {
           consultation_id: selectedRecord.id,
           admission_id: selectedRecord.admission_id,
           patient_id: selectedRecord.patient_id,
           type: 'in_hospital',
           notes: notes || treatmentPlan || 'In-hospital medication orders',
-          items: prescriptionItems.map(({ id, ...item }) => item)
+          items: itemsToSave.map(({ id, ...item }) => item)
         });
       }
       await api.post(`/consultations/${selectedRecord.id}/complete-inpatient`, {
-        admitting_diagnosis: admittingDiagnosis || diagnosis,
-        diagnosis: diagnosis || admittingDiagnosis,
+        admitting_diagnosis: (admittingDiagnosis || diagnosis).trim(),
+        diagnosis: (diagnosis || admittingDiagnosis).trim(),
         treatment_plan: treatmentPlan,
         progress_notes: progressNotes,
         doctor_notes: notes || '',
@@ -262,22 +288,24 @@ export default function Consultations() {
       });
       setSuccess('Inpatient consultation completed successfully' + (nextConsultationDate ? ` (Next round scheduled: ${nextConsultationDate})` : '') + '!');
       setModal(null); setTimeout(() => { setSuccess(''); fetchData(); }, 2000);
-    } catch (err) { setError(err.response?.data?.message || 'Failed to complete inpatient consultation.'); }
+    } catch (err) { setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to complete inpatient consultation.'); }
   }
 
   async function requestDischargeFromSession() {
     if (!selectedRecord.admission_id) { setError('Patient is not currently admitted.'); return; }
     if (!window.confirm('Request discharge for this patient?')) return;
+    const dischargeItems = showPrescriptionForm ? resolveItemsBeforeSubmit() : prescriptionItems;
+    if (showPrescriptionForm && dischargeItems === null) return;
     setError('');
     try {
-      if (prescriptionItems.length > 0) {
+      if (dischargeItems.length > 0) {
         await api.post('/prescriptions', {
           consultation_id: selectedRecord.id,
           admission_id: selectedRecord.admission_id,
           patient_id: selectedRecord.patient_id,
           type: 'discharge',
           notes: notes || 'Take-home discharge medications',
-          items: prescriptionItems.map(({ id, ...item }) => item)
+          items: dischargeItems.map(({ id, ...item }) => item)
         });
       }
       await api.post(`/admissions/${selectedRecord.admission_id}/request-discharge`, {
@@ -285,7 +313,7 @@ export default function Consultations() {
         final_diagnosis: admittingDiagnosis || diagnosis,
         follow_up_instructions: notes || 'Follow prescribed take-home medications.'
       });
-      await completeInpatientConsultation(false);
+      await completeInpatientConsultation(false, true);
       setSuccess('Discharge requested and inpatient session finalized!');
       setModal(null); setTimeout(() => { setSuccess(''); fetchData(); }, 2000);
     } catch (err) { setError(err.response?.data?.message || 'Failed to request discharge.'); }
@@ -299,10 +327,10 @@ export default function Consultations() {
       setPendingSubmitAction(type);
       setShowPrescriptionForm(true);
     } else if (choice === 'handover') {
-      if (type === 'outpatient' || type === 'session') {
-        await completeOutpatientConsultation(true);
-      } else if (type === 'admission') {
+      if (type === 'admission') {
         await requestAdmissionConsultation(true);
+      } else {
+        await completeInpatientConsultation(true);
       }
     }
   };
@@ -369,7 +397,7 @@ export default function Consultations() {
                 <option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option>
               </select>
             </div>
-            <div style={{ gridColumn: 'span 2' }}><label style={lbl}>Duration</label><input style={inp} value={newMedication.duration} onChange={e => handleMedicationChange('duration', e.target.value)} placeholder="e.g. 7 Days" /></div>
+            <div style={{ gridColumn: 'span 2' }}><label style={lbl}>Duration *</label><input style={inp} value={newMedication.duration} onChange={e => handleMedicationChange('duration', e.target.value)} placeholder="e.g. 7 Days" /></div>
 
             <div><label style={lbl}>Route</label>
               <select style={inp} value={newMedication.route} onChange={e => handleMedicationChange('route', e.target.value)}>
@@ -385,21 +413,21 @@ export default function Consultations() {
             <Plus size={16} /> Add to Prescription List
           </button>
 
-          <div style={{ marginTop: 24, paddingTop: 24, borderTop: '1px solid #cbd5e1' }}>
+          <div style={{ marginTop: 24, paddingTop: 24, borderTop: '1px solid var(--admin-card-border, #cbd5e1)' }}>
             {prescriptionItems.length > 0 && (
               <div style={{ marginBottom: 24 }}>
-                <h4 style={{ margin: '0 0 12px 0', color: '#334155' }}>Prescribed Medications ({prescriptionItems.length})</h4>
+                <h4 style={{ margin: '0 0 12px 0', color: 'var(--admin-text, #334155)' }}>Prescribed Medications ({prescriptionItems.length})</h4>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {prescriptionItems.map(item => (
-                    <div key={item.id} style={{ padding: '12px 16px', background: '#fff', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+                    <div key={item.id} style={{ padding: '12px 16px', background: 'var(--admin-card-bg, #fff)', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid var(--admin-card-border, #e2e8f0)', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                       <div>
-                        <div style={{ fontWeight: 600, color: '#0f172a', marginBottom: 4 }}>{item.medication_name}</div>
-                        <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                        <div style={{ fontWeight: 600, color: 'var(--admin-text, #0f172a)', marginBottom: 4 }}>{item.medication_name}</div>
+                        <div style={{ fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)' }}>
                           {item.dosage} • {item.frequency_unit === 'hourly' && item.interval_hours ? `Every ${item.interval_hours} hrs` : `${item.frequency}x ${item.frequency_unit}`} {item.duration ? `for ${item.duration}` : ''} • Route: {item.route}
                         </div>
-                        {item.instructions && <div style={{ fontSize: '0.85rem', color: '#64748b', marginTop: 4 }}><i>"{item.instructions}"</i></div>}
+                        {item.instructions && <div style={{ fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)', marginTop: 4 }}><i>"{item.instructions}"</i></div>}
                       </div>
-                      <button onClick={() => removePrescriptionItem(item.id)} style={{ background: '#fee2e2', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px', borderRadius: '50%' }}><Trash2 size={16} /></button>
+                      <button onClick={() => removePrescriptionItem(item.id)} style={{ background: 'rgba(239, 68, 68, 0.14)', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px', borderRadius: '50%' }}><Trash2 size={16} /></button>
                     </div>
                   ))}
                 </div>
@@ -410,10 +438,8 @@ export default function Consultations() {
               <div style={{ display: 'flex', gap: 16 }}>
                 <button
                   onClick={() => {
-                    if (pendingSubmitAction === 'outpatient' || pendingSubmitAction === 'session') completeOutpatientConsultation(false);
-                    else if (pendingSubmitAction === 'admission') requestAdmissionConsultation(false);
-                    else if (pendingSubmitAction === 'inpatient' || selectedRecord?.admission_id) completeInpatientConsultation(false);
-                    else completeOutpatientConsultation(false);
+                    if (pendingSubmitAction === 'admission') requestAdmissionConsultation(false);
+                    else completeInpatientConsultation(false);
                   }}
                   style={{ ...actionBtn, background: '#10b981', color: '#fff', flex: 1, padding: '12px' }}
                 >
@@ -428,6 +454,16 @@ export default function Consultations() {
             </div>
           </div>
         </div>
+        <TransferModals
+          mode={transferModal.mode}
+          admission={transferModal.admission}
+          onClose={() => setTransferModal({ mode: null, admission: null })}
+          onCompleted={(msg) => {
+            setSuccess(msg);
+            fetchData();
+            setTimeout(() => setSuccess(''), 3500);
+          }}
+        />
       </div>
     );
   }
@@ -436,7 +472,6 @@ export default function Consultations() {
     const isAdmitted = Boolean(selectedRecord.admission_id || selectedRecord.admission);
     const isDirectAdmissionInitial = isAdmitted && selectedRecord.consultation_type === 'inpatient_initial';
     const isInpatientWardFollowup = isAdmitted && !isDirectAdmissionInitial;
-    const priorOpd = selectedRecord.prior_opd_consultation;
     const roomInfo = selectedRecord.admission?.room || (selectedRecord.room ? selectedRecord.room : null);
 
     return (
@@ -470,8 +505,8 @@ export default function Consultations() {
                   </span>
                 )}
                 {!isAdmitted && (
-                  <span className="badge outpatient">
-                    OPD Consultation
+                  <span className="badge inpatient">
+                    Inpatient Assessment
                   </span>
                 )}
               </div>
@@ -512,45 +547,7 @@ export default function Consultations() {
             {sessionStatus !== 'not_started' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
 
-                {/* TRANSFERRED RECORD CARD FROM OPD (For Inpatient Followup) */}
-                {isInpatientWardFollowup && priorOpd && (
-                  <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 10, padding: '18px 22px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: '#0369a1', background: '#e0f2fe', padding: '4px 8px', borderRadius: 6 }}>
-                        Transferred Clinical Record from OPD
-                      </span>
-                      <span style={{ fontSize: '0.82rem', color: '#64748b' }}>
-                        OPD Doctor: <strong>Dr. {priorOpd.doctor?.first_name} {priorOpd.doctor?.last_name}</strong> ({priorOpd.doctor?.department || 'OPD'}) &bull; {new Date(priorOpd.created_at).toLocaleDateString()}
-                      </span>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, fontSize: '0.88rem' }}>
-                      <div>
-                        <span style={{ color: '#64748b', fontSize: '0.75rem', display: 'block', fontWeight: 600 }}>OPD Chief Complaint</span>
-                        <strong style={{ color: '#0f172a' }}>{priorOpd.chief_complaint || '—'}</strong>
-                      </div>
-                      <div>
-                        <span style={{ color: '#64748b', fontSize: '0.75rem', display: 'block', fontWeight: 600 }}>OPD Primary Diagnosis</span>
-                        <strong style={{ color: '#0284c7' }}>{priorOpd.diagnosis || '—'}</strong>
-                      </div>
-                      {priorOpd.vital_signs && (
-                        <div style={{ gridColumn: '1 / -1' }}>
-                          <span style={{ color: '#64748b', fontSize: '0.75rem', display: 'block', fontWeight: 600 }}>OPD Baseline Vital Signs</span>
-                          <span style={{ color: '#334155', fontWeight: 500 }}>
-                            {[
-                              priorOpd.vital_signs.bp && `BP: ${priorOpd.vital_signs.bp}`,
-                              priorOpd.vital_signs.pr && `PR: ${priorOpd.vital_signs.pr}bpm`,
-                              priorOpd.vital_signs.temp && `T: ${priorOpd.vital_signs.temp}°C`,
-                              priorOpd.vital_signs.rr && `RR: ${priorOpd.vital_signs.rr}`,
-                              priorOpd.vital_signs.wt && `WT: ${priorOpd.vital_signs.wt}kg`,
-                              priorOpd.vital_signs.o2_sat && `O2: ${priorOpd.vital_signs.o2_sat}%`
-                            ].filter(Boolean).join(' | ') || '—'}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
+                {/* INPATIENT INITIAL & WARD FOLLOW-UP FORMS */}
 
                 {/* CASE 1: INPATIENT WARD CONSULTATION FORM (FOLLOW-UP / ROUNDS) */}
                 {isInpatientWardFollowup && (
@@ -635,7 +632,7 @@ export default function Consultations() {
                 {isDirectAdmissionInitial && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '12px 16px', color: '#92400e', fontSize: '0.88rem' }}>
-                      <strong>Direct Inpatient Admission:</strong> Patient arrived without prior OPD consultation. Complete initial baseline assessment below.
+                      <strong>Direct Inpatient Admission:</strong> Complete initial baseline assessment below.
                     </div>
 
                     {/* Vital Signs */}
@@ -712,7 +709,7 @@ export default function Consultations() {
                   </div>
                 )}
 
-                {/* CASE 3: STANDARD OPD CONSULTATION FORM */}
+                {/* CASE 3: INITIAL INPATIENT ASSESSMENT FORM (PRE-ROOM ASSIGNMENT) */}
                 {!isAdmitted && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {selectedRecord.notes && (
@@ -759,22 +756,16 @@ export default function Consultations() {
                 {sessionStatus === 'in_session' && !showPrescriptionForm && (
                   <div style={{ background: 'var(--search-box-bg, #f8fafc)', border: '1px solid var(--admin-card-border, #e2e8f0)', borderRadius: 8, padding: 24, marginTop: 12 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                      <h4 style={{ margin: 0, color: '#334155' }}>
+                      <h4 style={{ margin: 0, color: 'var(--admin-text, #334155)' }}>
                         {isAdmitted ? 'Inpatient Consultation Actions' : 'Next Steps'}
                       </h4>
                     </div>
 
                     {!isAdmitted ? (
-                      /* OPD BUTTONS */
+                      /* INITIAL ADMISSION ASSESSMENT BUTTONS */
                       <div style={{ display: 'flex', gap: 16 }}>
-                        <button onClick={() => setActionDialog('outpatient')} style={{ ...actionBtn, background: '#10b981', color: '#fff', flex: 1, padding: '12px' }}>
-                          <Pill size={16} /> Complete & Prescribe
-                        </button>
                         <button onClick={() => setActionDialog('admission')} style={{ ...actionBtn, background: '#3b82f6', color: '#fff', flex: 1, padding: '12px' }}>
                           <BedDouble size={16} /> Request Admission
-                        </button>
-                        <button onClick={() => completeOutpatientConsultation(false)} style={{ ...actionBtn, background: '#f59e0b', color: '#fff', flex: 1, padding: '12px' }}>
-                          <CheckCircle size={16} /> Complete Session
                         </button>
                       </div>
                     ) : (
@@ -789,6 +780,27 @@ export default function Consultations() {
                         <button onClick={() => completeInpatientConsultation(true)} style={{ ...actionBtn, background: '#8b5cf6', color: '#fff', flex: 1, minWidth: 180, padding: '12px' }}>
                           <Send size={16} /> Handover Orders
                         </button>
+                        {selectedRecord.admission && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setTransferModal({ mode: 'room_transfer', admission: { ...selectedRecord.admission, patient: selectedRecord.patient } })}
+                              style={{ ...actionBtn, background: '#0ea5e9', color: '#fff', flex: 1, minWidth: 160, padding: '12px' }}
+                            >
+                              <ArrowRightLeft size={16} /> Move Room
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTransferModal({
+                                mode: selectedRecord.admission?.status === 'pending_transfer' ? 'external_transfer_confirm' : 'external_transfer',
+                                admission: { ...selectedRecord.admission, patient: selectedRecord.patient },
+                              })}
+                              style={{ ...actionBtn, background: '#d97706', color: '#fff', flex: 1, minWidth: 170, padding: '12px' }}
+                            >
+                              <Ambulance size={16} /> {selectedRecord.admission?.status === 'pending_transfer' ? 'Confirm Calapan Transfer' : 'Refer / Transfer Out'}
+                            </button>
+                          </>
+                        )}
                         <button onClick={requestDischargeFromSession} style={{ ...actionBtn, background: '#f59e0b', color: '#fff', flex: 1, minWidth: 180, padding: '12px' }}>
                           <LogOut size={16} /> Request Discharge
                         </button>
@@ -810,22 +822,53 @@ export default function Consultations() {
         </div>
 
         {actionDialog && (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-            <div style={{ background: '#fff', padding: 32, borderRadius: 12, width: 450, textAlign: 'center', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)' }}>
-              <h3 style={{ margin: '0 0 12px 0', fontSize: '1.25rem', color: '#1e293b' }}>Prescription Handling</h3>
-              <p style={{ color: '#64748b', marginBottom: 24, fontSize: '0.95rem' }}>How would you like to handle the prescription for this patient?</p>
-              <div style={{ display: 'flex', gap: 16 }}>
-                <button onClick={() => handleActionSelection('prescribe')} style={{ ...actionBtn, background: '#10b981', color: '#fff', flex: 1, padding: '12px' }}>
-                  <Pill size={18} /> Prescribe Medication
-                </button>
-                <button onClick={() => handleActionSelection('handover')} style={{ ...actionBtn, background: '#3b82f6', color: '#fff', flex: 1, padding: '12px' }}>
-                  <Send size={18} /> Handover
+          <div className="modal-overlay" onClick={() => setActionDialog(null)}>
+            <div className="modal pmed-form-modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <div>
+                  <h3>Prescription Handling</h3>
+                  <p className="modal-subtitle">How would you like to handle the prescription for this patient?</p>
+                </div>
+                <button type="button" className="modal-close" onClick={() => setActionDialog(null)} aria-label="Close modal">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                 </button>
               </div>
-              <button onClick={() => setActionDialog(null)} style={{ marginTop: 20, background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '0.9rem', fontWeight: 600 }}>Cancel</button>
+              <div className="modal-body">
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleActionSelection('prescribe')}
+                    style={{ ...actionBtn, background: '#10b981', color: '#fff', flex: 1, minWidth: 180, padding: '13px 16px' }}
+                  >
+                    <Pill size={18} /> Prescribe Medication
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleActionSelection('handover')}
+                    style={{ ...actionBtn, background: '#3b82f6', color: '#fff', flex: 1, minWidth: 180, padding: '13px 16px' }}
+                  >
+                    <Send size={18} /> Handover
+                  </button>
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="admin-btn-secondary" onClick={() => setActionDialog(null)}>
+                  Cancel
+                </button>
+              </div>
             </div>
           </div>
         )}
+        <TransferModals
+          mode={transferModal.mode}
+          admission={transferModal.admission}
+          onClose={() => setTransferModal({ mode: null, admission: null })}
+          onCompleted={(msg) => {
+            setSuccess(msg);
+            fetchData();
+            setTimeout(() => setSuccess(''), 3500);
+          }}
+        />
       </div>
     );
   }
@@ -965,8 +1008,8 @@ export default function Consultations() {
                           )}
                         </div>
                       ) : (
-                        <span className="badge outpatient">
-                          OPD
+                        <span className="badge inpatient">
+                          Inpatient Assessment
                         </span>
                       )}
                     </td>

@@ -66,18 +66,18 @@ exports.create = async (req, res, next) => {
       })
     );
 
+    const scheduleAdmissionId = prescription.type === 'discharge' ? null : (admission_id || null);
     const scheduleEntries = generateSchedulesForItems(
       createdItems.map(i => ({
         ...i.toJSON(),
         prescription_id: prescription.id,
-        admission_id: admission_id || null, // Explicitly set to null for outpatient
+        admission_id: scheduleAdmissionId,
         patient_id,
       }))
     );
 
     if (scheduleEntries.length > 0) {
-      // Filter out entries that have admission_id = null for outpatient
-      // Since the DB might not support it, we'll mark schedules but not create them for outpatient
+      // Ensure admission_id is null for post-discharge schedules
       const filteredSchedules = scheduleEntries.map(entry => ({
         ...entry,
         admission_id: entry.admission_id === undefined ? null : entry.admission_id
@@ -88,7 +88,7 @@ exports.create = async (req, res, next) => {
       } catch (err) {
         // If admission_id is required by DB, only create for in_hospital prescriptions
         if (err.message.includes("Field 'admission_id'") && !admission_id) {
-          console.warn('⚠️ Skipping medication schedules for outpatient prescription (no admission)');
+          console.warn('⚠️ Skipping medication schedules for discharge prescription (no admission)');
         } else {
           throw err;
         }
@@ -159,7 +159,7 @@ exports.getAll = async (req, res, next) => {
       const patient = await Patient.findOne({ where: { user_id: req.user.id } });
       if (!patient) return res.json({ success: true, data: [] });
       where.patient_id = patient.id;
-    } else if (req.user.role === 'doctor') {
+    } else if (req.user.role === 'doctor' && !req.query.patient_id && !req.query.admission_id && !req.query.consultation_id) {
       where.doctor_id = req.user.id;
     }
 
@@ -188,9 +188,6 @@ exports.getById = async (req, res, next) => {
       ],
     });
     if (!prescription) return res.status(404).json({ success: false, message: 'Prescription not found.' });
-    if (req.user.role === 'doctor' && prescription.doctor_id !== req.user.id) {
-      return res.status(403).json({ success: false, message: 'Access denied.' });
-    }
     if (req.user.role === 'patient') {
       const patient = await Patient.findOne({ where: { user_id: req.user.id } });
       if (!patient || patient.id !== prescription.patient_id) {
@@ -220,6 +217,11 @@ exports.update = async (req, res, next) => {
 
 exports.addItems = async (req, res, next) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Validation failed.', errors: errors.array() });
+    }
+
     const { items, notes } = req.body;
     if (!items?.length) return res.status(400).json({ success: false, message: 'Items array required.' });
 
@@ -253,11 +255,12 @@ exports.addItems = async (req, res, next) => {
       })
     );
 
+    const scheduleAdmissionId = prescription.type === 'discharge' ? null : prescription.admission_id;
     const scheduleEntries = generateSchedulesForItems(
       createdItems.map(i => ({
         ...i.toJSON(),
         prescription_id: prescription.id,
-        admission_id: prescription.admission_id,
+        admission_id: scheduleAdmissionId,
         patient_id: prescription.patient_id,
       }))
     );
@@ -300,6 +303,11 @@ exports.addItems = async (req, res, next) => {
 
 exports.updateItem = async (req, res, next) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Validation failed.', errors: errors.array() });
+    }
+
     const item = await PrescriptionItem.findByPk(req.params.id, {
       include: [{ model: Prescription, as: 'prescription', attributes: ['id', 'doctor_id'] }],
     });

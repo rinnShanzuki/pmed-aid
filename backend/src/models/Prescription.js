@@ -22,6 +22,8 @@ Prescription.init(
     },
     prescribed_time: { type: DataTypes.TIME, allowNull: true },
     notes: { type: DataTypes.TEXT, allowNull: true },
+    dispensed: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    dispensed_at: { type: DataTypes.DATE, allowNull: true },
   },
   {
     sequelize,

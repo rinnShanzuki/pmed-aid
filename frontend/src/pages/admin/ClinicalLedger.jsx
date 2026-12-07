@@ -140,7 +140,7 @@ export default function ClinicalLedger() {
         <div className="stat-card">
           <div className="stat-card-top">
             <div className="stat-card-info">
-              <label>Active OPD Queue</label>
+              <label>Active Consultation Queue</label>
               <div className="stat-value" style={{ color: '#f59e0b' }}>{totalActiveOPD}</div>
             </div>
             <div className="stat-card-icon-box" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' }}>
@@ -160,7 +160,7 @@ export default function ClinicalLedger() {
               <Stethoscope size={22} />
             </div>
           </div>
-          <div className="stat-card-sub">Outpatient consultations done</div>
+          <div className="stat-card-sub">Inpatient consultations done</div>
         </div>
       </div>
 
@@ -210,7 +210,7 @@ export default function ClinicalLedger() {
               color: activeTab === 'consultations' ? '#38bdf8' : '#94a3b8'
             }}
           >
-            <Stethoscope size={18} /> Outpatient Consultations ({consultations.length})
+            <Stethoscope size={18} /> Inpatient Consultations ({consultations.length})
           </button>
         </div>
 
@@ -236,7 +236,7 @@ export default function ClinicalLedger() {
               ))
             ) : (
               [
-                { id: 'all', label: 'All OPD Visits' },
+                { id: 'all', label: 'All Consultations' },
                 { id: 'waiting', label: 'Waiting' },
                 { id: 'in_progress', label: 'In Progress' },
                 { id: 'completed', label: 'Completed' },
@@ -385,7 +385,7 @@ export default function ClinicalLedger() {
                 ) : paginatedItems.length === 0 ? (
                   <tr>
                     <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
-                      No outpatient consultations found matching your criteria.
+                      No inpatient consultations found matching your criteria.
                     </td>
                   </tr>
                 ) : (
@@ -568,7 +568,7 @@ export default function ClinicalLedger() {
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 580 }}>
             <div className="modal-header">
               <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Stethoscope size={18} style={{ color: '#38bdf8' }} /> Outpatient Consultation #{selectedRecord.id}
+                <Stethoscope size={18} style={{ color: '#38bdf8' }} /> Inpatient Consultation #{selectedRecord.id}
               </h3>
               <button className="modal-close" onClick={() => setModalType(null)}>
                 <X size={20} />

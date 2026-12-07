@@ -29,9 +29,6 @@ router.put('/:id', auth, consultationController.update);
 // Doctor requests admission
 router.post('/:id/request-admission', auth, roleGuard(['admin', 'doctor']), consultationController.requestAdmission);
 
-// Doctor completes outpatient consultation
-router.post('/:id/complete-outpatient', auth, roleGuard(['admin', 'doctor']), consultationController.completeOutpatient);
-
 // Doctor completes inpatient consultation (initial intake or ward round)
 router.post('/:id/complete-inpatient', auth, roleGuard(['admin', 'doctor']), consultationController.completeInpatient);
 

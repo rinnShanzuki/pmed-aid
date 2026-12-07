@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
 const { Prescription, PrescriptionItem, MedicationSchedule, Admission, Notification, User, Patient } = require('../models');
+const { invalidateRiskCache } = require('../ml/riskScorer');
 
 let getIo;
 try {
@@ -82,12 +83,132 @@ async function checkAdherence() {
           await Notification.bulkCreate(notificationsToCreate);
         }
       }
+
+      invalidateRiskCache();
+      try {
+        const io = getIo ? getIo() : null;
+        if (io) {
+          io.emit('schedule:updated', { reason: 'missed_sweep', count: overdueSchedules.length, timestamp: new Date() });
+        }
+      } catch (_) {}
     }
+
+    // Run proactive pre-miss warning for high-risk patients due in the next 30 mins
+    await checkProactivePreDoseRisks();
 
     // Run prescription lifecycle check after evaluating adherence
     await checkPrescriptionLifecycles();
   } catch (error) {
     console.error('[AdherenceMonitor] Error running check:', error);
+  }
+}
+
+/**
+ * Proactive Predictive Guard:
+ * Flags pending doses due in the next 30 minutes when the patient has High/Critical
+ * predicted non-adherence risk, warning staff BEFORE the dose becomes overdue.
+ */
+async function checkProactivePreDoseRisks() {
+  try {
+    const now = new Date();
+    const thirtyMinsAhead = new Date(now.getTime() + 30 * 60000);
+
+    const upcoming = await MedicationSchedule.findAll({
+      where: {
+        status: 'pending',
+        scheduled_time: {
+          [Op.gte]: now,
+          [Op.lte]: thirtyMinsAhead,
+        },
+      },
+      include: [
+        { model: PrescriptionItem, as: 'prescriptionItem', attributes: ['medication_name', 'dosage'] },
+        { model: Patient, as: 'patient', attributes: ['id', 'first_name', 'last_name'] },
+        { model: Admission, as: 'admission', attributes: ['id', 'assigned_nurse_id', 'attending_doctor_id'] },
+      ],
+    });
+
+    if (upcoming.length === 0) return;
+
+    const { computeAllPatientRisks } = require('../ml/riskScorer');
+    const riskData = await computeAllPatientRisks();
+    const riskByPatient = new Map((riskData.patients || []).map((p) => [p.patientId, p]));
+    const infoDesks = await User.findAll({ where: { role: 'info_desk' }, attributes: ['id'] });
+
+    for (const schedule of upcoming) {
+      const risk = riskByPatient.get(schedule.patient_id);
+      if (!risk || (risk.riskTier !== 'critical' && risk.riskTier !== 'high')) continue;
+
+      const existing = await Notification.findOne({
+        where: {
+          related_schedule_id: schedule.id,
+          title: { [Op.like]: 'Pre-Dose Risk Alert%' },
+        },
+      });
+      if (existing) continue;
+
+      const patientName = schedule.patient ? `${schedule.patient.first_name} ${schedule.patient.last_name}` : risk.patientName;
+      const medName = schedule.prescriptionItem?.medication_name || 'scheduled medication';
+      const minsLeft = Math.max(1, Math.round((new Date(schedule.scheduled_time).getTime() - now.getTime()) / 60000));
+      const title = `Pre-Dose Risk Alert (${risk.nonAdherenceRisk}% Risk)`;
+      const message = `${patientName} has a high non-adherence risk (${risk.nonAdherenceRisk}%) for ${medName} due in ${minsLeft}m. Drivers: ${risk.riskFactors.slice(0, 2).join(', ')}.`;
+
+      const notificationsToCreate = [];
+      if (schedule.admission?.assigned_nurse_id) {
+        notificationsToCreate.push({
+          user_id: schedule.admission.assigned_nurse_id,
+          type: 'alert',
+          title,
+          message,
+          priority: 'high',
+          related_schedule_id: schedule.id,
+          related_admission_id: schedule.admission.id,
+        });
+      }
+      if (schedule.admission?.attending_doctor_id && risk.riskTier === 'critical') {
+        notificationsToCreate.push({
+          user_id: schedule.admission.attending_doctor_id,
+          type: 'alert',
+          title,
+          message,
+          priority: 'high',
+          related_schedule_id: schedule.id,
+          related_admission_id: schedule.admission.id,
+        });
+      }
+      for (const desk of infoDesks) {
+        notificationsToCreate.push({
+          user_id: desk.id,
+          type: 'alert',
+          title,
+          message,
+          priority: 'high',
+          related_schedule_id: schedule.id,
+          related_admission_id: schedule.admission?.id || null,
+        });
+      }
+
+      if (notificationsToCreate.length > 0) {
+        await Notification.bulkCreate(notificationsToCreate);
+      }
+
+      try {
+        const io = getIo();
+        if (io) {
+          io.emit('risk:pre_dose_alert', {
+            scheduleId: schedule.id,
+            patientId: schedule.patient_id,
+            patientName,
+            nonAdherenceRisk: risk.nonAdherenceRisk,
+            riskTier: risk.riskTier,
+            medicationName: medName,
+            minutesUntilDue: minsLeft,
+          });
+        }
+      } catch (_) {}
+    }
+  } catch (err) {
+    console.error('[AdherenceMonitor] Proactive risk check warning:', err.message);
   }
 }
 

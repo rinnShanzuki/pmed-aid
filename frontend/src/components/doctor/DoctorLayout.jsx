@@ -7,7 +7,8 @@ import {
   FileSignature,
   LogOut,
   Menu,
-  X
+  X,
+  ClipboardCheck
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
 import ThemeToggle from '../common/ThemeToggle';
@@ -48,6 +49,7 @@ export default function DoctorLayout() {
     { path: '/doctor/consultations', label: 'Consultations', icon: Stethoscope },
     { path: '/doctor/patients', label: 'My Patients', icon: Activity },
     { path: '/doctor/prescriptions', label: 'Prescriptions', icon: FileSignature },
+    { path: '/doctor/endorsement', label: 'Ward Endorsement & Census', icon: ClipboardCheck },
   ];
 
   const getPageTitle = () => {

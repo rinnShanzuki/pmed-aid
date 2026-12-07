@@ -12,6 +12,11 @@ MedicationLog.init(
       type: DataTypes.ENUM('administered', 'missed', 'skipped', 'confirmed'),
       allowNull: false,
     },
+    activity_type: { type: DataTypes.STRING(60), allowNull: true },
+    shift: {
+      type: DataTypes.ENUM('morning', 'afternoon', 'night'),
+      allowNull: true,
+    },
     performed_by: { type: DataTypes.INTEGER, allowNull: false },
     notes: { type: DataTypes.TEXT, allowNull: true },
   },

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { usePortalSync } from '../../hooks/usePortalSync';
 import {
   Users, Stethoscope, HeartPulse, Activity,
   TrendingUp, CalendarDays, FileText, ArrowUpRight
@@ -18,19 +19,24 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [admissionView, setAdmissionView] = useState('monthly'); // 'daily', 'weekly', 'monthly'
 
-  useEffect(() => {
-    async function fetchDashboard() {
-      try {
-        const { data } = await api.get('/admin/dashboard');
-        setStats(data.data);
-      } catch (err) {
-        console.error('Dashboard fetch error:', err);
-      } finally {
-        setLoading(false);
-      }
+  const fetchDashboard = useCallback(async (silent = false) => {
+    try {
+      const { data } = await api.get('/admin/dashboard');
+      setStats(data.data);
+    } catch (err) {
+      console.error('Dashboard fetch error:', err);
+    } finally {
+      if (!silent) setLoading(false);
     }
-    fetchDashboard();
   }, []);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
+
+  usePortalSync(['schedule:updated', 'prescription:created', 'prescription:updated', 'admission:created', 'admission:discharged', 'consultation:completed'], () => {
+    fetchDashboard(true);
+  });
 
   if (loading) {
     return (
@@ -183,7 +189,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* 3. Patient Traffic Trend (OPD & Admissions) */}
+        {/* 3. Patient Traffic Trend (Consultations & Admissions) */}
         <div className="chart-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
             <div>
@@ -192,7 +198,7 @@ export default function AdminDashboard() {
                 Hospital Patient Traffic Trend
               </h3>
               <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>
-                Comparing Outpatient (OPD) Consultations vs. Inpatient Admissions
+                Comparing Inpatient Consultations vs. Admissions
               </p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -248,7 +254,7 @@ export default function AdminDashboard() {
                 contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 8, fontSize: '0.82rem', color: '#f8fafc' }}
               />
               <Legend verticalAlign="top" align="right" height={28} iconType="circle" wrapperStyle={{ fontSize: '0.78rem' }} />
-              <Bar dataKey="consultations" name="Outpatient (OPD)" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={32} />
+              <Bar dataKey="consultations" name="Inpatient Consultations" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={32} />
               <Bar dataKey="admissions" name="Inpatient Admissions" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={32} />
             </BarChart>
           </ResponsiveContainer>

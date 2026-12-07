@@ -1,29 +1,35 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { Pill, Calendar, User, FileText, ArrowRight, ShieldCheck, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { usePortalSync } from '../../hooks/usePortalSync';
 
 export default function MyPrescriptions() {
   const [prescriptions, setPrescriptions] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        setLoading(true);
-        const meRes = await api.get('/patients/me');
-        const pId = meRes.data.data.id;
+  const fetchData = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setLoading(true);
+      const meRes = await api.get('/patients/me');
+      const pId = meRes.data.data.id;
 
-        const presRes = await api.get('/prescriptions', { params: { patient_id: pId } });
-        setPrescriptions(presRes.data.data || []);
-      } catch (err) {
-        console.error('Failed to load prescriptions:', err);
-      } finally {
-        setLoading(false);
-      }
+      const presRes = await api.get('/prescriptions', { params: { patient_id: pId } });
+      setPrescriptions(presRes.data.data || []);
+    } catch (err) {
+      console.error('Failed to load prescriptions:', err);
+    } finally {
+      if (!silent) setLoading(false);
     }
-    fetchData();
   }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  usePortalSync(['prescription:created', 'prescription:updated'], () => {
+    fetchData(true);
+  });
 
   const active = prescriptions.filter(p => p.status === 'active');
   const past = prescriptions.filter(p => p.status !== 'active' && p.status !== 'pending_encoding');
@@ -56,7 +62,7 @@ export default function MyPrescriptions() {
               <div className="id-card" style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--text-muted, #94a3b8)' }}>
                 <Pill size={40} style={{ opacity: 0.3, margin: '0 auto 10px' }} />
                 <h4 style={{ margin: '0 0 4px 0', color: 'var(--text-main, #f8fafc)' }}>No Active Prescriptions</h4>
-                <p style={{ margin: 0, fontSize: '0.9rem' }}>You currently have no active outpatient or discharge medications.</p>
+                <p style={{ margin: 0, fontSize: '0.9rem' }}>You currently have no active inpatient or discharge medications.</p>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

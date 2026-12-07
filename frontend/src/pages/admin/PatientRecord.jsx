@@ -271,17 +271,23 @@ function TabAdmissions({ admissions }) {
 
 function TabPrescriptions({ prescriptions }) {
   if (prescriptions.length === 0) return <EmptyState title="No Prescriptions Recorded" />;
+  const isRxDispensed = (p) => Boolean(
+    p.dispensed ||
+    (p.items && p.items.length > 0 ? p.items.every(item => item.dispensed || item.status === 'discontinued') : p.status === 'completed')
+  );
   return (
     <div>
       <h3 className="pr-section-title">D. Prescriptions</h3>
       <div className="pr-list-container">
-        {prescriptions.map(p => (
+        {prescriptions.map(p => {
+          const rxDispensed = isRxDispensed(p);
+          return (
           <div key={p.id} className="pr-history-card">
             <div className="pr-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <h4 style={{ margin: 0 }}>Prescription #{String(p.id).padStart(4, '0')} ({p.type.replace('_', ' ')})</h4>
-                <span className={`badge ${p.status === 'completed' ? 'completed' : 'active'}`} style={{ textTransform: 'capitalize', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '9999px' }}>
-                  {p.status === 'completed' ? 'Dispensed' : 'Pending Pharmacy'}
+                <span className={`badge ${rxDispensed ? 'completed' : 'active'}`} style={{ textTransform: 'capitalize', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '9999px' }}>
+                  {rxDispensed ? 'Dispensed' : 'Pending Pharmacy'}
                 </span>
               </div>
               <span className="pr-date">{new Date(p.created_at).toLocaleString()}</span>
@@ -306,8 +312,8 @@ function TabPrescriptions({ prescriptions }) {
                         <td>{item.dosage}</td>
                         <td>{item.frequency}</td>
                         <td>
-                          <span className={`badge ${item.status === 'completed' ? 'completed' : 'active'}`} style={{ textTransform: 'capitalize', fontSize: '0.72rem', padding: '2px 6px' }}>
-                            {item.status === 'completed' ? 'Dispensed' : 'Pending'}
+                          <span className={`badge ${item.dispensed ? 'completed' : 'active'}`} style={{ textTransform: 'capitalize', fontSize: '0.72rem', padding: '2px 6px' }}>
+                            {item.dispensed ? 'Dispensed' : 'Pending'}
                           </span>
                         </td>
                       </tr>
@@ -317,7 +323,8 @@ function TabPrescriptions({ prescriptions }) {
               </div>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

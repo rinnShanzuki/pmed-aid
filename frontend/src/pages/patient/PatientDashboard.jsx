@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { Pill, CheckCircle, Clock, TrendingUp, Calendar, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { usePortalSync } from '../../hooks/usePortalSync';
 import { Link } from 'react-router-dom';
 
 export default function PatientDashboard() {
@@ -10,13 +11,9 @@ export default function PatientDashboard() {
   const [prescriptions, setPrescriptions] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  async function fetchData() {
+  const fetchData = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const meRes = await api.get('/patients/me');
       const pId = meRes.data.data.id;
 
@@ -30,9 +27,17 @@ export default function PatientDashboard() {
     } catch (err) {
       console.error('Failed to load patient dashboard:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  usePortalSync(['schedule:updated', 'prescription:created', 'prescription:updated'], () => {
+    fetchData(true);
+  });
 
   const isSameDay = (d1, d2) => {
     return d1.getFullYear() === d2.getFullYear() &&
@@ -41,17 +46,18 @@ export default function PatientDashboard() {
   };
 
   const today = new Date();
+  const isTaken = (s) => s.status === 'completed' || s.status === 'administered';
 
   // Today's schedules
   const todaysSchedules = schedules.filter(s => isSameDay(new Date(s.scheduled_time), today));
-  const completedToday = todaysSchedules.filter(s => s.status === 'completed');
+  const completedToday = todaysSchedules.filter(isTaken);
 
   // Adherence rates
   const todayAdherencePct = todaysSchedules.length > 0
     ? Math.round((completedToday.length / todaysSchedules.length) * 100)
     : 100;
 
-  const totalCompleted = schedules.filter(s => s.status === 'completed').length;
+  const totalCompleted = schedules.filter(isTaken).length;
   const totalMissed = schedules.filter(s => s.status === 'missed').length;
   const totalEvaluated = totalCompleted + totalMissed;
   const overallAdherencePct = totalEvaluated > 0

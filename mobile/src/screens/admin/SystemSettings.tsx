@@ -19,7 +19,6 @@ const DEFAULT_SETTINGS = {
   sms_notifications: 'false',
   push_notifications: 'true',
   reminder_before_minutes: '30',
-  require_2fa: 'false',
   session_timeout_minutes: '60',
   password_min_length: '8',
   max_login_attempts: '5',
@@ -194,15 +193,6 @@ export default function SystemSettings() {
                 <Text style={styles.sectionTitle}>Security Settings</Text>
               </View>
 
-              <ToggleRow
-                title="Two-Factor Authentication"
-                desc="Require 2FA for all admin accounts"
-                checked={settings.require_2fa === 'true'}
-                onChange={(v) =>
-                  updateSetting('require_2fa', v ? 'true' : 'false')
-                }
-                isSmallPhone={isSmallPhone}
-              />
               <InputRow
                 title="Session Timeout"
                 desc="Auto-logout after inactivity"

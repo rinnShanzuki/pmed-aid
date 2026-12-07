@@ -1,6 +1,7 @@
 import AutoScrollTable from '../../components/common/AutoScrollTable';
 import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
+import { usePortalSync } from '../../hooks/usePortalSync';
 import {
   Users, Clock, CheckCircle2, AlertTriangle, Activity,
   BedDouble, Pill, Bell, ChevronRight, RefreshCw, Loader2, Search, Filter
@@ -142,15 +143,14 @@ export default function PatientMonitoring() {
   const [nurses, setNurses] = useState([]);
   const [administerModal, setAdministerModal] = useState(null);
   const [administerForm, setAdministerForm] = useState({ administered_by: '', administered_at: '' });
+  const [administerError, setAdministerError] = useState('');
 
-  // Search & filter state
+  // Search & filter state (Inpatient only)
   const [wardSearch, setWardSearch] = useState('');
   const [wardStatusFilter, setWardStatusFilter] = useState('all');
   const [pendingSearch, setPendingSearch] = useState('');
   const [pendingStatusFilter, setPendingStatusFilter] = useState('all');
-  const [pendingTypeFilter, setPendingTypeFilter] = useState('admitted'); // 'admitted' | 'outpatient' | 'all'
   const [overdueSearch, setOverdueSearch] = useState('');
-  const [overdueTypeFilter, setOverdueTypeFilter] = useState('admitted'); // 'admitted' | 'outpatient' | 'all'
 
   const fetchDashboard = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -172,6 +172,10 @@ export default function PatientMonitoring() {
     return () => clearInterval(interval);
   }, [fetchDashboard]);
 
+  usePortalSync(['schedule:updated', 'admission:created', 'admission:discharged', 'prescription:created', 'prescription:updated'], () => {
+    fetchDashboard(true);
+  });
+
   // ─── Actions ──
   function handleAdminister(scheduleId) {
     // Round to nearest minute for datetime-local
@@ -183,12 +187,24 @@ export default function PatientMonitoring() {
       administered_by: '',
       administered_at: formattedNow
     });
+    setAdministerError('');
     setAdministerModal(scheduleId);
   }
 
   async function submitAdminister(e) {
     e.preventDefault();
     if (!administerModal) return;
+    setAdministerError('');
+
+    if (!administerForm.administered_by) {
+      setAdministerError('Please select a nurse to assign.');
+      return;
+    }
+    const parsedTime = new Date(administerForm.administered_at);
+    if (!administerForm.administered_at || Number.isNaN(parsedTime.getTime())) {
+      setAdministerError('Please enter a valid delivery date and time.');
+      return;
+    }
 
     setActionLoading(prev => ({ ...prev, [administerModal]: 'administer' }));
     try {
@@ -196,13 +212,13 @@ export default function PatientMonitoring() {
         status: 'pending',
         notes: 'Rescheduled and re-assigned via Information Desk dashboard',
         administered_by: administerForm.administered_by,
-        scheduled_time: new Date(administerForm.administered_at).toISOString()
+        scheduled_time: parsedTime.toISOString()
       });
       setAdministerModal(null);
       await fetchDashboard(true);
     } catch (err) {
       console.error('Administer failed:', err);
-      alert(err.response?.data?.message || 'Failed to administer medication.');
+      setAdministerError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to reschedule dose.');
     } finally {
       setActionLoading(prev => ({ ...prev, [administerModal]: null }));
     }
@@ -229,18 +245,14 @@ export default function PatientMonitoring() {
     return matchesSearch && matchesStatus;
   });
   const filteredPending = (pendingSchedule || []).filter(row => {
-    const isAdmitted = row.roomNumber !== 'N/A';
-    if (pendingTypeFilter === 'admitted' && !isAdmitted) return false;
-    if (pendingTypeFilter === 'outpatient' && isAdmitted) return false;
+    if (row.roomNumber === 'N/A') return false;
 
     const matchesSearch = pendingSearch === '' || row.patientName.toLowerCase().includes(pendingSearch.toLowerCase()) || row.roomNumber.toLowerCase().includes(pendingSearch.toLowerCase()) || row.medicationName.toLowerCase().includes(pendingSearch.toLowerCase()) || row.assignedNurse.toLowerCase().includes(pendingSearch.toLowerCase());
     const matchesStatus = pendingStatusFilter === 'all' || row.status === pendingStatusFilter;
     return matchesSearch && matchesStatus;
   });
   const filteredOverdue = (overdueList || []).filter(row => {
-    const isAdmitted = row.roomNumber !== 'N/A';
-    if (overdueTypeFilter === 'admitted' && !isAdmitted) return false;
-    if (overdueTypeFilter === 'outpatient' && isAdmitted) return false;
+    if (row.roomNumber === 'N/A') return false;
 
     const matchesSearch = overdueSearch === '' || row.patientName.toLowerCase().includes(overdueSearch.toLowerCase()) || row.roomNumber.toLowerCase().includes(overdueSearch.toLowerCase()) || row.medicationName.toLowerCase().includes(overdueSearch.toLowerCase()) || row.assignedNurse.toLowerCase().includes(overdueSearch.toLowerCase());
     return matchesSearch;
@@ -388,7 +400,7 @@ export default function PatientMonitoring() {
         <TableToolbar
           searchValue={pendingSearch}
           onSearchChange={setPendingSearch}
-          searchPlaceholder={pendingTypeFilter === 'outpatient' ? "Search patient, medication, nurse…" : "Search patient, room, medication, nurse…"}
+          searchPlaceholder="Search patient, room, medication, nurse…"
           statusValue={pendingStatusFilter}
           onStatusChange={setPendingStatusFilter}
           statusOptions={[
@@ -397,26 +409,12 @@ export default function PatientMonitoring() {
             { value: 'pending', label: 'Pending' },
           ]}
         />
-        <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid #e2e8f0', marginBottom: 16, padding: '0 2px' }}>
-          <button
-            style={{ padding: '8px 4px', background: 'none', border: 'none', borderBottom: pendingTypeFilter === 'admitted' ? '2px solid #3b82f6' : '2px solid transparent', color: pendingTypeFilter === 'admitted' ? '#3b82f6' : '#64748b', fontWeight: 600, cursor: 'pointer', fontSize: '0.9rem', outline: 'none' }}
-            onClick={() => setPendingTypeFilter('admitted')}
-          >
-            Admitted Patients
-          </button>
-          <button
-            style={{ padding: '8px 4px', background: 'none', border: 'none', borderBottom: pendingTypeFilter === 'outpatient' ? '2px solid #3b82f6' : '2px solid transparent', color: pendingTypeFilter === 'outpatient' ? '#3b82f6' : '#64748b', fontWeight: 600, cursor: 'pointer', fontSize: '0.9rem', outline: 'none' }}
-            onClick={() => setPendingTypeFilter('outpatient')}
-          >
-            Outpatients
-          </button>
-        </div>
         <AutoScrollTable itemsCount={filteredPending.length} maxHeight={380}>
           <table className="id-table">
             <thead>
               <tr>
                 <th>Patient Name</th>
-                {pendingTypeFilter !== 'outpatient' && <th>Room</th>}
+                <th>Room</th>
                 <th>Medication</th>
                 <th>Scheduled Time</th>
                 <th>Assigned Nurse</th>
@@ -426,13 +424,13 @@ export default function PatientMonitoring() {
             </thead>
             <tbody>
               {filteredPending.length === 0 ? (
-                <tr><td colSpan={pendingTypeFilter === 'outpatient' ? 6 : 7}><EmptyState message={pendingSearch || pendingStatusFilter !== 'all' ? 'No doses match your search / filter.' : 'No pending medications. All doses accounted for!'} color="#16a34a" /></td></tr>
+                <tr><td colSpan={7}><EmptyState message={pendingSearch || pendingStatusFilter !== 'all' ? 'No doses match your search / filter.' : 'No pending medications. All doses accounted for!'} color="#16a34a" /></td></tr>
               ) : filteredPending.map(row => {
                 const tr = timeRemaining(row.scheduledTime);
                 return (
                   <tr key={row.scheduleId}>
                     <td style={{ fontWeight: 600, color: '#0f172a' }}>{row.patientName}</td>
-                    {pendingTypeFilter !== 'outpatient' && <td>{row.roomNumber}</td>}
+                    <td>{row.roomNumber}</td>
                     <td>{row.medicationName}</td>
                     <td style={{ fontWeight: 600 }}>{formatTime(row.scheduledTime)}</td>
                     <td>{row.assignedNurse}</td>
@@ -466,28 +464,14 @@ export default function PatientMonitoring() {
         <TableToolbar
           searchValue={overdueSearch}
           onSearchChange={setOverdueSearch}
-          searchPlaceholder={overdueTypeFilter === 'outpatient' ? "Search patient, medication, nurse…" : "Search patient, room, medication, nurse…"}
+          searchPlaceholder="Search patient, room, medication, nurse…"
         />
-        <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid #e2e8f0', marginBottom: 16, padding: '0 2px' }}>
-          <button
-            style={{ padding: '8px 4px', background: 'none', border: 'none', borderBottom: overdueTypeFilter === 'admitted' ? '2px solid #ef4444' : '2px solid transparent', color: overdueTypeFilter === 'admitted' ? '#dc2626' : '#64748b', fontWeight: 600, cursor: 'pointer', fontSize: '0.9rem', outline: 'none' }}
-            onClick={() => setOverdueTypeFilter('admitted')}
-          >
-            Admitted Patients
-          </button>
-          <button
-            style={{ padding: '8px 4px', background: 'none', border: 'none', borderBottom: overdueTypeFilter === 'outpatient' ? '2px solid #ef4444' : '2px solid transparent', color: overdueTypeFilter === 'outpatient' ? '#dc2626' : '#64748b', fontWeight: 600, cursor: 'pointer', fontSize: '0.9rem', outline: 'none' }}
-            onClick={() => setOverdueTypeFilter('outpatient')}
-          >
-            Outpatients
-          </button>
-        </div>
         <AutoScrollTable itemsCount={filteredOverdue.length} maxHeight={360}>
           <table className="id-table">
             <thead>
               <tr>
                 <th>Patient Name</th>
-                {overdueTypeFilter !== 'outpatient' && <th>Room</th>}
+                <th>Room</th>
                 <th>Medication</th>
                 <th>Scheduled Time</th>
                 <th>How Overdue</th>
@@ -497,11 +481,11 @@ export default function PatientMonitoring() {
             </thead>
             <tbody>
               {filteredOverdue.length === 0 ? (
-                <tr><td colSpan={overdueTypeFilter === 'outpatient' ? 6 : 7}><EmptyState message={overdueSearch ? 'No overdue doses match your search.' : 'No overdue medications. All doses on track! ✓'} color="#16a34a" /></td></tr>
+                <tr><td colSpan={7}><EmptyState message={overdueSearch ? 'No overdue doses match your search.' : 'No overdue medications. All doses on track! ✓'} color="#16a34a" /></td></tr>
               ) : filteredOverdue.map(row => (
                 <tr key={row.scheduleId} style={{ background: '#fef2f2' }}>
                   <td style={{ fontWeight: 600, color: '#991b1b' }}>{row.patientName}</td>
-                  {overdueTypeFilter !== 'outpatient' && <td>{row.roomNumber}</td>}
+                  <td>{row.roomNumber}</td>
                   <td>{row.medicationName}</td>
                   <td style={{ fontWeight: 600, color: '#dc2626' }}>{formatTime(row.scheduledTime)}</td>
                   <td>
@@ -544,40 +528,44 @@ export default function PatientMonitoring() {
 
       {/* Administer Modal */}
       {administerModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }} onClick={() => setAdministerModal(null)}>
-          <div style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 400, padding: 24, boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#0f172a' }}>Reschedule Dose</h3>
-              <button onClick={() => setAdministerModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}>
+        <div className="modal-overlay" onClick={() => setAdministerModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 460 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Reschedule Dose</h3>
+                <p className="modal-subtitle">Confirm nurse assignment and administration time.</p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setAdministerModal(null)} aria-label="Close modal">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
               </button>
             </div>
-            <form onSubmit={submitAdminister}>
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#475569', marginBottom: 8 }}>Administered By (Nurse) *</label>
-                <select
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #e2e8f0', fontSize: '0.9rem', boxSizing: 'border-box' }}
-                  value={administerForm.administered_by}
-                  onChange={e => setAdministerForm({ ...administerForm, administered_by: e.target.value })}
-                  required
-                >
-                  <option value="">Select Nurse</option>
-                  {nurses.map(n => <option key={n.id} value={n.id}>{n.first_name} {n.last_name}</option>)}
-                </select>
+            <form className="modal-form" onSubmit={submitAdminister}>
+              <div className="modal-body">
+                {administerError && <div className="modal-alert-error">{administerError}</div>}
+                <div className="modal-form-group">
+                  <label>Administered By (Nurse) *</label>
+                  <select
+                    value={administerForm.administered_by}
+                    onChange={e => setAdministerForm({ ...administerForm, administered_by: e.target.value })}
+                    required
+                  >
+                    <option value="">Select Nurse</option>
+                    {nurses.map(n => <option key={n.id} value={n.id}>{n.first_name} {n.last_name}</option>)}
+                  </select>
+                </div>
+                <div className="modal-form-group">
+                  <label>Time of Delivery *</label>
+                  <input
+                    type="datetime-local"
+                    value={administerForm.administered_at}
+                    onChange={e => setAdministerForm({ ...administerForm, administered_at: e.target.value })}
+                    required
+                  />
+                </div>
               </div>
-              <div style={{ marginBottom: 24 }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#475569', marginBottom: 8 }}>Time of Delivery *</label>
-                <input
-                  type="datetime-local"
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #e2e8f0', fontSize: '0.9rem', boxSizing: 'border-box' }}
-                  value={administerForm.administered_at}
-                  onChange={e => setAdministerForm({ ...administerForm, administered_at: e.target.value })}
-                  required
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-                <button type="button" className="action-btn outline" onClick={() => setAdministerModal(null)}>Cancel</button>
-                <button type="submit" className="action-btn primary" disabled={actionLoading[administerModal] === 'administer'}>
+              <div className="modal-footer">
+                <button type="button" className="admin-btn-secondary" onClick={() => setAdministerModal(null)}>Cancel</button>
+                <button type="submit" className="admin-btn-primary" disabled={actionLoading[administerModal] === 'administer'}>
                   {actionLoading[administerModal] === 'administer' ? 'Saving...' : 'Confirm'}
                 </button>
               </div>

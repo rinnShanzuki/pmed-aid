@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
 import ThemeToggle from '../common/ThemeToggle';
+import PatientChatbot from './PatientChatbot';
 import { useAuth } from '../../hooks/useAuth';
 import '../../styles/admin.css';
 import '../../styles/patient.css';
@@ -123,6 +124,8 @@ export default function PatientLayout() {
           <Outlet />
         </div>
       </main>
+
+      <PatientChatbot />
 
       {/* Mobile Bottom Navigation Bar */}
       <nav className="patient-bottom-nav">

@@ -5,6 +5,7 @@ import { useGoogleLogin } from '@react-oauth/google';
 import axios from 'axios';
 import api from '../services/api';
 import ThemeToggle from '../components/common/ThemeToggle';
+import { validateEmail, validatePassword, validatePersonName } from '../utils/validation';
 import '../styles/auth.css';
 
 const QR_STEPS = { VERIFY: 'verify', CHOOSE: 'choose', FORM: 'form', SUCCESS: 'success' };
@@ -173,13 +174,18 @@ export default function AuthPage() {
 
   async function handleLoginSubmit(e) {
     e.preventDefault();
-    if (!loginForm.email || !loginForm.password) {
-      setLoginError('Please enter your email and password.');
+    const emailErr = validateEmail(loginForm.email);
+    if (emailErr) {
+      setLoginError(emailErr);
+      return;
+    }
+    if (!loginForm.password || !loginForm.password.trim()) {
+      setLoginError('Please enter your password.');
       return;
     }
     setLoginLoading(true);
     try {
-      const user = await login(loginForm.email, loginForm.password);
+      const user = await login(loginForm.email.trim().toLowerCase(), loginForm.password);
       const dest = getPostLoginDestination(user.role, from, ROLE_REDIRECTS);
       navigate(dest, { replace: true });
     } catch (err) {
@@ -195,29 +201,38 @@ export default function AuthPage() {
 
   async function handleRegSubmit(e) {
     e.preventDefault();
+    const fnErr = validatePersonName(regForm.first_name, 'First Name');
+    if (fnErr) { setRegError(fnErr); return; }
+    const lnErr = validatePersonName(regForm.last_name, 'Last Name');
+    if (lnErr) { setRegError(lnErr); return; }
+    const emailErr = validateEmail(regForm.email);
+    if (emailErr) { setRegError(emailErr); return; }
+    const pwErr = validatePassword(regForm.password, { required: true, minLength: 6 });
+    if (pwErr) { setRegError(pwErr); return; }
     if (regForm.password !== regForm.confirm) { setRegError('Passwords do not match.'); return; }
-    if (!regForm.first_name || !regForm.last_name || !regForm.email || !regForm.password) {
-      setRegError('Please fill in all fields.'); return;
-    }
+
     setRegLoading(true);
     try {
+      const cleanFirst = regForm.first_name.trim();
+      const cleanLast = regForm.last_name.trim();
+      const cleanEmail = regForm.email.trim().toLowerCase();
       if (qrCode) {
         await qrBind({
-          code: qrCode, email: regForm.email, password: regForm.password,
-          first_name: regForm.first_name, last_name: regForm.last_name
+          code: qrCode, email: cleanEmail, password: regForm.password,
+          first_name: cleanFirst, last_name: cleanLast
         });
         setQrStep(QR_STEPS.SUCCESS);
       } else {
         await api.post('/auth/public-register', {
-          email: regForm.email, password: regForm.password,
-          first_name: regForm.first_name, last_name: regForm.last_name
+          email: cleanEmail, password: regForm.password,
+          first_name: cleanFirst, last_name: cleanLast
         });
         setIsRegister(false);
         setLoginError('');
-        setLoginForm({ email: regForm.email, password: '' });
+        setLoginForm({ email: cleanEmail, password: '' });
       }
     } catch (err) {
-      setRegError(err.response?.data?.message || 'Registration failed.');
+      setRegError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Registration failed.');
     } finally { setRegLoading(false); }
   }
 

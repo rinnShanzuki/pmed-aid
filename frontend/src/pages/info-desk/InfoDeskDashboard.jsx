@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { usePortalSync } from '../../hooks/usePortalSync';
 import { useTheme } from '../../contexts/ThemeContext';
 import { BedDouble, Users, FileSignature, Clock } from 'lucide-react';
 import { AreaChart, Area, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
@@ -10,11 +11,19 @@ export default function InfoDeskDashboard() {
   const { isDark } = useTheme();
   const [stats, setStats] = useState({ newAdmissions: 0, activePatients: 0, recentPrescriptions: 0, pendingAdmissions: 0, dischargedPatients: 0, admissionTrend: [], adherenceTrend: [] });
 
-  useEffect(() => {
+  const fetchDashboard = useCallback(() => {
     api.get('/info-desk/dashboard')
       .then(({ data }) => setStats(data.data))
       .catch(err => console.error('Dashboard fetch error:', err));
   }, []);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
+
+  usePortalSync(['schedule:updated', 'prescription:created', 'prescription:updated', 'admission:created', 'admission:discharged', 'consultation:created', 'consultation:completed'], () => {
+    fetchDashboard();
+  });
 
   const statCards = [
     { label: 'New Admissions Today', value: stats.newAdmissions, sub: 'Patients admitted today', icon: <BedDouble size={20} />, bg: 'rgba(59, 130, 246, 0.08)', color: '#2563eb', route: '/info-desk/admissions', state: { tab: 'admitted', filter: 'today' } },

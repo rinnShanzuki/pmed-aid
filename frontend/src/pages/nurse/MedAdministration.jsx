@@ -70,7 +70,7 @@ export default function MedAdministration() {
   async function fetchSchedules() {
     try {
       setLoading(true);
-      const { data } = await api.get('/schedules', { params: { status: filter } });
+      const { data } = await api.get('/schedules', { params: { status: filter, all_ward: 'true' } });
       setSchedules(data.data);
     } catch (err) {
       console.error(err);

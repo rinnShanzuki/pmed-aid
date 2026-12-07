@@ -41,12 +41,12 @@ export default function PatientManagement() {
         return <span className="badge active">Admitted</span>;
       case 'pending_admission':
         return <span className="badge pending">Pending Admission</span>;
-      case 'outpatient':
-        return <span className="badge outpatient">Outpatient</span>;
       case 'discharged':
         return <span className="badge discharged">Discharged</span>;
+      case 'none':
+        return <span className="badge pending">Registered</span>;
       default:
-        return <span className="badge outpatient">Outpatient</span>;
+        return <span className="badge discharged">{val ? val.replace('_', ' ') : 'Registered'}</span>;
     }
   }
 

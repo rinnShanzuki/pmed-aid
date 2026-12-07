@@ -147,7 +147,7 @@ export default function PatientDetail() {
             )}
           </View>
           <Text style={styles.patientMeta}>
-            ID: {patient.id} • {calculateAge(patient.date_of_birth)} yrs • {patient.gender || '—'} • Blood: {patient.blood_type || '—'}
+            ID: {patient.id} • {calculateAge(patient.date_of_birth)} yrs • {patient.gender || '—'}
           </Text>
         </View>
       </View>
@@ -219,7 +219,6 @@ function TabInformation({ patient }: any) {
         <InfoRow label="Last Name" value={patient.last_name} />
         <InfoRow label="Date of Birth" value={patient.date_of_birth ? new Date(patient.date_of_birth).toLocaleDateString() : '—'} />
         <InfoRow label="Gender" value={patient.gender || '—'} />
-        <InfoRow label="Blood Type" value={patient.blood_type || '—'} />
         <InfoRow label="Record Status" value={patient.status ? patient.status.toUpperCase() : 'ACTIVE'} />
       </View>
 
@@ -232,9 +231,6 @@ function TabInformation({ patient }: any) {
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Emergency & Medical Notes</Text>
-        <InfoRow label="Emergency Contact" value={patient.emergency_contact_name || '—'} />
-        <InfoRow label="Emergency Phone" value={patient.emergency_contact_number || '—'} />
-        <InfoRow label="Allergies" value={patient.allergies || 'No known allergies'} />
         <InfoRow label="Medical History" value={patient.medical_history || 'No medical history recorded'} />
       </View>
     </View>

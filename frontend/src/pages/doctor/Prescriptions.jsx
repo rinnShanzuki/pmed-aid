@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
 import { Search, FileSignature, Eye, ArrowLeft, Pill, Edit, Activity } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { validateMedicationItem } from '../../utils/validation';
 
 export default function Prescriptions() {
   const { user } = useAuth();
@@ -16,20 +17,32 @@ export default function Prescriptions() {
   const [viewData, setViewData] = useState(null);
   const [adherenceStats, setAdherenceStats] = useState(null);
   const [editItem, setEditItem] = useState(null);
+  const [editError, setEditError] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
   const [modal, setModal] = useState(null);
 
   async function handleUpdateItem(e) {
     e.preventDefault();
+    setEditError('');
+    const errMsg = validateMedicationItem(editItem, { requireDuration: true });
+    if (errMsg) {
+      setEditError(errMsg);
+      return;
+    }
     setIsUpdating(true);
     try {
-      await api.put(`/prescriptions/items/${editItem.id}`, editItem);
+      await api.put(`/prescriptions/items/${editItem.id}`, {
+        ...editItem,
+        medication_name: editItem.medication_name.trim(),
+        dosage: editItem.dosage.trim(),
+        duration: editItem.duration.trim(),
+      });
       const { data } = await api.get(`/prescriptions/${viewData.id}`);
       setViewData(data.data);
       setEditItem(null);
     } catch (err) {
       console.error(err);
-      alert('Failed to update item.');
+      setEditError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to update item.');
     } finally {
       setIsUpdating(false);
     }
@@ -189,7 +202,7 @@ export default function Prescriptions() {
                     <div key={i} style={{ border: '1px solid var(--admin-card-border, #e2e8f0)', borderRadius: 8, overflow: 'hidden' }}>
                       <div style={{ padding: '12px 16px', background: 'var(--search-box-bg, #f8fafc)', borderBottom: '1px solid var(--admin-card-border, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <strong style={{ color: 'var(--admin-text, #334155)', fontSize: '0.95rem' }}>{it.medication_name}</strong>
-                        <button onClick={() => setEditItem(it)} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, color: 'var(--admin-accent, #3b82f6)', fontSize: '0.85rem' }}><Edit size={14} /> Edit</button>
+                        <button onClick={() => { setEditError(''); setEditItem(it); }} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, color: 'var(--admin-accent, #3b82f6)', fontSize: '0.85rem' }}><Edit size={14} /> Edit</button>
                       </div>
                       <div style={{ padding: '12px 16px', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16 }}>
                         <div><span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)', marginBottom: 4 }}>Dosage</span><strong style={{ color: 'var(--admin-text, #0f172a)' }}>{it.dosage}</strong></div>
@@ -210,6 +223,7 @@ export default function Prescriptions() {
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setEditItem(null)}>
             <div style={{ background: '#fff', borderRadius: 12, padding: 32, width: '100%', maxWidth: 500 }} onClick={e => e.stopPropagation()}>
               <h3 style={{ marginTop: 0, marginBottom: 24, fontSize: '1.2rem', color: '#0f172a' }}>Edit Medication Item</h3>
+              {editError && <div style={{ marginBottom: 16, padding: '10px 12px', borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.86rem' }}>{editError}</div>}
               <form onSubmit={handleUpdateItem}>
                 <div style={{ marginBottom: 16 }}>
                   <label style={lbl}>Medication Name</label>

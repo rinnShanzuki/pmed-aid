@@ -39,12 +39,16 @@ export default function BillingExpenses() {
 
   async function handleGenerate(e) {
     e.preventDefault(); setError('');
+    if (!genAdmissionId) {
+      setError('Please select an admission.');
+      return;
+    }
     try {
       const { data } = await api.post('/billing/generate', { admission_id: genAdmissionId });
       setSuccess('Bill generated successfully!');
       setModal(null); fetchBills();
       setTimeout(() => setSuccess(''), 3000);
-    } catch (err) { setError(err.response?.data?.message || 'Failed to generate bill.'); }
+    } catch (err) { setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to generate bill.'); }
   }
 
   async function openView(id) {
@@ -151,29 +155,33 @@ export default function BillingExpenses() {
 
       {/* Generate Bill Modal */}
       {modal === 'generate' && (
-        <div style={overlay} onClick={() => setModal(null)}>
-          <div style={modalBox} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid #f1f5f9' }}>
-              <h3 style={{ margin: 0 }}>Generate Bill for Admission</h3>
-              <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
-            </div>
-            <form onSubmit={handleGenerate}>
-              <div style={{ padding: 24 }}>
-                {error && <div style={{ padding: '10px 14px', background: '#fee2e2', color: '#991b1b', borderRadius: 8, fontSize: '0.85rem', marginBottom: 16 }}>{error}</div>}
-                <label style={lbl}>Select Admission *</label>
-                <select style={inp} value={genAdmissionId} onChange={e => setGenAdmissionId(e.target.value)} required>
-                  <option value="">Select an admission</option>
-                  {admissions.map(a => (
-                    <option key={a.id} value={a.id}>
-                      #{a.id} — {a.patient?.first_name} {a.patient?.last_name} ({a.status}) — {new Date(a.admission_date).toLocaleDateString()}
-                    </option>
-                  ))}
-                </select>
-                <p style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 8 }}>This will calculate room charges and medication costs automatically.</p>
+        <div className="modal-overlay" onClick={() => setModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 520 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Generate Bill for Admission</h3>
+                <p className="modal-subtitle">Calculates room charges and medication costs automatically.</p>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 24px', borderTop: '1px solid #f1f5f9' }}>
-                <button type="button" className="action-btn outline" onClick={() => setModal(null)}>Cancel</button>
-                <button type="submit" className="action-btn primary">Generate Bill</button>
+              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal"><X size={20} /></button>
+            </div>
+            <form className="modal-form" onSubmit={handleGenerate}>
+              <div className="modal-body">
+                {error && <div className="modal-alert-error">{error}</div>}
+                <div className="modal-form-group">
+                  <label>Select Admission *</label>
+                  <select value={genAdmissionId} onChange={e => setGenAdmissionId(e.target.value)} required>
+                    <option value="">Select an admission</option>
+                    {admissions.map(a => (
+                      <option key={a.id} value={a.id}>
+                        #{a.id} — {a.patient?.first_name} {a.patient?.last_name} ({a.status}) — {new Date(a.admission_date).toLocaleDateString()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>Cancel</button>
+                <button type="submit" className="admin-btn-primary">Generate Bill</button>
               </div>
             </form>
           </div>
@@ -182,42 +190,47 @@ export default function BillingExpenses() {
 
       {/* View Bill Modal */}
       {modal === 'view' && viewData && (
-        <div style={overlay} onClick={() => setModal(null)}>
-          <div style={{ ...modalBox, maxWidth: 640 }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid #f1f5f9' }}>
-              <h3 style={{ margin: 0 }}>Bill #{viewData.id} Details</h3>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="action-btn outline" onClick={() => handlePrint(viewData)}><Printer size={14} /> Print</button>
-                <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
+        <div className="modal-overlay" onClick={() => setModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 640 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Bill #{viewData.id} Details</h3>
+                <p className="modal-subtitle">{viewData.patient?.first_name} {viewData.patient?.last_name}</p>
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <button type="button" className="admin-btn-secondary" onClick={() => handlePrint(viewData)}><Printer size={14} /> Print</button>
+                <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal"><X size={20} /></button>
               </div>
             </div>
-            <div style={{ padding: 24 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
-                <p><strong>Patient:</strong> {viewData.patient?.first_name} {viewData.patient?.last_name}</p>
-                <p><strong>Status:</strong> <span className={`badge ${viewData.status === 'paid' ? 'active' : 'pending'}`}>{viewData.status}</span></p>
+            <div className="modal-body">
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <p style={{ margin: 0 }}><strong>Patient:</strong> {viewData.patient?.first_name} {viewData.patient?.last_name}</p>
+                <p style={{ margin: 0 }}><strong>Status:</strong> <span className={`badge ${viewData.status === 'paid' ? 'active' : 'pending'}`}>{viewData.status}</span></p>
               </div>
 
-              <h4 style={{ margin: '0 0 12px 0' }}>Charges</h4>
+              <div className="modal-section-title">Charges</div>
               {viewData.items?.length > 0 ? viewData.items.map((it, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 16px', background: '#f8fafc', borderRadius: 8, marginBottom: 8, border: '1px solid #e2e8f0' }}>
+                <div key={i} className="modal-subcard" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px' }}>
                   <div>
                     <strong>{it.description}</strong>
-                    <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b' }}>{it.item_type?.replace('_', ' ')} — Qty: {it.quantity} × ₱{Number(it.unit_price).toFixed(2)}</p>
+                    <p style={{ margin: '2px 0 0', fontSize: '0.8rem', opacity: 0.72 }}>{it.item_type?.replace('_', ' ')} — Qty: {it.quantity} × ₱{Number(it.unit_price).toFixed(2)}</p>
                   </div>
                   <span style={{ fontWeight: 700 }}>₱{Number(it.total_price).toFixed(2)}</span>
                 </div>
-              )) : <p style={{ color: '#94a3b8' }}>No line items. Room and medication prices may need to be configured.</p>}
+              )) : <p style={{ opacity: 0.72, margin: 0 }}>No line items. Room and medication prices may need to be configured.</p>}
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', background: '#0f172a', color: '#fff', borderRadius: 12, marginTop: 20 }}>
+              <div className="modal-patient-banner" style={{ justifyContent: 'space-between' }}>
                 <span style={{ fontSize: '1rem', fontWeight: 600 }}>Total Amount</span>
-                <span style={{ fontSize: '1.5rem', fontWeight: 800 }}>₱{Number(viewData.total_amount).toFixed(2)}</span>
+                <span style={{ fontSize: '1.4rem', fontWeight: 800 }}>₱{Number(viewData.total_amount).toFixed(2)}</span>
               </div>
-
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>Close</button>
               {viewData.status !== 'paid' && (
-                <div style={{ display: 'flex', gap: 12, marginTop: 16, justifyContent: 'flex-end' }}>
-                  <button className="action-btn primary" onClick={() => updateStatus(viewData.id, 'paid')} style={{ background: '#16a34a' }}>Mark as Paid</button>
-                  <button className="action-btn outline" onClick={() => updateStatus(viewData.id, 'partial')}>Partial Payment</button>
-                </div>
+                <>
+                  <button type="button" className="admin-btn-secondary" onClick={() => updateStatus(viewData.id, 'partial')}>Partial Payment</button>
+                  <button type="button" className="admin-btn-primary" onClick={() => updateStatus(viewData.id, 'paid')}>Mark as Paid</button>
+                </>
               )}
             </div>
           </div>

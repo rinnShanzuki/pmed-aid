@@ -23,7 +23,7 @@ interface Consultation {
   id: number;
   patient_id: number;
   patient?: { first_name: string; last_name: string };
-  room?: { room_number: string };
+  room?: { room_number: string; room_type?: string };
   status?: string;
   consultation_status?: string;
   created_at?: string;
@@ -35,10 +35,45 @@ interface Consultation {
   hpi?: string;
   symptoms?: string;
   findings?: string;
-  vital_signs?: { bp: string; hr: string; temp: string };
+  vital_signs?: {
+    bp?: string;
+    rr?: string;
+    wt?: string;
+    pr?: string;
+    hr?: string;
+    temp?: string;
+    ht?: string;
+    o2_sat?: string;
+  };
   assessment?: string;
   follow_up_date?: string;
   notes?: string;
+  admission_id?: number;
+  consultation_type?: 'opd' | 'inpatient_initial' | 'inpatient_followup';
+  admitting_diagnosis?: string;
+  treatment_plan?: string;
+  progress_notes?: string;
+  next_consultation_date?: string;
+  referring_doctor_id?: number;
+  referringDoctor?: { first_name: string; last_name: string; department?: string };
+  admission?: {
+    id: number;
+    diagnosis?: string;
+    treatment_plan?: string;
+    progress_notes?: string;
+    admission_date?: string;
+    room?: { room_number: string; room_type?: string };
+    doctor?: { first_name: string; last_name: string; department?: string };
+  };
+  prior_opd_consultation?: {
+    id: number;
+    diagnosis?: string;
+    chief_complaint?: string;
+    vital_signs?: any;
+    doctor_notes?: string;
+    created_at?: string;
+    doctor?: { first_name: string; last_name: string; department?: string };
+  };
 }
 
 export default function Consultations() {
@@ -59,13 +94,21 @@ export default function Consultations() {
   // Clinical fields
   const [notes, setNotes] = useState('');
   const [diagnosis, setDiagnosis] = useState('');
+  const [admittingDiagnosis, setAdmittingDiagnosis] = useState('');
+  const [treatmentPlan, setTreatmentPlan] = useState('');
+  const [progressNotes, setProgressNotes] = useState('');
+  const [nextConsultationDate, setNextConsultationDate] = useState('');
   const [chiefComplaint, setChiefComplaint] = useState('');
-  const [hpi, setHpi] = useState('');
-  const [symptoms, setSymptoms] = useState('');
-  const [findings, setFindings] = useState('');
-  const [vitals, setVitals] = useState({ bp: '', hr: '', temp: '' });
-  const [assessment, setAssessment] = useState('');
-  const [followUpDate, setFollowUpDate] = useState('');
+  const [vitals, setVitals] = useState({
+    bp: '',
+    rr: '',
+    wt: '',
+    pr: '',
+    hr: '',
+    temp: '',
+    ht: '',
+    o2_sat: '',
+  });
   const [sessionStatus, setSessionStatus] = useState('not_started');
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
@@ -87,7 +130,7 @@ export default function Consultations() {
   const [showPrescriptionForm, setShowPrescriptionForm] = useState(false);
 
   // Handover dialog
-  const [actionDialog, setActionDialog] = useState<'outpatient' | 'admission' | 'session' | null>(null);
+  const [actionDialog, setActionDialog] = useState<'outpatient' | 'admission' | 'session' | 'inpatient' | null>(null);
   const [pendingSubmitAction, setPendingSubmitAction] = useState<string | null>(null);
 
   useEffect(() => {
@@ -152,16 +195,29 @@ export default function Consultations() {
   async function openConsultationSession(consultation: Consultation) {
     setSelectedRecord(consultation);
     setNotes(consultation.doctor_notes || '');
-    setDiagnosis(consultation.diagnosis || '');
-    setChiefComplaint(consultation.chief_complaint || '');
-    setHpi(consultation.hpi || '');
-    setSymptoms(consultation.symptoms || '');
-    setFindings(consultation.findings || '');
-    setVitals(consultation.vital_signs || { bp: '', hr: '', temp: '' });
-    setAssessment(consultation.assessment || '');
-    setFollowUpDate(
-      consultation.follow_up_date ? consultation.follow_up_date.split('T')[0] : ''
+    setDiagnosis(consultation.diagnosis || consultation.admitting_diagnosis || '');
+    setAdmittingDiagnosis(
+      consultation.admitting_diagnosis ||
+      consultation.admission?.diagnosis ||
+      consultation.prior_opd_consultation?.diagnosis ||
+      consultation.diagnosis ||
+      ''
     );
+    setTreatmentPlan(consultation.treatment_plan || consultation.admission?.treatment_plan || '');
+    setProgressNotes(consultation.progress_notes || consultation.admission?.progress_notes || '');
+    setNextConsultationDate(consultation.next_consultation_date ? new Date(consultation.next_consultation_date).toISOString().split('T')[0] : '');
+    setChiefComplaint(consultation.chief_complaint || '');
+    const v = consultation.vital_signs || {};
+    setVitals({
+      bp: v.bp || '',
+      rr: v.rr || '',
+      wt: v.wt || '',
+      pr: v.pr || v.hr || '',
+      hr: v.hr || v.pr || '',
+      temp: v.temp || '',
+      ht: v.ht || '',
+      o2_sat: v.o2_sat || '',
+    });
     setPrescriptionItems([]);
     setNewMedication({
       medication_name: '',
@@ -235,11 +291,20 @@ export default function Consultations() {
       setError('Please fill in medication name and dosage.');
       return;
     }
+    const val = newMedication.dosage.trim();
+    const unit = newMedication.dosage_unit;
+    const formattedDosage =
+      unit &&
+      unit !== 'custom' &&
+      !new RegExp(`\\b${unit}\\b`, 'i').test(val)
+        ? `${val} ${unit}`
+        : val;
+
     setPrescriptionItems([
       ...prescriptionItems,
       {
         ...newMedication,
-        dosage: `${newMedication.dosage} ${newMedication.dosage_unit}`,
+        dosage: formattedDosage,
         id: Date.now(),
       },
     ]);
@@ -264,8 +329,8 @@ export default function Consultations() {
 
   // --- FLOW ACTIONS ---
   async function completeOutpatientConsultation(handover = false) {
-    if (!diagnosis.trim() || !notes.trim()) {
-      setError('Please enter diagnosis and notes.');
+    if (!diagnosis.trim()) {
+      setError('Please enter diagnosis.');
       return;
     }
     setError('');
@@ -275,7 +340,7 @@ export default function Consultations() {
           consultation_id: selectedRecord!.id,
           patient_id: selectedRecord!.patient_id,
           type: 'outpatient',
-          notes,
+          notes: notes || 'Outpatient prescription',
           items: prescriptionItems.map(({ id, ...item }) => item),
         });
       }
@@ -283,14 +348,9 @@ export default function Consultations() {
         `/consultations/${selectedRecord!.id}/complete-outpatient`,
         {
           diagnosis,
-          doctor_notes: notes,
+          doctor_notes: notes || '',
           chief_complaint: chiefComplaint,
-          hpi,
-          symptoms,
-          findings,
           vital_signs: vitals,
-          assessment,
-          follow_up_date: followUpDate,
           handover,
         }
       );
@@ -308,8 +368,8 @@ export default function Consultations() {
   }
 
   async function requestAdmissionConsultation(handover = false) {
-    if (!diagnosis.trim() || !notes.trim()) {
-      setError('Please enter diagnosis and notes.');
+    if (!diagnosis.trim()) {
+      setError('Please enter diagnosis.');
       return;
     }
     setError('');
@@ -319,7 +379,7 @@ export default function Consultations() {
           consultation_id: selectedRecord!.id,
           patient_id: selectedRecord!.patient_id,
           type: 'in_hospital',
-          notes,
+          notes: notes || 'Admission prescription',
           items: prescriptionItems.map(({ id, ...item }) => item),
         });
       }
@@ -327,14 +387,9 @@ export default function Consultations() {
         `/consultations/${selectedRecord!.id}/request-admission`,
         {
           diagnosis,
-          doctor_notes: notes,
+          doctor_notes: notes || '',
           chief_complaint: chiefComplaint,
-          hpi,
-          symptoms,
-          findings,
           vital_signs: vitals,
-          assessment,
-          follow_up_date: followUpDate,
           handover,
         }
       );
@@ -347,6 +402,82 @@ export default function Consultations() {
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to request admission.');
     }
+  }
+
+  async function completeInpatientConsultation(handover = false) {
+    if (!admittingDiagnosis.trim() && !diagnosis.trim()) {
+      setError('Please provide an Admitting / Clinical Diagnosis.');
+      return;
+    }
+    setError('');
+    try {
+      if (prescriptionItems.length > 0 && !handover) {
+        await api.post('/prescriptions', {
+          consultation_id: selectedRecord!.id,
+          patient_id: selectedRecord!.patient_id,
+          type: 'in_hospital',
+          notes: notes || 'Inpatient prescription',
+          items: prescriptionItems.map(({ id, ...item }) => item)
+        });
+      }
+      await api.post(`/consultations/${selectedRecord!.id}/complete-inpatient`, {
+        admitting_diagnosis: admittingDiagnosis || diagnosis,
+        progress_notes: progressNotes,
+        treatment_plan: treatmentPlan,
+        doctor_notes: notes || '',
+        next_consultation_date: nextConsultationDate || null,
+        vital_signs: vitals,
+        chief_complaint: chiefComplaint,
+        handover
+      });
+      setSuccess('Inpatient round recorded successfully.');
+      closeModal();
+      setTimeout(() => {
+        setSuccess('');
+        fetchData();
+      }, 1500);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to complete inpatient round.');
+    }
+  }
+
+  async function requestDischargeFromSession() {
+    Alert.alert(
+      "Confirm Discharge Request",
+      "Are you sure you want to request discharge for this patient?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Request Discharge",
+          onPress: async () => {
+            try {
+              if (admittingDiagnosis || progressNotes) {
+                await api.put(`/consultations/${selectedRecord!.id}`, {
+                  admitting_diagnosis: admittingDiagnosis,
+                  progress_notes: progressNotes,
+                  treatment_plan: treatmentPlan
+                });
+              }
+              const admissionId = selectedRecord!.admission_id || selectedRecord!.admission?.id;
+              if (admissionId) {
+                await api.post(`/admissions/${admissionId}/request-discharge`, {
+                  discharge_notes: progressNotes || notes || 'Doctor requested discharge via rounds'
+                });
+              }
+              await api.put(`/consultations/${selectedRecord!.id}`, { status: 'completed' });
+              setSuccess('Discharge requested and session closed.');
+              closeModal();
+              setTimeout(() => {
+                setSuccess('');
+                fetchData();
+              }, 1500);
+            } catch (err: any) {
+              setError(err.response?.data?.message || 'Failed to request discharge.');
+            }
+          }
+        }
+      ]
+    );
   }
 
   const handleActionSelection = async (
@@ -363,6 +494,8 @@ export default function Consultations() {
         await completeOutpatientConsultation(true);
       } else if (type === 'admission') {
         await requestAdmissionConsultation(true);
+      } else if (type === 'inpatient') {
+        await completeInpatientConsultation(true);
       }
     }
   };
@@ -373,6 +506,10 @@ export default function Consultations() {
       setSelectedRecord(null);
       setShowPrescriptionForm(false);
       setPrescriptionItems([]);
+      setAdmittingDiagnosis('');
+      setTreatmentPlan('');
+      setProgressNotes('');
+      setNextConsultationDate('');
       setError('');
       setSuccess('');
     }, 200);
@@ -388,8 +525,106 @@ export default function Consultations() {
   // ============================================================
   // MODAL CONTENT
   // ============================================================
+  function renderVitalsInputs() {
+    return (
+      <>
+        <Text style={styles.label}>Vital Signs (V/S)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b', marginBottom: 4 }}>BP (mmHg)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 150/100"
+              value={vitals.bp}
+              onChangeText={(val) => {
+                let v = val;
+                if (v.length === 3 && /^\d{3}$/.test(v) && (vitals.bp || '').length < 3) {
+                  v += '/';
+                }
+                setVitals({ ...vitals, bp: v });
+              }}
+              editable={sessionStatus !== 'completed'}
+            />
+          </View>
+          <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b', marginBottom: 4 }}>RR (breaths/min)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 20"
+              keyboardType="numeric"
+              value={vitals.rr}
+              onChangeText={(v) => setVitals({ ...vitals, rr: v })}
+              editable={sessionStatus !== 'completed'}
+            />
+          </View>
+          <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b', marginBottom: 4 }}>WT (kg)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 71"
+              keyboardType="numeric"
+              value={vitals.wt}
+              onChangeText={(v) => setVitals({ ...vitals, wt: v })}
+              editable={sessionStatus !== 'completed'}
+            />
+          </View>
+          <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b', marginBottom: 4 }}>PR (bpm)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 80"
+              keyboardType="numeric"
+              value={vitals.pr || vitals.hr}
+              onChangeText={(v) => setVitals({ ...vitals, pr: v, hr: v })}
+              editable={sessionStatus !== 'completed'}
+            />
+          </View>
+          <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b', marginBottom: 4 }}>T (°C)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 36"
+              keyboardType="numeric"
+              value={vitals.temp}
+              onChangeText={(v) => setVitals({ ...vitals, temp: v })}
+              editable={sessionStatus !== 'completed'}
+            />
+          </View>
+          <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b', marginBottom: 4 }}>HT (cm)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 158"
+              keyboardType="numeric"
+              value={vitals.ht}
+              onChangeText={(v) => setVitals({ ...vitals, ht: v })}
+              editable={sessionStatus !== 'completed'}
+            />
+          </View>
+          <View style={{ flexBasis: '48%', flexGrow: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#64748b', marginBottom: 4 }}>O2 SAT (%)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 98"
+              keyboardType="numeric"
+              value={vitals.o2_sat}
+              onChangeText={(v) => setVitals({ ...vitals, o2_sat: v })}
+              editable={sessionStatus !== 'completed'}
+            />
+          </View>
+        </View>
+      </>
+    );
+  }
+
   function renderConsultationModal() {
     if (!selectedRecord) return null;
+
+    const isAdmitted = Boolean(selectedRecord.admission_id || selectedRecord.admission || selectedRecord.consultation_type?.startsWith('inpatient'));
+    const isDirectAdmissionInitial = selectedRecord.consultation_type === 'inpatient_initial';
+    const isInpatientWardFollowup = isAdmitted && !isDirectAdmissionInitial;
+    const priorOpd = selectedRecord.prior_opd_consultation;
+    const roomInfo = selectedRecord.room || selectedRecord.admission?.room;
 
     return (
       <Modal
@@ -434,6 +669,23 @@ export default function Consultations() {
                     👤 {selectedRecord.patient?.first_name}{' '}
                     {selectedRecord.patient?.last_name}
                   </Text>
+                  <View style={{ flexDirection: 'row', gap: 6, marginVertical: 4, flexWrap: 'wrap' }}>
+                    {isDirectAdmissionInitial && (
+                      <View style={{ backgroundColor: '#eff6ff', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#1d4ed8' }}>DIRECT INPATIENT INTAKE</Text>
+                      </View>
+                    )}
+                    {isInpatientWardFollowup && (
+                      <View style={{ backgroundColor: '#ecfdf5', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#047857' }}>INPATIENT WARD ROUND</Text>
+                      </View>
+                    )}
+                    {!isAdmitted && (
+                      <View style={{ backgroundColor: '#f1f5f9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>OPD CONSULTATION</Text>
+                      </View>
+                    )}
+                  </View>
                   <Text style={styles.modalMeta}>
                     Created:{' '}
                     {new Date(
@@ -442,9 +694,9 @@ export default function Consultations() {
                         ''
                     ).toLocaleDateString()}
                   </Text>
-                  {selectedRecord.room?.room_number ? (
-                    <Text style={styles.modalMeta}>
-                      Room: {selectedRecord.room.room_number}
+                  {roomInfo?.room_number ? (
+                    <Text style={[styles.modalMeta, { color: '#0284c7', fontWeight: '600' }]}>
+                      🛏 Room: {roomInfo.room_number} {roomInfo.room_type ? `(${roomInfo.room_type})` : ''}
                     </Text>
                   ) : null}
                 </View>
@@ -483,168 +735,299 @@ export default function Consultations() {
 
             {sessionStatus !== 'not_started' ? (
               <>
-                {/* Clinical Evaluation */}
-                <View style={styles.modalCard}>
-                  <Text style={styles.sectionTitle}>
-                    📄 Clinical Evaluation
-                  </Text>
-
-                  {/* Triage notes */}
-                  {selectedRecord.notes ? (
-                    <View style={styles.triageBox}>
-                      <Text style={styles.triageLabel}>
-                        Triage / Initial Notes
+                {/* TRANSFERRED RECORD CARD FROM OPD (For Inpatient Followup) */}
+                {isInpatientWardFollowup && priorOpd && (
+                  <View style={[styles.modalCard, { backgroundColor: '#f0f9ff', borderColor: '#bae6fd', borderWidth: 1 }]}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#0369a1', textTransform: 'uppercase', marginBottom: 4 }}>
+                      📋 Transferred Record from OPD
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#334155', marginBottom: 2 }}>
+                      Doctor: <Text style={{ fontWeight: '700' }}>Dr. {priorOpd.doctor?.first_name} {priorOpd.doctor?.last_name}</Text> ({priorOpd.doctor?.department || 'OPD'})
+                    </Text>
+                    <Text style={{ fontSize: 11, color: '#64748b', marginBottom: 6 }}>
+                      Date: {new Date(priorOpd.created_at || '').toLocaleDateString()}
+                    </Text>
+                    <View style={{ borderTopWidth: 1, borderTopColor: '#e0f2fe', paddingTop: 6, gap: 4 }}>
+                      <Text style={{ fontSize: 12, color: '#475569' }}>
+                        Chief Complaint: <Text style={{ fontWeight: '600', color: '#0f172a' }}>{priorOpd.chief_complaint || '—'}</Text>
                       </Text>
-                      <Text style={styles.triageText}>
-                        {selectedRecord.notes}
+                      <Text style={{ fontSize: 12, color: '#475569' }}>
+                        OPD Diagnosis: <Text style={{ fontWeight: '600', color: '#0284c7' }}>{priorOpd.diagnosis || '—'}</Text>
+                      </Text>
+                      {priorOpd.vital_signs && (
+                        <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                          Baseline V/S: {[
+                            priorOpd.vital_signs.bp && `BP: ${priorOpd.vital_signs.bp}`,
+                            priorOpd.vital_signs.pr && `PR: ${priorOpd.vital_signs.pr}bpm`,
+                            priorOpd.vital_signs.temp && `T: ${priorOpd.vital_signs.temp}°C`,
+                            priorOpd.vital_signs.rr && `RR: ${priorOpd.vital_signs.rr}`,
+                            priorOpd.vital_signs.wt && `WT: ${priorOpd.vital_signs.wt}kg`
+                          ].filter(Boolean).join(' | ')}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                )}
+
+                {/* CASE 1: INPATIENT WARD FOLLOW-UP / ROUNDS */}
+                {isInpatientWardFollowup && (
+                  <View style={styles.modalCard}>
+                    <Text style={styles.sectionTitle}>🏥 Ward Round Evaluation</Text>
+
+                    {/* Admitting Diagnosis */}
+                    <Text style={styles.label}>Admitting Diagnosis *</Text>
+                    <TextInput
+                      style={[styles.input, { borderColor: '#3b82f6', backgroundColor: '#eff6ff' }]}
+                      value={admittingDiagnosis}
+                      onChangeText={setAdmittingDiagnosis}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="e.g. Acute Appendicitis with localized peritonitis"
+                    />
+
+                    {/* Daily Progress Notes */}
+                    <Text style={styles.label}>Daily Progress Notes (Ward Round Findings)</Text>
+                    <TextInput
+                      style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]}
+                      value={progressNotes}
+                      onChangeText={setProgressNotes}
+                      multiline
+                      numberOfLines={4}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="Subjective complaints, objective round findings, patient clinical progression..."
+                    />
+
+                    {/* Treatment Plan */}
+                    <Text style={styles.label}>Inpatient Treatment Plan</Text>
+                    <TextInput
+                      style={[styles.input, { minHeight: 70, textAlignVertical: 'top' }]}
+                      value={treatmentPlan}
+                      onChangeText={setTreatmentPlan}
+                      multiline
+                      numberOfLines={3}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="Diagnostic workups, medications, therapeutic orders, planned procedures..."
+                    />
+
+                    {/* Doctor Notes / Directives */}
+                    <Text style={styles.label}>Clinical Directives / Ward Orders</Text>
+                    <TextInput
+                      style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]}
+                      value={notes}
+                      onChangeText={setNotes}
+                      multiline
+                      numberOfLines={3}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="Nursing directives, diet instructions, fluid monitoring..."
+                    />
+
+                    {/* Date of Next Consultation */}
+                    <Text style={styles.label}>Date of Next Ward Consultation (Round)</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={nextConsultationDate}
+                      onChangeText={setNextConsultationDate}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="YYYY-MM-DD (e.g. 2026-11-26)"
+                    />
+                    <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                      Setting this date will automatically schedule the patient's next inpatient round.
+                    </Text>
+                  </View>
+                )}
+
+                {/* CASE 2: DIRECT ADMISSION INITIAL INTAKE */}
+                {isDirectAdmissionInitial && (
+                  <View style={styles.modalCard}>
+                    <View style={{ backgroundColor: '#eff6ff', padding: 10, borderRadius: 8, marginBottom: 14 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#1e40af' }}>
+                        Direct Inpatient Intake Session
+                      </Text>
+                      <Text style={{ fontSize: 11, color: '#3b82f6' }}>
+                        Patient was admitted directly to room without prior OPD check-up. Record initial assessment below.
                       </Text>
                     </View>
-                  ) : null}
 
-                  {/* Chief Complaint + Symptoms */}
-                  <Text style={styles.label}>Chief Complaint</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={chiefComplaint}
-                    onChangeText={setChiefComplaint}
-                    editable={sessionStatus !== 'completed'}
-                    placeholder="e.g. Chest pain"
-                  />
+                    {/* Vital signs */}
+                    {renderVitalsInputs()}
 
-                  <Text style={styles.label}>Symptoms</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={symptoms}
-                    onChangeText={setSymptoms}
-                    editable={sessionStatus !== 'completed'}
-                    placeholder="e.g. Fever, cough"
-                  />
-
-                  <Text style={styles.label}>Primary Diagnosis *</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={diagnosis}
-                    onChangeText={setDiagnosis}
-                    editable={sessionStatus !== 'completed'}
-                    placeholder="Enter official diagnosis..."
-                  />
-
-                  {/* Vitals */}
-                  <Text style={styles.label}>Vital Signs</Text>
-                  <View style={styles.vitalsRow}>
+                    {/* Chief Complaint */}
+                    <Text style={styles.label}>Chief Complaint</Text>
                     <TextInput
-                      style={[styles.input, styles.vitalInput]}
-                      placeholder="BP (120/80)"
-                      value={vitals.bp}
-                      onChangeText={(val) => {
-                        let v = val;
-                        if (
-                          v.length === 3 &&
-                          /^\d{3}$/.test(v) &&
-                          (vitals.bp || '').length < 3
-                        ) {
-                          v += '/';
-                        }
-                        setVitals({ ...vitals, bp: v });
-                      }}
+                      style={styles.input}
+                      value={chiefComplaint}
+                      onChangeText={setChiefComplaint}
                       editable={sessionStatus !== 'completed'}
+                      placeholder="e.g. High fever and abdominal pain"
                     />
+
+                    {/* Initial / Admitting Diagnosis */}
+                    <Text style={styles.label}>Initial / Admitting Diagnosis *</Text>
                     <TextInput
-                      style={[styles.input, styles.vitalInput]}
-                      placeholder="HR (bpm)"
-                      keyboardType="numeric"
-                      value={vitals.hr}
-                      onChangeText={(v) => setVitals({ ...vitals, hr: v })}
+                      style={[styles.input, { borderColor: '#3b82f6', backgroundColor: '#eff6ff' }]}
+                      value={admittingDiagnosis || diagnosis}
+                      onChangeText={(v) => { setAdmittingDiagnosis(v); setDiagnosis(v); }}
                       editable={sessionStatus !== 'completed'}
+                      placeholder="Initial clinical diagnosis upon admission"
                     />
+
+                    {/* Clinical Directives */}
+                    <Text style={styles.label}>Clinical Directives / Orders</Text>
                     <TextInput
-                      style={[styles.input, styles.vitalInput]}
-                      placeholder="Temp (°C)"
-                      keyboardType="numeric"
-                      value={vitals.temp}
-                      onChangeText={(v) => setVitals({ ...vitals, temp: v })}
+                      style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]}
+                      value={notes}
+                      onChangeText={setNotes}
+                      multiline
+                      numberOfLines={3}
                       editable={sessionStatus !== 'completed'}
+                      placeholder="Initial admission orders..."
+                    />
+
+                    {/* Next Consultation Date */}
+                    <Text style={styles.label}>Date of Next Consultation (Round)</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={nextConsultationDate}
+                      onChangeText={setNextConsultationDate}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="YYYY-MM-DD"
                     />
                   </View>
+                )}
 
-                  <Text style={styles.label}>History of Present Illness</Text>
-                  <TextInput
-                    style={[styles.input, styles.textArea]}
-                    value={hpi}
-                    onChangeText={setHpi}
-                    editable={sessionStatus !== 'completed'}
-                    multiline
-                  />
+                {/* CASE 3: OPD CONSULTATION */}
+                {!isAdmitted && (
+                  <View style={styles.modalCard}>
+                    <Text style={styles.sectionTitle}>
+                      📄 Outpatient Clinical Evaluation
+                    </Text>
 
-                  <Text style={styles.label}>Clinical Findings</Text>
-                  <TextInput
-                    style={[styles.input, styles.textArea]}
-                    value={findings}
-                    onChangeText={setFindings}
-                    editable={sessionStatus !== 'completed'}
-                    multiline
-                  />
+                    {/* Triage notes */}
+                    {selectedRecord.notes ? (
+                      <View style={styles.triageBox}>
+                        <Text style={styles.triageLabel}>
+                          Triage / Initial Notes
+                        </Text>
+                        <Text style={styles.triageText}>
+                          {selectedRecord.notes}
+                        </Text>
+                      </View>
+                    ) : null}
 
-                  <Text style={styles.label}>Assessment</Text>
-                  <TextInput
-                    style={[styles.input, styles.textArea]}
-                    value={assessment}
-                    onChangeText={setAssessment}
-                    editable={sessionStatus !== 'completed'}
-                    multiline
-                  />
+                    {/* 1. Vital Signs */}
+                    {renderVitalsInputs()}
 
-                  <Text style={styles.label}>Follow-up Date</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={followUpDate}
-                    onChangeText={setFollowUpDate}
-                    editable={sessionStatus !== 'completed'}
-                    placeholder="YYYY-MM-DD"
-                  />
+                    {/* 2. Chief Complaint */}
+                    <Text style={styles.label}>Chief Complaint</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={chiefComplaint}
+                      onChangeText={setChiefComplaint}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="e.g. Headache"
+                    />
 
-                  <Text style={styles.label}>General Clinical Notes *</Text>
-                  <TextInput
-                    style={[styles.input, styles.textArea, { minHeight: 140 }]}
-                    value={notes}
-                    onChangeText={setNotes}
-                    editable={sessionStatus !== 'completed'}
-                    multiline
-                    placeholder="Detailed clinical notes..."
-                  />
-                </View>
+                    {/* 3. Primary Diagnosis */}
+                    <Text style={styles.label}>Primary Diagnosis *</Text>
+                    <TextInput
+                      style={[styles.input, { borderColor: '#3b82f6', backgroundColor: '#eff6ff' }]}
+                      value={diagnosis}
+                      onChangeText={setDiagnosis}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="e.g. Hypertension Stage 2"
+                    />
+
+                    {/* Clinical Notes */}
+                    <Text style={styles.label}>Doctor Notes</Text>
+                    <TextInput
+                      style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]}
+                      value={notes}
+                      onChangeText={setNotes}
+                      multiline
+                      numberOfLines={3}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="Additional clinical observations..."
+                    />
+                  </View>
+                )}
 
                 {/* Next steps */}
                 {sessionStatus === 'in_session' && !showPrescriptionForm && (
                   <View style={styles.modalCard}>
-                    <Text style={styles.sectionTitle}>Next Steps</Text>
+                    <Text style={styles.sectionTitle}>
+                      {isAdmitted ? 'Inpatient Consultation Actions' : 'Next Steps'}
+                    </Text>
 
-                    <TouchableOpacity
-                      style={[styles.primaryBtn, styles.greenBtn]}
-                      onPress={() => setActionDialog('outpatient')}
-                    >
-                      <Text style={styles.primaryBtnText}>
-                        💊 Complete & Prescribe
-                      </Text>
-                    </TouchableOpacity>
+                    {!isAdmitted ? (
+                      <>
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, styles.greenBtn]}
+                          onPress={() => setActionDialog('outpatient')}
+                        >
+                          <Text style={styles.primaryBtnText}>
+                            💊 Complete & Prescribe
+                          </Text>
+                        </TouchableOpacity>
 
-                    <TouchableOpacity
-                      style={[styles.primaryBtn, styles.blueBtn]}
-                      onPress={() => setActionDialog('admission')}
-                    >
-                      <Text style={styles.primaryBtnText}>
-                        🛏 Request Admission
-                      </Text>
-                    </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, styles.blueBtn]}
+                          onPress={() => setActionDialog('admission')}
+                        >
+                          <Text style={styles.primaryBtnText}>
+                            🛏 Request Admission
+                          </Text>
+                        </TouchableOpacity>
 
-                    <TouchableOpacity
-                      style={[styles.primaryBtn, styles.amberBtn]}
-                      onPress={() => completeOutpatientConsultation(false)}
-                    >
-                      <Text style={styles.primaryBtnText}>
-                        ✓ Complete Session
-                      </Text>
-                    </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, styles.amberBtn]}
+                          onPress={() => completeOutpatientConsultation(false)}
+                        >
+                          <Text style={styles.primaryBtnText}>
+                            ✓ Complete Session
+                          </Text>
+                        </TouchableOpacity>
+                      </>
+                    ) : (
+                      <>
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, styles.greenBtn]}
+                          onPress={() => completeInpatientConsultation(false)}
+                        >
+                          <Text style={styles.primaryBtnText}>
+                            ✓ {nextConsultationDate ? 'Save Round & Schedule Next' : 'Save Inpatient Round'}
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, styles.blueBtn]}
+                          onPress={() => {
+                            setPendingSubmitAction('inpatient');
+                            setShowPrescriptionForm(true);
+                          }}
+                        >
+                          <Text style={styles.primaryBtnText}>
+                            💊 Prescribe In-Hospital Meds
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, { backgroundColor: '#8b5cf6' }]}
+                          onPress={() => completeInpatientConsultation(true)}
+                        >
+                          <Text style={styles.primaryBtnText}>
+                            📤 Handover Orders
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, styles.amberBtn]}
+                          onPress={requestDischargeFromSession}
+                        >
+                          <Text style={styles.primaryBtnText}>
+                            🚪 Request Discharge
+                          </Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
                   </View>
                 )}
 
@@ -855,6 +1238,8 @@ export default function Consultations() {
                 completeOutpatientConsultation(false);
               else if (pendingSubmitAction === 'admission')
                 requestAdmissionConsultation(false);
+              else if (pendingSubmitAction === 'inpatient')
+                completeInpatientConsultation(false);
             }}
           >
             <Text style={styles.primaryBtnText}>✓ Complete Session</Text>
@@ -924,13 +1309,14 @@ export default function Consultations() {
             horizontal
             showsHorizontalScrollIndicator
           >
-            <View style={{ minWidth: isTablet ? '100%' : 620 }}>
+            <View style={{ minWidth: isTablet ? '100%' : 700 }}>
               {/* Header row */}
               <View style={styles.tableHeader}>
-                <Text style={[styles.th, { width: 180 }]}>Patient</Text>
-                <Text style={[styles.th, { width: 100 }]}>Time</Text>
-                <Text style={[styles.th, { width: 140 }]}>Status</Text>
-                <Text style={[styles.th, { width: 160 }]}>Actions</Text>
+                <Text style={[styles.th, { width: 170 }]}>Patient</Text>
+                <Text style={[styles.th, { width: 130 }]}>Type / Room</Text>
+                <Text style={[styles.th, { width: 90 }]}>Time</Text>
+                <Text style={[styles.th, { width: 110 }]}>Status</Text>
+                <Text style={[styles.th, { width: 140 }]}>Actions</Text>
               </View>
 
               {/* Rows */}
@@ -940,6 +1326,10 @@ export default function Consultations() {
                   status === 'completed' || status === 'admitted'
                     ? a.updated_at
                     : a.created_at;
+                const isItemAdmitted = Boolean(a.admission_id || a.admission || a.consultation_type?.startsWith('inpatient'));
+                const isInitial = a.consultation_type === 'inpatient_initial';
+                const roomNum = a.admission?.room?.room_number || a.room?.room_number;
+
                 return (
                   <View
                     key={a.id}
@@ -949,13 +1339,31 @@ export default function Consultations() {
                     ]}
                   >
                     <Text
-                      style={[styles.td, { width: 180, fontWeight: '600' }]}
+                      style={[styles.td, { width: 170, fontWeight: '600' }]}
                       numberOfLines={1}
                     >
                       {a.patient?.first_name} {a.patient?.last_name}
                     </Text>
+                    <View style={{ width: 130 }}>
+                      {isItemAdmitted ? (
+                        <View>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: isInitial ? '#1d4ed8' : '#047857' }}>
+                            {isInitial ? 'Inpatient Initial' : 'Ward Round'}
+                          </Text>
+                          {roomNum ? (
+                            <Text style={{ fontSize: 11, color: '#64748b' }}>
+                              🛏 Room {roomNum}
+                            </Text>
+                          ) : null}
+                        </View>
+                      ) : (
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>
+                          OPD
+                        </Text>
+                      )}
+                    </View>
                     <Text
-                      style={[styles.td, { width: 100, color: '#64748b' }]}
+                      style={[styles.td, { width: 90, color: '#64748b' }]}
                       numberOfLines={1}
                     >
                       {dateVal
@@ -965,7 +1373,7 @@ export default function Consultations() {
                           })
                         : '—'}
                     </Text>
-                    <View style={{ width: 140 }}>
+                    <View style={{ width: 110 }}>
                       <View
                         style={[
                           styles.badge,
@@ -990,7 +1398,7 @@ export default function Consultations() {
                       </View>
                     </View>
                     <TouchableOpacity
-                      style={[styles.openBtn, { width: 160 }]}
+                      style={[styles.openBtn, { width: 140 }]}
                       onPress={() => openConsultationSession(a)}
                     >
                       <Text style={styles.openBtnText}>🩺 Open Form</Text>

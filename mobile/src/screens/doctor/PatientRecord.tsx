@@ -130,7 +130,7 @@ export default function PatientRecord() {
               </Text>
               <Text style={styles.patientMeta} numberOfLines={2}>
                 ID: {patient.id} • {patient.age ? `${patient.age} yrs` : patient.date_of_birth}{' '}
-                • {patient.gender} • {patient.blood_type || 'Unknown Blood Type'}
+                • {patient.gender}
               </Text>
             </View>
           </View>
@@ -261,17 +261,8 @@ function TabInformation({ patient, isTablet }: any) {
       value: patient.civil_status || '—',
       capitalize: true,
     },
-    { label: 'Blood Type', value: patient.blood_type || '—' },
     { label: 'Contact Number', value: patient.contact_number || '—' },
     { label: 'Email', value: patient.user?.email || 'No online account' },
-    {
-      label: 'Emergency Contact Name',
-      value: patient.emergency_contact_name || '—',
-    },
-    {
-      label: 'Emergency Contact Number',
-      value: patient.emergency_contact_number || '—',
-    },
   ];
 
   return (
@@ -298,12 +289,6 @@ function TabInformation({ patient, isTablet }: any) {
         <View style={[styles.infoGroup, styles.infoGroupFull]}>
           <Text style={styles.infoLabel}>Address</Text>
           <Text style={styles.infoValue}>{patient.address || '—'}</Text>
-        </View>
-        <View style={[styles.infoGroup, styles.infoGroupFull]}>
-          <Text style={styles.infoLabel}>Allergies</Text>
-          <Text style={[styles.infoValue, { color: '#dc2626' }]}>
-            {patient.allergies || 'None recorded'}
-          </Text>
         </View>
       </View>
     </View>

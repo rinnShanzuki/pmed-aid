@@ -22,13 +22,6 @@ async function seedTestAccounts() {
         role: 'info_desk'
       },
       {
-        email: 'fajuziajesssan@gmail.com',
-        password: 'YRU8HA_E13A22A',
-        first_name: 'Info',
-        last_name: 'Desk',
-        role: 'info_desk'
-      },
-      {
         email: 'doctor@hospital.local',
         password: 'doctor123',
         first_name: 'Dr. Ruiz',
@@ -43,17 +36,10 @@ async function seedTestAccounts() {
         role: 'nurse'
       },
       {
-        email: 'patient@hospital.local',
+        email: 'patient@test.com',
         password: 'patient123',
         first_name: 'John',
         last_name: 'Doe',
-        role: 'patient'
-      },
-      {
-        email: 'patient@test.com',
-        password: 'patient123',
-        first_name: 'Jane',
-        last_name: 'Smith',
         role: 'patient'
       }
     ];
@@ -87,10 +73,7 @@ async function seedTestAccounts() {
     console.log('💉 NURSE:');
     console.log('   Email: nurse@hospital.local');
     console.log('   Password: nurse123\n');
-    console.log('👤 PATIENT 1:');
-    console.log('   Email: patient@hospital.local');
-    console.log('   Password: patient123\n');
-    console.log('👤 PATIENT 2:');
+    console.log('👤 PATIENT:');
     console.log('   Email: patient@test.com');
     console.log('   Password: patient123\n');
     console.log('='.repeat(60));

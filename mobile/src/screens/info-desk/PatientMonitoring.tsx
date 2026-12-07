@@ -284,7 +284,7 @@ export default function PatientMonitoring() {
             <View style={styles.tableWrapper}>
               <View style={styles.tableHeader}>
                 <Text style={[styles.th, { width: COL_WIDTH }]}>PATIENT</Text>
-                <Text style={[styles.th, { width: COL_WIDTH }]}>ROOM</Text>
+                {activeTab !== 'outpatient' && <Text style={[styles.th, { width: COL_WIDTH }]}>ROOM</Text>}
                 <Text style={[styles.th, { width: COL_WIDTH }]}>MEDICATION</Text>
                 <Text style={[styles.th, { width: COL_WIDTH }]}>SCHEDULED</Text>
                 <Text style={[styles.th, { width: COL_WIDTH }]}>NURSE</Text>
@@ -298,7 +298,7 @@ export default function PatientMonitoring() {
                 filteredPending.map((row, idx) => (
                   <View key={idx} style={styles.tableRow}>
                     <Text style={[styles.td, { width: COL_WIDTH }]} numberOfLines={2}>{row.patientName}</Text>
-                    <Text style={[styles.td, { width: COL_WIDTH }]}>{row.roomNumber}</Text>
+                    {activeTab !== 'outpatient' && <Text style={[styles.td, { width: COL_WIDTH }]}>{row.roomNumber}</Text>}
                     <Text style={[styles.td, { width: COL_WIDTH }]} numberOfLines={2}>{row.medicationName}</Text>
                     <Text style={[styles.td, { width: COL_WIDTH }]}>{formatTime(row.scheduledTime)}</Text>
                     <Text style={[styles.td, { width: COL_WIDTH }]} numberOfLines={1}>{row.assignedNurse}</Text>
@@ -349,7 +349,7 @@ export default function PatientMonitoring() {
             <View style={styles.tableWrapper}>
               <View style={[styles.tableHeader, { backgroundColor: '#fee2e2' }]}>
                 <Text style={[styles.th, { width: COL_WIDTH, color: '#991b1b' }]}>PATIENT</Text>
-                <Text style={[styles.th, { width: COL_WIDTH, color: '#991b1b' }]}>ROOM</Text>
+                {overdueTab !== 'outpatient' && <Text style={[styles.th, { width: COL_WIDTH, color: '#991b1b' }]}>ROOM</Text>}
                 <Text style={[styles.th, { width: COL_WIDTH, color: '#991b1b' }]}>MEDICATION</Text>
                 <Text style={[styles.th, { width: COL_WIDTH, color: '#991b1b' }]}>SCHEDULED</Text>
                 <Text style={[styles.th, { width: COL_WIDTH, color: '#991b1b' }]}>OVERDUE</Text>
@@ -363,7 +363,7 @@ export default function PatientMonitoring() {
                 filteredOverdue.map((row, idx) => (
                   <View key={idx} style={[styles.tableRow, { backgroundColor: '#fef2f2' }]}>
                     <Text style={[styles.td, { width: COL_WIDTH, color: '#991b1b', fontWeight: '600' }]} numberOfLines={2}>{row.patientName}</Text>
-                    <Text style={[styles.td, { width: COL_WIDTH }]}>{row.roomNumber}</Text>
+                    {overdueTab !== 'outpatient' && <Text style={[styles.td, { width: COL_WIDTH }]}>{row.roomNumber}</Text>}
                     <Text style={[styles.td, { width: COL_WIDTH }]} numberOfLines={2}>{row.medicationName}</Text>
                     <Text style={[styles.td, { width: COL_WIDTH, color: '#dc2626', fontWeight: '600' }]}>{formatTime(row.scheduledTime)}</Text>
                     <Text style={[styles.td, { width: COL_WIDTH, color: '#dc2626', fontWeight: '600' }]}>{row.minutesOverdue}m</Text>

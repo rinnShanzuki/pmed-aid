@@ -1,10 +1,10 @@
 const { sequelize, Admission, MedicationSchedule, Prescription, PrescriptionItem, Patient, Room, User } = require('../models');
 const { Op, fn, col, literal } = require('sequelize');
+const { getManilaDayBounds } = require('../utils/timezone');
 
 exports.overview = async (req, res, next) => {
   try {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+    const { start: today, end: tomorrow } = getManilaDayBounds(new Date(), 0);
 
     const admWhere = { status: 'admitted' };
     if (req.user.role === 'nurse') admWhere.assigned_nurse_id = req.user.id;
@@ -64,7 +64,8 @@ exports.overview = async (req, res, next) => {
         active_prescriptions: activePrescriptions,
         today: {
           total_doses: Object.values(statsMap).reduce((a, b) => a + b, 0),
-          completed: statsMap.completed || 0,
+          completed: (statsMap.completed || 0) + (statsMap.administered || 0),
+          administered: statsMap.administered || 0,
           pending: statsMap.pending || 0,
           missed: statsMap.missed || 0,
           skipped: statsMap.skipped || 0,
@@ -77,8 +78,7 @@ exports.overview = async (req, res, next) => {
 
 exports.medicationStatus = async (req, res, next) => {
   try {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+    const { start: today, end: tomorrow } = getManilaDayBounds(new Date(), 0);
 
     let scheduleInclude = [];
     if (req.user.role === 'nurse') {

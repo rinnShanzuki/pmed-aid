@@ -4,6 +4,7 @@ import api from '../../services/api';
 import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
 import { Search, Plus, X, ClipboardList, CheckCircle } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { validatePersonName, validateDateOfBirth, validatePhoneNumber } from '../../utils/validation';
 
 const sectionLabel = { fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 16 };
 const lbl = { display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--label-color, #334155)', marginBottom: 8 };
@@ -115,10 +116,12 @@ export default function OpdManagement() {
 
     on('consultation:created', handleCreated);
     on('consultation:updated', handleUpdated);
+    on('consultation:completed', handleUpdated);
 
     return () => {
       off('consultation:created', handleCreated);
       off('consultation:updated', handleUpdated);
+      off('consultation:completed', handleUpdated);
     };
   }, [activeTab]);
 
@@ -156,11 +159,23 @@ export default function OpdManagement() {
   }
 
   function createNewPatient() {
-    if (!patientForm.first_name.trim() || !patientForm.last_name.trim()) {
-      setError('Please enter first and last name.');
+    const errMsg =
+      validatePersonName(patientForm.first_name, 'First name') ||
+      validatePersonName(patientForm.last_name, 'Last name') ||
+      validateDateOfBirth(patientForm.date_of_birth, { required: true }) ||
+      validatePhoneNumber(patientForm.contact_number, { required: false });
+    if (errMsg) {
+      setError(errMsg);
       return;
     }
-    setSelectedPatient({ ...patientForm, isNew: true });
+    setSelectedPatient({
+      ...patientForm,
+      first_name: patientForm.first_name.trim(),
+      last_name: patientForm.last_name.trim(),
+      contact_number: (patientForm.contact_number || '').trim(),
+      address: (patientForm.address || '').trim(),
+      isNew: true
+    });
     setConsultationForm({ doctor_id: '', notes: '', chief_complaint: '' });
     setError('');
     setModal('assign-doctor');
@@ -205,7 +220,7 @@ export default function OpdManagement() {
       fetchDropdowns();
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to queue patient.');
+      setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to queue patient.');
     } finally {
       setIsSubmitting(false);
     }
@@ -217,7 +232,7 @@ export default function OpdManagement() {
     const name = `${d.first_name || ''} ${d.last_name || ''}`.toLowerCase();
 
     // Exclude inpatient ward / ER doctors
-    if (dept.includes('inpatient') || dept.includes('ward') || dept.includes('er')) return false;
+    if (dept.includes('inpatient') || dept.includes('ward') || dept.includes('er') || dept.includes('admission')) return false;
     if (email.includes('sulit') || email.includes('gonzales') || email.includes('sonio') || email.includes('tesnado')) return false;
     if (name.includes('sulit') || name.includes('gonzales') || name.includes('mizpah') || name.includes('sonio') || name.includes('tesnado')) return false;
 
@@ -427,13 +442,30 @@ export default function OpdManagement() {
                     </td>
 
                     <td>
-                      <button
-                        className="action-btn outline"
-                        style={{ fontSize: '0.8rem', padding: '4px 8px' }}
-                        onClick={() => navigate(`/info-desk/patients/${item.patient_id}`)}
-                      >
-                        View Record
-                      </button>
+                      {(() => {
+                        const rxs = [...(item.prescriptions || [])].sort((a, b) => (b.id || 0) - (a.id || 0));
+                        const latestRx = rxs[0];
+                        if (activeTab === 'outpatient' && latestRx) {
+                          return (
+                            <button
+                              className="action-btn primary"
+                              style={{ fontSize: '0.8rem', padding: '5px 10px' }}
+                              onClick={() => navigate(`/info-desk/prescriptions?tab=outpatient&viewPrescriptionId=${latestRx.id}`)}
+                            >
+                              View Prescription
+                            </button>
+                          );
+                        }
+                        return (
+                          <button
+                            className="action-btn outline"
+                            style={{ fontSize: '0.8rem', padding: '4px 8px' }}
+                            onClick={() => navigate(`/info-desk/patients/${item.patient_id}`)}
+                          >
+                            View Record
+                          </button>
+                        );
+                      })()}
                     </td>
                   </tr>
                 ))}
@@ -450,71 +482,69 @@ export default function OpdManagement() {
         )}
       </div>
 
-      {/* ── UNIFIED SEARCH / NEW PATIENT MODAL (EXACT ORIGINAL DESIGN) ── */}
+      {/* ── UNIFIED SEARCH / NEW PATIENT MODAL ── */}
       {modal === 'search-patient' && (
-        <div style={overlay} onClick={() => setModal(null)}>
-          <div style={{ ...modalBox, maxWidth: 580 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ padding: '28px 32px 24px', borderBottom: '1px solid var(--divider-color, #e2e8f0)' }}>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main, #0f172a)' }}>New Consultation</h3>
-              <p style={{ margin: 0, color: 'var(--text-muted, #64748b)', fontSize: '0.88rem' }}>Search for a patient or create a new one.</p>
+        <div className="modal-overlay" onClick={() => setModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>New Consultation</h3>
+                <p className="modal-subtitle">Search for a patient or create a new one.</p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
+                <X size={20} />
+              </button>
             </div>
-            <div style={{ padding: '24px 32px 28px' }}>
-              <div style={{ position: 'relative', marginBottom: 16 }}>
-                <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+            <div className="modal-body">
+              <div className="modal-search-input-wrap">
+                <Search size={16} className="modal-search-icon" />
                 <input
+                  className="modal-search-input"
                   placeholder="Enter patient name..."
                   value={patientSearch}
                   onChange={(e) => setPatientSearch(e.target.value)}
-                  style={{ ...inp, paddingLeft: 40, padding: '12px 14px 12px 40px' }}
                   autoFocus
                 />
               </div>
-              <div style={{ maxHeight: 340, overflow: 'auto', border: '1px solid var(--divider-color, #e2e8f0)', borderRadius: 10, background: 'var(--search-box-bg, #fff)' }}>
+              <div className="modal-search-box">
                 {filteredPatients.length > 0 &&
                   filteredPatients.map((p) => (
                     <div
                       key={p.id}
+                      className="modal-search-item"
                       onClick={() => selectSearchedPatient(p)}
-                      style={{ padding: '14px 16px', borderBottom: '1px solid var(--divider-color, #f1f5f9)', cursor: 'pointer', transition: 'background 0.15s' }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--search-item-hover, #f8fafc)')}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
-                      <div style={{ fontWeight: 600, color: 'var(--text-main, #0f172a)', fontSize: '0.95rem' }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>
                         {p.first_name} {p.last_name}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: 2 }}>{p.contact_number || 'No contact'}</div>
+                      <div style={{ fontSize: '0.8rem', opacity: 0.7, marginTop: 2 }}>{p.contact_number || 'No contact'}</div>
                     </div>
                   ))}
                 {patientSearch.trim() && filteredPatients.length === 0 && (
-                  <div style={{ padding: '20px 16px', textAlign: 'center', color: '#94a3b8', fontSize: '0.88rem' }}>
+                  <div className="modal-search-empty">
                     No matching patients found.
                   </div>
                 )}
                 {patientSearch.trim() && (
-                  <div
-                    onClick={startNewPatient}
-                    style={{ padding: '14px 16px', borderTop: '1px solid var(--divider-color, #e2e8f0)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, transition: 'background 0.15s' }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--search-item-hover, #eff6ff)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                  >
+                  <div className="modal-search-create" onClick={startNewPatient}>
                     <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(59, 130, 246, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8', flexShrink: 0 }}>
                       <Plus size={18} />
                     </div>
                     <div>
                       <div style={{ fontWeight: 600, color: '#38bdf8', fontSize: '0.95rem' }}>Create new patient</div>
-                      <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: 1 }}>Register "{patientSearch.trim()}" as a new patient</div>
+                      <div style={{ fontSize: '0.8rem', opacity: 0.72, marginTop: 1 }}>Register "{patientSearch.trim()}" as a new patient</div>
                     </div>
                   </div>
                 )}
                 {!patientSearch.trim() && filteredPatients.length === 0 && (
-                  <div style={{ padding: '32px 16px', textAlign: 'center', color: '#94a3b8', fontSize: '0.88rem' }}>
+                  <div className="modal-search-empty">
                     Start typing a name to search...
                   </div>
                 )}
               </div>
             </div>
-            <div style={{ padding: '0 32px 20px', textAlign: 'right' }}>
-              <button type="button" className="action-btn outline" onClick={() => setModal(null)}>
+            <div className="modal-footer">
+              <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>
                 Cancel
               </button>
             </div>
@@ -522,106 +552,123 @@ export default function OpdManagement() {
         </div>
       )}
 
-      {/* ── NEW PATIENT FORM MODAL (EXACT ORIGINAL DESIGN) ── */}
+      {/* ── NEW PATIENT FORM MODAL ── */}
       {modal === 'new-patient' && (
-        <div style={overlay} onClick={() => setModal(null)}>
-          <div style={{ ...modalBox, maxWidth: 580 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ padding: '28px 32px 24px', borderBottom: '1px solid var(--divider-color, #e2e8f0)' }}>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main, #0f172a)' }}>Register New Patient</h3>
-              <p style={{ margin: 0, color: 'var(--text-muted, #64748b)', fontSize: '0.88rem' }}>Fill in the patient's basic information below.</p>
+        <div className="modal-overlay" onClick={() => setModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 580 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Register New Patient</h3>
+                <p className="modal-subtitle">Fill in the patient's basic information below.</p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
+                <X size={20} />
+              </button>
             </div>
-            <div style={{ padding: '28px 32px' }}>
-              {error && <div style={{ padding: '12px 16px', background: '#fee2e2', color: '#991b1b', borderRadius: 8, fontSize: '0.88rem', marginBottom: 20, fontWeight: 500 }}>{error}</div>}
-              <div style={sectionLabel}>Personal Information</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-                <div>
-                  <label style={lbl}>First Name <span style={{ color: '#ef4444' }}>*</span></label>
-                  <input style={inp} value={patientForm.first_name} onChange={(e) => setPatientForm({ ...patientForm, first_name: e.target.value })} placeholder="e.g. Juan" />
+            <form
+              className="modal-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                createNewPatient();
+              }}
+            >
+              <div className="modal-body">
+                {error && <div className="modal-alert-error">{error}</div>}
+                <div className="modal-section-title">Personal Information</div>
+                <div className="modal-form-row">
+                  <div className="modal-form-group">
+                    <label>First Name *</label>
+                    <input value={patientForm.first_name} onChange={(e) => setPatientForm({ ...patientForm, first_name: e.target.value })} placeholder="e.g. Juan" required />
+                  </div>
+                  <div className="modal-form-group">
+                    <label>Last Name *</label>
+                    <input value={patientForm.last_name} onChange={(e) => setPatientForm({ ...patientForm, last_name: e.target.value })} placeholder="e.g. Dela Cruz" required />
+                  </div>
                 </div>
-                <div>
-                  <label style={lbl}>Last Name <span style={{ color: '#ef4444' }}>*</span></label>
-                  <input style={inp} value={patientForm.last_name} onChange={(e) => setPatientForm({ ...patientForm, last_name: e.target.value })} placeholder="e.g. Dela Cruz" />
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-                <div>
-                  <label style={lbl}>Date of Birth</label>
-                  <input
-                    type="date"
-                    style={inp}
-                    max={new Date().toISOString().split('T')[0]}
-                    value={patientForm.date_of_birth || ''}
-                    onChange={(e) => setPatientForm({ ...patientForm, date_of_birth: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label style={lbl}>Gender</label>
-                  <select style={inp} value={patientForm.gender} onChange={(e) => setPatientForm({ ...patientForm, gender: e.target.value })}>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                  </select>
-                </div>
-              </div>
-              <div style={{ borderTop: '1px solid var(--divider-color, #f1f5f9)', paddingTop: 20 }}>
-                <div style={sectionLabel}>Contact Details</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-                  <div>
-                    <label style={lbl}>Civil Status</label>
-                    <select style={inp} value={patientForm.civil_status} onChange={(e) => setPatientForm({ ...patientForm, civil_status: e.target.value })}>
-                      <option value="single">Single</option>
-                      <option value="married">Married</option>
-                      <option value="divorced">Divorced</option>
-                      <option value="widowed">Widowed</option>
+                <div className="modal-form-row">
+                  <div className="modal-form-group">
+                    <label>Date of Birth *</label>
+                    <input
+                      type="date"
+                      max={new Date().toISOString().split('T')[0]}
+                      value={patientForm.date_of_birth || ''}
+                      onChange={(e) => setPatientForm({ ...patientForm, date_of_birth: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="modal-form-group">
+                    <label>Gender</label>
+                    <select value={patientForm.gender} onChange={(e) => setPatientForm({ ...patientForm, gender: e.target.value })}>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
                     </select>
                   </div>
-                  <div>
-                    <label style={lbl}>Contact Number</label>
-                    <input style={inp} value={patientForm.contact_number} onChange={(e) => setPatientForm({ ...patientForm, contact_number: e.target.value })} placeholder="e.g. 09XX-XXX-XXXX" />
+                </div>
+                <div className="modal-section-divider">
+                  <div className="modal-section-title">Contact Details</div>
+                  <div className="modal-form-row">
+                    <div className="modal-form-group">
+                      <label>Civil Status</label>
+                      <select value={patientForm.civil_status} onChange={(e) => setPatientForm({ ...patientForm, civil_status: e.target.value })}>
+                        <option value="single">Single</option>
+                        <option value="married">Married</option>
+                        <option value="divorced">Divorced</option>
+                        <option value="widowed">Widowed</option>
+                      </select>
+                    </div>
+                    <div className="modal-form-group">
+                      <label>Contact Number</label>
+                      <input value={patientForm.contact_number} onChange={(e) => setPatientForm({ ...patientForm, contact_number: e.target.value })} placeholder="e.g. 09XX-XXX-XXXX" />
+                    </div>
+                  </div>
+                  <div className="modal-form-group">
+                    <label>Address</label>
+                    <input value={patientForm.address} onChange={(e) => setPatientForm({ ...patientForm, address: e.target.value })} placeholder="e.g. 123 Main St, City" />
                   </div>
                 </div>
-                <div>
-                  <label style={lbl}>Address</label>
-                  <input style={inp} value={patientForm.address} onChange={(e) => setPatientForm({ ...patientForm, address: e.target.value })} placeholder="e.g. 123 Main St, City" />
-                </div>
               </div>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 32px 24px', borderTop: '1px solid var(--divider-color, #e2e8f0)' }}>
-              <button type="button" className="action-btn outline" onClick={() => setModal('search-patient')}>
-                Cancel
-              </button>
-              <button type="button" className="action-btn primary" onClick={createNewPatient}>
-                Continue to Doctor Assignment
-              </button>
-            </div>
+              <div className="modal-footer">
+                <button type="button" className="admin-btn-secondary" onClick={() => setModal('search-patient')}>
+                  Back
+                </button>
+                <button type="submit" className="admin-btn-primary">
+                  Continue to Doctor Assignment
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
 
-      {/* ── ASSIGN DOCTOR & QUEUE MODAL (EXACT ORIGINAL DESIGN) ── */}
+      {/* ── ASSIGN DOCTOR & QUEUE MODAL ── */}
       {modal === 'assign-doctor' && selectedPatient && (
-        <div style={overlay} onClick={() => setModal(null)}>
-          <div style={{ ...modalBox, maxWidth: 580 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ padding: '28px 32px 24px', borderBottom: '1px solid var(--divider-color, #e2e8f0)' }}>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-main, #0f172a)' }}>Queue Consultation</h3>
-              <p style={{ margin: 0, color: 'var(--text-muted, #64748b)', fontSize: '0.88rem' }}>Assign a doctor for this patient.</p>
-            </div>
-            <div style={{ margin: '24px 32px 0', padding: '16px 20px', background: 'var(--search-box-bg, #f8fafc)', borderRadius: 10, border: '1px solid var(--divider-color, #e2e8f0)', display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div className="modal-overlay" onClick={() => setModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
               <div>
-                <div style={{ fontWeight: 700, color: 'var(--text-main, #0f172a)', fontSize: '1rem' }}>
-                  {selectedPatient.first_name} {selectedPatient.last_name}
-                </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted, #64748b)' }}>
-                  {selectedPatient.isNew ? 'New Patient Registration' : `Patient ID: ${selectedPatient.id}`}
-                </div>
+                <h3>Queue Consultation</h3>
+                <p className="modal-subtitle">Assign a doctor for this patient.</p>
               </div>
+              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
+                <X size={20} />
+              </button>
             </div>
-            <form onSubmit={handleSubmitConsultation}>
-              <div style={{ padding: '24px 32px' }}>
-                {error && <div style={{ padding: '12px 16px', background: '#fee2e2', color: '#991b1b', borderRadius: 8, fontSize: '0.88rem', marginBottom: 20, fontWeight: 500 }}>{error}</div>}
-                <div style={{ marginBottom: 20 }}>
-                  <label style={lbl}>Attending Doctor (OPD) <span style={{ color: '#ef4444' }}>*</span></label>
+            <form className="modal-form" onSubmit={handleSubmitConsultation}>
+              <div className="modal-body">
+                <div className="modal-patient-banner">
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>
+                      {selectedPatient.first_name} {selectedPatient.last_name}
+                    </div>
+                    <div style={{ fontSize: '0.82rem', opacity: 0.72 }}>
+                      {selectedPatient.isNew ? 'New Patient Registration' : `Patient ID: ${selectedPatient.id}`}
+                    </div>
+                  </div>
+                </div>
+                {error && <div className="modal-alert-error">{error}</div>}
+                <div className="modal-form-group">
+                  <label>Attending Doctor (OPD) *</label>
                   <select
-                    style={inp}
                     value={consultationForm.doctor_id}
                     onChange={(e) => setConsultationForm({ ...consultationForm, doctor_id: e.target.value })}
                     required
@@ -634,30 +681,28 @@ export default function OpdManagement() {
                     ))}
                   </select>
                 </div>
-                <div style={{ marginBottom: 20 }}>
-                  <label style={lbl}>Chief Complaint</label>
+                <div className="modal-form-group">
+                  <label>Chief Complaint</label>
                   <input
-                    style={inp}
                     placeholder="e.g. Fever, persistent cough"
                     value={consultationForm.chief_complaint}
                     onChange={(e) => setConsultationForm({ ...consultationForm, chief_complaint: e.target.value })}
                   />
                 </div>
-                <div>
-                  <label style={lbl}>Notes & Complaints</label>
+                <div className="modal-form-group">
+                  <label>Notes & Complaints</label>
                   <textarea
-                    style={{ ...inp, minHeight: 90, resize: 'vertical' }}
                     value={consultationForm.notes}
                     onChange={(e) => setConsultationForm({ ...consultationForm, notes: e.target.value })}
                     placeholder="Patient complaints, triage notes..."
                   />
                 </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 32px 24px', borderTop: '1px solid #e2e8f0' }}>
-                <button type="button" className="action-btn outline" onClick={() => setModal(null)}>
+              <div className="modal-footer">
+                <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>
                   Cancel
                 </button>
-                <button type="submit" className="action-btn primary" disabled={isSubmitting}>
+                <button type="submit" className="admin-btn-primary" disabled={isSubmitting}>
                   {isSubmitting ? 'Queueing...' : 'Queue Patient'}
                 </button>
               </div>

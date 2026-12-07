@@ -60,7 +60,7 @@ export default function PrescriptionManagement() {
 
   // Counts for each tab
   const allCount = useMemo(() => {
-    return prescriptions.filter((rx: any) => isVisible(rx)).length;
+    return prescriptions.filter((rx: any) => rx.status !== 'pending_encoding' && isVisible(rx)).length;
   }, [prescriptions]);
 
   const outpatientCount = useMemo(() => {
@@ -75,6 +75,9 @@ export default function PrescriptionManagement() {
   const filteredAndSortedPrescriptions = useMemo(() => {
     const filtered = prescriptions.filter((rx: any) => {
       if (!isVisible(rx)) return false;
+
+      // Pending encoding prescriptions should only be in Handovers
+      if (rx.status === 'pending_encoding') return false;
 
       // In specific tabs, show only active. In 'all', show all visible prescriptions
       if (activeTab !== 'all' && rx.status !== 'active') return false;

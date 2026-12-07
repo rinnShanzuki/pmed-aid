@@ -1,6 +1,28 @@
 const { MedicationSchedule, MedicationLog, PrescriptionItem, Patient, User, AuditLog } = require('../models');
 const { Op } = require('sequelize');
 const { notifyInfoDesk, createNotification } = require('../utils/notificationHelper');
+const { getManilaDayBoundsFromYmd } = require('../utils/timezone');
+const { getManilaShift, classifyMedicationActivity } = require('../utils/shiftHelper');
+const { getIo } = require('../socket');
+const { invalidateRiskCache } = require('../ml/riskScorer');
+
+function emitScheduleSync(schedule) {
+  invalidateRiskCache();
+  try {
+    const io = getIo();
+    if (io) {
+      io.emit('schedule:updated', {
+        id: schedule.id,
+        status: schedule.status,
+        patient_id: schedule.patient_id,
+        admission_id: schedule.admission_id,
+        prescription_id: schedule.prescription_id,
+        administered_at: schedule.administered_at,
+        timestamp: new Date(),
+      });
+    }
+  } catch (_) {}
+}
 
 const SCHEDULE_INCLUDES = [
   { model: PrescriptionItem, as: 'prescriptionItem', attributes: ['medication_name', 'dosage', 'route'] },
@@ -15,20 +37,26 @@ exports.getAll = async (req, res, next) => {
     if (req.query.admission_id) where.admission_id = req.query.admission_id;
     if (req.query.status) where.status = req.query.status;
     if (req.query.date) {
-      const d = new Date(req.query.date);
-      const next = new Date(d); next.setDate(next.getDate() + 1);
-      where.scheduled_time = { [Op.gte]: d, [Op.lt]: next };
+      const { start, end } = getManilaDayBoundsFromYmd(req.query.date);
+      where.scheduled_time = { [Op.gte]: start, [Op.lt]: end };
     }
 
     let scheduleIncludes = [...SCHEDULE_INCLUDES];
 
     let nurseAdmissions = [];
     if (req.user.role === 'nurse') {
-      const { Admission, Room } = require('../models');
+      const { Admission, Room, Bed } = require('../models');
+      const nurseWhere = req.query.all_ward === 'true'
+        ? { status: { [Op.in]: ['admitted', 'pending_transfer'] } }
+        : { assigned_nurse_id: req.user.id, status: { [Op.in]: ['admitted', 'pending_transfer'] } };
+
       nurseAdmissions = await Admission.findAll({
-        where: { assigned_nurse_id: req.user.id, status: 'admitted' },
-        attributes: ['id', 'patient_id', 'assigned_nurse_id', 'room_id'],
-        include: [{ model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] }]
+        where: nurseWhere,
+        attributes: ['id', 'patient_id', 'assigned_nurse_id', 'room_id', 'bed_id'],
+        include: [
+          { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+          { model: Bed, as: 'bed', attributes: ['id', 'bed_number'] },
+        ]
       });
 
       if (!nurseAdmissions.length) {
@@ -47,8 +75,11 @@ exports.getAll = async (req, res, next) => {
         model: Admission,
         as: 'admission',
         required: false,
-        attributes: ['id', 'assigned_nurse_id', 'room_id'],
-        include: [{ model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] }]
+        attributes: ['id', 'assigned_nurse_id', 'room_id', 'bed_id'],
+        include: [
+          { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+          { model: Bed, as: 'bed', attributes: ['id', 'bed_number'] },
+        ]
       });
     }
 
@@ -125,10 +156,17 @@ exports.administer = async (req, res, next) => {
         related_schedule_id: schedule.id,
       });
 
+      emitScheduleSync(schedule);
       return res.json({ success: true, message: 'Dose rescheduled.', data: schedule });
     }
 
     const administered_at = req.body.administered_at ? new Date(req.body.administered_at) : new Date();
+
+    const itemRecord = await PrescriptionItem.findByPk(schedule.prescription_item_id, {
+      attributes: ['medication_name', 'route'],
+    });
+    const activityType = req.body.activity_type || classifyMedicationActivity(itemRecord);
+    const shift = req.body.shift || getManilaShift(administered_at);
 
     await schedule.update({
       status: newStatus,
@@ -142,6 +180,8 @@ exports.administer = async (req, res, next) => {
       schedule_id: schedule.id,
       patient_id: schedule.patient_id,
       action: 'administered',
+      activity_type: activityType,
+      shift,
       performed_by: req.user.id,
       notes: req.body.notes,
     });
@@ -171,6 +211,7 @@ exports.administer = async (req, res, next) => {
       related_admission_id: schedule.admission_id,
     });
 
+    emitScheduleSync(schedule);
     res.json({ success: true, message: 'Dose administered.', data: schedule });
   } catch (error) { next(error); }
 };
@@ -184,7 +225,9 @@ exports.confirm = async (req, res, next) => {
     if (!patient || patient.id !== schedule.patient_id) {
       return res.status(403).json({ success: false, message: 'You can only confirm your own medication.' });
     }
-    if (schedule.status === 'completed') return res.status(400).json({ success: false, message: 'Already confirmed.' });
+    if (schedule.status === 'completed' || schedule.status === 'administered') {
+      return res.status(400).json({ success: false, message: 'Already confirmed.' });
+    }
 
     await schedule.update({ status: 'completed', administered_by: req.user.id, administered_at: new Date() });
 
@@ -207,6 +250,7 @@ exports.confirm = async (req, res, next) => {
       related_prescription_id: schedule.prescription_id,
     });
 
+    emitScheduleSync(schedule);
     res.json({ success: true, message: 'Dose confirmed.', data: schedule });
   } catch (error) { next(error); }
 };
@@ -222,6 +266,8 @@ exports.unconfirm = async (req, res, next) => {
     }
 
     await schedule.update({ status: 'pending', administered_by: null, administered_at: null });
+    await MedicationLog.destroy({ where: { schedule_id: schedule.id, action: 'confirmed' } });
+    emitScheduleSync(schedule);
     res.json({ success: true, message: 'Confirmation cancelled.', data: schedule });
   } catch (error) { next(error); }
 };
@@ -241,13 +287,21 @@ exports.skip = async (req, res, next) => {
       notes: req.body.notes,
     });
 
+    emitScheduleSync(schedule);
     res.json({ success: true, message: 'Dose skipped.', data: schedule });
   } catch (error) { next(error); }
 };
 
-exports.triggerAutoIntake = (req, res) => {
-  res.status(410).json({
-    success: false,
-    message: 'Automatic dose confirmation is disabled. Confirm doses through the patient or nurse workflow.',
-  });
+exports.triggerAutoIntake = async (req, res, next) => {
+  try {
+    const { processPatientIntakes, isAutoIntakeEnabled } = require('../cron/patientIntakeWorker');
+    if (!isAutoIntakeEnabled()) {
+      return res.status(410).json({
+        success: false,
+        message: 'Automatic dose confirmation is disabled via ENABLE_AUTO_INTAKE=false.',
+      });
+    }
+    const result = await processPatientIntakes();
+    res.json({ success: true, message: 'Real-time patient intake evaluated successfully.', data: result });
+  } catch (error) { next(error); }
 };

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { Bell, Shield, QrCode, Settings as SettingsIcon } from 'lucide-react';
+import { validateIntRange } from '../../utils/validation';
 
 const DEFAULT_SETTINGS = {
   // Notification Settings
@@ -48,10 +49,26 @@ export default function SystemSettings() {
   }
 
   async function handleSave() {
+    const rules = [
+      ['reminder_before_minutes', 'Reminder Lead Time', 5, 120],
+      ['session_timeout_minutes', 'Session Timeout', 5, 1440],
+      ['password_min_length', 'Minimum Password Length', 6, 32],
+      ['max_login_attempts', 'Max Login Attempts', 1, 20],
+      ['qr_expiry_days', 'QR Code Expiry', 1, 365],
+      ['qr_binding_limit', 'QR Binding Limit', 1, 10],
+    ];
+    for (const [key, label, min, max] of rules) {
+      const err = validateIntRange(settings[key], label, { min, max, required: true });
+      if (err) {
+        setError(err);
+        return;
+      }
+    }
+
     setSaving(true);
     setError('');
     try {
-      const settingsArray = Object.entries(settings).map(([key, value]) => ({ key, value }));
+      const settingsArray = Object.entries(settings).map(([key, value]) => ({ key, value: String(value).trim() }));
       await api.put('/admin/settings', { settings: settingsArray });
       setSuccess('Settings saved successfully!');
       setTimeout(() => setSuccess(''), 3000);
@@ -197,7 +214,7 @@ function ToggleRow({ title, desc, checked, onChange }) {
   );
 }
 
-function InputRow({ title, desc, value, onChange, suffix }) {
+function InputRow({ title, desc, value, onChange, suffix, min = 1, max = 1440 }) {
   return (
     <div className="setting-row">
       <div className="setting-row-info">
@@ -207,7 +224,8 @@ function InputRow({ title, desc, value, onChange, suffix }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <input
           type="number"
-          min="1"
+          min={min}
+          max={max}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           style={{

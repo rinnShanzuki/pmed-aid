@@ -262,7 +262,6 @@ export default function QrManagement() {
               className="table-select"
             >
               <option value="all">All Types</option>
-              <option value="outpatient">Outpatient</option>
               <option value="in_hospital">In-Hospital</option>
               <option value="discharge">Discharge</option>
             </select>
@@ -338,8 +337,8 @@ export default function QrManagement() {
                           fontSize: '0.76rem',
                           fontWeight: 600,
                           textTransform: 'capitalize',
-                          background: qr.type === 'outpatient' ? 'rgba(56, 189, 248, 0.15)' : qr.type === 'in_hospital' ? 'rgba(99, 102, 241, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                          color: qr.type === 'outpatient' ? '#38bdf8' : qr.type === 'in_hospital' ? '#818cf8' : '#10b981',
+                          background: qr.type === 'in_hospital' ? 'rgba(99, 102, 241, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                          color: qr.type === 'in_hospital' ? '#818cf8' : '#10b981',
                           border: `1px solid rgba(255,255,255,0.1)`
                         }}>
                           {qr.type?.replace('_', ' ')}

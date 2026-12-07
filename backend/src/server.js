@@ -2,7 +2,32 @@ require('dotenv').config();
 const app = require('./app');
 const { sequelize } = require('./models');
 const { startMonitor } = require('./cron/adherenceMonitor');
+const { startIntakeWorker } = require('./cron/patientIntakeWorker');
 const PORT = process.env.PORT || 5000;
+
+async function ensureSchemaColumns() {
+  const migrations = [
+    { table: 'prescriptions', column: 'dispensed', ddl: 'TINYINT(1) NOT NULL DEFAULT 0' },
+    { table: 'prescriptions', column: 'dispensed_at', ddl: 'DATETIME NULL' },
+    { table: 'prescription_items', column: 'dispensed', ddl: 'TINYINT(1) NOT NULL DEFAULT 0' },
+    { table: 'prescription_items', column: 'dispensed_at', ddl: 'DATETIME NULL' },
+  ];
+
+  let addedAny = false;
+  for (const m of migrations) {
+    const [cols] = await sequelize.query(`SHOW COLUMNS FROM \`${m.table}\` LIKE '${m.column}'`);
+    if (cols.length === 0) {
+      await sequelize.query(`ALTER TABLE \`${m.table}\` ADD COLUMN \`${m.column}\` ${m.ddl}`);
+      addedAny = true;
+    }
+  }
+
+  // Initial backfill when adding dispensing columns: mark already-completed prescriptions/items as dispensed
+  if (addedAny) {
+    await sequelize.query("UPDATE prescriptions SET dispensed = 1, dispensed_at = updated_at WHERE status = 'completed' AND dispensed = 0");
+    await sequelize.query("UPDATE prescription_items SET dispensed = 1, dispensed_at = updated_at WHERE status = 'completed' AND dispensed = 0");
+  }
+}
 
 const http = require('http');
 const socket = require('./socket');
@@ -24,7 +49,11 @@ function startServer() {
       await sequelize.sync();
       console.log('✅ Database models synced');
 
+      await ensureSchemaColumns();
+      console.log('✅ Schema columns verified');
+
       startMonitor();
+      startIntakeWorker();
     } catch (error) {
       console.error('❌ Database initialization warning:', error.message);
     }

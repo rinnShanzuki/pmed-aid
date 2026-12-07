@@ -4,6 +4,7 @@ import api from '../../services/api';
 import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
 import { Search, Plus, Printer, X, FileSignature, Eye, QrCode, ArrowLeft, Send, Stethoscope, Clock, User, Copy, Check, ExternalLink } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { validateMedicationItem } from '../../utils/validation';
 
 const PRESCRIPTION_CSS = `
 /* --- Screen preview wrapper --- */
@@ -130,7 +131,7 @@ export default function PrescriptionManagement() {
     const params = new URLSearchParams(location.search);
     const queryTab = params.get('tab');
     const targetTab = queryTab || location.state?.tab;
-    if (targetTab && ['all', 'outpatient', 'inpatient'].includes(targetTab)) {
+    if (targetTab && ['all', 'inpatient', 'discharge'].includes(targetTab)) {
       setActiveTab(targetTab);
     }
 
@@ -265,18 +266,39 @@ export default function PrescriptionManagement() {
 
   function handleNext(e) {
     e.preventDefault();
+    setError('');
     const formEl = document.getElementById('encode-prescription-form');
-    if (!formEl.checkValidity()) {
+    if (formEl && !formEl.checkValidity()) {
       formEl.reportValidity();
       return;
+    }
+    if (!form.patient_id) {
+      setError('Please select a patient.');
+      return;
+    }
+    if (!encodingPrescriptionId && !form.doctor_id) {
+      setError('Please select a prescribing doctor.');
+      return;
+    }
+    if (!items || items.length === 0) {
+      setError('Please add at least one medication item.');
+      return;
+    }
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const itemErr = validateMedicationItem(it, { requireDuration: false });
+      if (itemErr) {
+        setError(`Item ${i + 1}: ${itemErr}`);
+        return;
+      }
     }
     setEncodeStep(2);
   }
 
-  async function handlePrintOutpatient(rx) {
+  async function handlePrintDischarge(rx) {
     try {
       const { data: qrRes } = await api.get(`/qr-codes/patient/${rx.patient_id}`);
-      const qr = qrRes.data.find(q => String(q.prescription_id) === String(rx.id) && q.type === 'outpatient');
+      const qr = qrRes.data.find(q => String(q.prescription_id) === String(rx.id) && q.type === 'discharge');
 
       const printWindow = window.open('', '', 'width=800,height=800');
       printWindow.document.write(`
@@ -293,7 +315,7 @@ export default function PrescriptionManagement() {
                   <div class="rx-doc-hospital-meta">pmed.rvrnn.online</div>
                   <div class="rx-doc-hospital-address">QF88+FJM, Strong Republic Nautical Hwy, Bongabong, Oriental Mindoro</div>
                   <div class="rx-doc-title-badge-wrapper">
-                    <div class="rx-doc-type-badge">OUTPATIENT PRESCRIPTION &amp; QR</div>
+                    <div class="rx-doc-type-badge">DISCHARGE SUMMARY &amp; QR</div>
                   </div>
                 </header>
 
@@ -319,7 +341,7 @@ export default function PrescriptionManagement() {
                 </section>
 
                 <section class="rx-doc-rx-section">
-                  <h2 class="rx-doc-section-title">Outpatient Medications</h2>
+                  <h2 class="rx-doc-section-title">Discharge Medications</h2>
                   ${rx.items && rx.items.length > 0 ? `
                     <table class="rx-doc-table">
                       <thead>
@@ -361,7 +383,7 @@ export default function PrescriptionManagement() {
       printWindow.document.close(); printWindow.focus();
       setTimeout(() => { printWindow.print(); printWindow.close(); }, 500);
     } catch (err) {
-      alert('Failed to print outpatient prescription.');
+      alert('Failed to print discharge prescription.');
     }
   }
 
@@ -418,8 +440,8 @@ export default function PrescriptionManagement() {
   }
 
   const isVisible = (rx) => {
-    if (rx.type === 'outpatient') return true;
-    return rx.admission_id != null; // Inpatient prescriptions are only visible if admission is confirmed
+    if (rx.type === 'outpatient') return false;
+    return rx.admission_id != null; // Inpatient & discharge prescriptions belong to an admission
   };
 
   const handovers = prescriptions.filter(rx => rx.status === 'pending_encoding' && isVisible(rx));
@@ -431,8 +453,8 @@ export default function PrescriptionManagement() {
     // Doctor handovers awaiting encoding must NOT appear in the main prescription table yet
     if (rx.status === 'pending_encoding') return false;
 
-    if (activeTab === 'outpatient' && rx.type !== 'outpatient') return false;
-    if (activeTab === 'inpatient' && rx.type === 'outpatient') return false;
+    if (activeTab === 'inpatient' && rx.type !== 'in_hospital') return false;
+    if (activeTab === 'discharge' && rx.type !== 'discharge') return false;
 
     if (dateFilter === 'recent') {
       const createdDate = new Date(rx.created_at || rx.createdAt).getTime();
@@ -445,8 +467,8 @@ export default function PrescriptionManagement() {
     return name.includes(search.toLowerCase());
   });
 
-  const outpatientCount = prescriptions.filter(rx => rx.type === 'outpatient' && rx.status !== 'pending_encoding' && isVisible(rx)).length;
-  const inpatientCount = prescriptions.filter(rx => rx.type !== 'outpatient' && rx.status !== 'pending_encoding' && isVisible(rx)).length;
+  const dischargeCount = prescriptions.filter(rx => rx.type === 'discharge' && rx.status !== 'pending_encoding' && isVisible(rx)).length;
+  const inpatientCount = prescriptions.filter(rx => rx.type === 'in_hospital' && rx.status !== 'pending_encoding' && isVisible(rx)).length;
   const allCount = prescriptions.filter(rx => rx.status !== 'pending_encoding' && isVisible(rx)).length;
 
   const sortedAndFiltered = [...filtered].sort((a, b) => {
@@ -495,16 +517,16 @@ export default function PrescriptionManagement() {
               <div style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.9rem' }}>Record ID: {viewData.id} • Generated on {new Date(viewData.created_at || viewData.createdAt).toLocaleDateString()}</div>
             </div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              {!['completed', 'cancelled', 'discharged'].includes(viewData.status?.toLowerCase()) && (
-                viewData.type === 'outpatient' ? (
-                  <button className="action-btn" onClick={() => handlePrintOutpatient(viewData)} style={{ background: '#10b981', color: '#fff' }}>
+              {!['cancelled', 'pending_encoding'].includes(viewData.status?.toLowerCase()) && (
+                viewData.type === 'discharge' ? (
+                  <button className="action-btn" onClick={() => handlePrintDischarge(viewData)} style={{ background: '#10b981', color: '#fff' }}>
                     Print Prescription / QR
                   </button>
-                ) : (
+                ) : !['completed', 'discharged'].includes(viewData.status?.toLowerCase()) ? (
                   <button className="action-btn outline" onClick={() => handlePrintWristband(viewData)} style={{ border: '1px solid var(--input-border, #334155)', background: 'var(--input-bg, #162035)', color: 'var(--text-main, #f8fafc)' }}>
                     <QrCode size={16} /> Print QR Code
                   </button>
-                )
+                ) : null
               )}
             </div>
           </div>
@@ -740,21 +762,21 @@ export default function PrescriptionManagement() {
           </button>
           <button
             onClick={() => {
-              setActiveTab('outpatient');
-              navigate('/info-desk/prescriptions?tab=outpatient', { replace: true });
-            }}
-            className={`id-tab-btn ${activeTab === 'outpatient' ? 'active' : ''}`}
-          >
-            Outpatient ({outpatientCount})
-          </button>
-          <button
-            onClick={() => {
               setActiveTab('inpatient');
               navigate('/info-desk/prescriptions?tab=inpatient', { replace: true });
             }}
             className={`id-tab-btn ${activeTab === 'inpatient' ? 'active' : ''}`}
           >
-            Admitted ({inpatientCount})
+            In-Hospital ({inpatientCount})
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('discharge');
+              navigate('/info-desk/prescriptions?tab=discharge', { replace: true });
+            }}
+            className={`id-tab-btn ${activeTab === 'discharge' ? 'active' : ''}`}
+          >
+            Discharge ({dischargeCount})
           </button>
         </div>
 
@@ -773,7 +795,7 @@ export default function PrescriptionManagement() {
             <p className="id-empty-subtitle">
               {search || dateFilter || activeTab !== 'all'
                 ? 'No prescription records match your current search query or active filters. Try resetting the filters.'
-                : 'Prescriptions issued by physicians will appear here for outpatient dispensing and inpatient encoding.'}
+                : 'Prescriptions issued by physicians will appear here for inpatient and discharge encoding.'}
             </p>
           </div>
         ) : (
@@ -832,60 +854,67 @@ export default function PrescriptionManagement() {
 
       {/* Encode Modal */}
       {modal === 'add' && (
-        <div style={overlay} onClick={() => setModal(null)}>
-          <div style={{ ...modalBox, maxWidth: 720 }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid #f1f5f9' }}>
-              <h3 style={{ margin: 0, color: '#0f172a' }}>
-                {encodeStep === 1 ? 'Step 1: Encode Prescription' :
-                  encodeStep === 2 ? 'Step 2: Review Prescription' :
-                    'Step 3: Generate QR Code'}
-              </h3>
-              <button type="button" onClick={() => setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}><X size={20} /></button>
+        <div className="modal-overlay" onClick={() => setModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 720 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>
+                  {encodeStep === 1 ? 'Step 1: Encode Prescription' :
+                    encodeStep === 2 ? 'Step 2: Review Prescription' :
+                      'Step 3: Generate QR Code'}
+                </h3>
+                <p className="modal-subtitle">
+                  {encodeStep === 1 ? 'Add medication schedules and dosage instructions.' :
+                    encodeStep === 2 ? 'Verify all details before generating schedules and QR.' :
+                      'Ready to print or bind with the patient portal.'}
+                </p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal"><X size={20} /></button>
             </div>
-            <form id="encode-prescription-form" onSubmit={handleSubmit}>
-              <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16, maxHeight: '60vh', overflowY: 'auto' }}>
-                {error && <div style={{ padding: '10px 14px', background: '#fee2e2', color: '#991b1b', borderRadius: 8, fontSize: '0.85rem' }}>{error}</div>}
+            <form id="encode-prescription-form" className="modal-form" onSubmit={handleSubmit}>
+              <div className="modal-body" style={{ maxHeight: '62vh', overflowY: 'auto' }}>
+                {error && <div className="modal-alert-error">{error}</div>}
 
                 {encodeStep === 1 && (
                   <>
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                        <h4 style={{ margin: 0, fontSize: '0.95rem', color: '#0f172a' }}>Medication Items</h4>
-                        <button type="button" className="action-btn outline" onClick={addItem}><Plus size={14} /> Add Item</button>
+                        <div className="modal-section-title" style={{ margin: 0 }}>Medication Items</div>
+                        <button type="button" className="admin-btn-secondary" onClick={addItem} style={{ minHeight: 34, padding: '0 12px', fontSize: '0.82rem' }}><Plus size={14} /> Add Item</button>
                       </div>
                       {items.map((it, idx) => (
-                        <div key={idx} style={{ background: '#f8fafc', borderRadius: 12, padding: 16, marginBottom: 12, border: '1px solid #e2e8f0' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                            <span style={{ fontWeight: 600, fontSize: '0.85rem', color: '#475569' }}>Item {idx + 1}</span>
-                            {items.length > 1 && <button type="button" onClick={() => removeItem(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '0.8rem' }}>Remove</button>}
+                        <div key={idx} className="modal-subcard" style={{ marginBottom: 12 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+                            <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>Item {idx + 1}</span>
+                            {items.length > 1 && <button type="button" onClick={() => removeItem(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}>Remove</button>}
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 12 }}>
-                            <div style={{ gridColumn: 'span 2' }}><label style={lbl}>Medication *</label><input style={inp} value={it.medication_name} onChange={e => updateItem(idx, 'medication_name', e.target.value)} required list={`med-list-${idx}`} />
+                            <div className="modal-form-group" style={{ gridColumn: 'span 2' }}><label>Medication *</label><input value={it.medication_name} onChange={e => updateItem(idx, 'medication_name', e.target.value)} required list={`med-list-${idx}`} />
                               <datalist id={`med-list-${idx}`}>{medications.map(m => <option key={m.id} value={m.name} />)}</datalist></div>
-                            <div style={{ gridColumn: 'span 2' }}>
-                              <label style={lbl}>Dosage *</label>
-                              <div style={{ display: 'flex' }}>
-                                <input style={{ ...inp, borderRight: 'none', borderTopRightRadius: 0, borderBottomRightRadius: 0, flex: 1 }} value={it.dosage} onChange={e => updateItem(idx, 'dosage', e.target.value)} required placeholder="e.g. 500" />
-                                <select style={{ ...inp, borderLeft: '1px solid #cbd5e1', borderTopLeftRadius: 0, borderBottomLeftRadius: 0, width: '80px', background: '#f8fafc' }} value={it.dosage_unit} onChange={e => updateItem(idx, 'dosage_unit', e.target.value)}>
+                            <div className="modal-form-group" style={{ gridColumn: 'span 2' }}>
+                              <label>Dosage *</label>
+                              <div style={{ display: 'flex', gap: 6 }}>
+                                <input style={{ flex: 1 }} value={it.dosage} onChange={e => updateItem(idx, 'dosage', e.target.value)} required placeholder="e.g. 500" />
+                                <select style={{ width: '84px' }} value={it.dosage_unit} onChange={e => updateItem(idx, 'dosage_unit', e.target.value)}>
                                   <option>mg</option><option>ml</option><option>g</option><option>mcg</option><option>IU</option>
                                 </select>
                               </div>
                             </div>
-                            <div><label style={lbl}>Frequency</label><input type="number" min="1" style={inp} value={it.frequency} onChange={e => updateItem(idx, 'frequency', e.target.value)} /></div>
-                            <div><label style={lbl}>Freq Unit</label>
-                              <select style={inp} value={it.frequency_unit} onChange={e => updateItem(idx, 'frequency_unit', e.target.value)}>
+                            <div className="modal-form-group"><label>Frequency</label><input type="number" min="1" max="24" value={it.frequency} onChange={e => updateItem(idx, 'frequency', e.target.value)} /></div>
+                            <div className="modal-form-group"><label>Freq Unit</label>
+                              <select value={it.frequency_unit} onChange={e => updateItem(idx, 'frequency_unit', e.target.value)}>
                                 <option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option>
                               </select></div>
-                            <div style={{ gridColumn: 'span 2' }}><label style={lbl}>Duration</label><input style={inp} value={it.duration} onChange={e => updateItem(idx, 'duration', e.target.value)} placeholder="e.g. 7 Days" /></div>
-                            <div><label style={lbl}>Route</label>
-                              <select style={inp} value={it.route} onChange={e => updateItem(idx, 'route', e.target.value)}>
+                            <div className="modal-form-group" style={{ gridColumn: 'span 2' }}><label>Duration</label><input value={it.duration} onChange={e => updateItem(idx, 'duration', e.target.value)} placeholder="e.g. 7 Days" /></div>
+                            <div className="modal-form-group"><label>Route</label>
+                              <select value={it.route} onChange={e => updateItem(idx, 'route', e.target.value)}>
                                 <option>oral</option><option>IV</option><option>IM</option><option>SC</option><option>topical</option><option>inhalation</option>
                               </select></div>
-                            <div><label style={lbl}>Start Time</label>
-                              <input type="time" style={inp} value={it.start_time || ''} onChange={e => updateItem(idx, 'start_time', e.target.value)} /></div>
-                            <div><label style={lbl}>Interval (hrs)</label>
-                              <input type="number" step="0.5" style={inp} value={it.interval_hours || ''} onChange={e => updateItem(idx, 'interval_hours', e.target.value)} placeholder="e.g. 24" /></div>
-                            <div style={{ gridColumn: 'span 1' }}><label style={lbl}>Instructions</label><input style={inp} value={it.instructions} onChange={e => updateItem(idx, 'instructions', e.target.value)} placeholder="Take after meals" /></div>
+                            <div className="modal-form-group"><label>Start Time</label>
+                              <input type="time" value={it.start_time || ''} onChange={e => updateItem(idx, 'start_time', e.target.value)} /></div>
+                            <div className="modal-form-group"><label>Interval (hrs)</label>
+                              <input type="number" step="0.5" min="0.5" max="168" value={it.interval_hours || ''} onChange={e => updateItem(idx, 'interval_hours', e.target.value)} placeholder="e.g. 24" /></div>
+                            <div className="modal-form-group"><label>Instructions</label><input value={it.instructions} onChange={e => updateItem(idx, 'instructions', e.target.value)} placeholder="Take after meals" /></div>
                           </div>
                         </div>
                       ))}
@@ -894,48 +923,48 @@ export default function PrescriptionManagement() {
                 )}
 
                 {encodeStep === 2 && (
-                  <div style={{ background: '#f8fafc', padding: 24, borderRadius: 8, border: '1px solid #e2e8f0', color: '#334155' }}>
-                    <h3 style={{ marginTop: 0, marginBottom: 16, color: '#0f172a', borderBottom: '2px solid #cbd5e1', paddingBottom: 8 }}>Prescription Summary</h3>
+                  <div className="modal-subcard">
+                    <h4 style={{ marginTop: 0, marginBottom: 16, borderBottom: '1px solid rgba(148,163,184,0.22)', paddingBottom: 8 }}>Prescription Summary</h4>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
                       <div>
-                        <span style={{ display: 'block', fontSize: '0.85rem', color: '#64748b', marginBottom: 4 }}>Patient</span>
-                        <strong style={{ fontSize: '1.05rem', color: '#0f172a' }}>{patients.find(p => String(p.id) === String(form.patient_id))?.first_name} {patients.find(p => String(p.id) === String(form.patient_id))?.last_name}</strong>
+                        <span style={{ display: 'block', fontSize: '0.8rem', opacity: 0.7, marginBottom: 4 }}>Patient</span>
+                        <strong style={{ fontSize: '1rem' }}>{patients.find(p => String(p.id) === String(form.patient_id))?.first_name} {patients.find(p => String(p.id) === String(form.patient_id))?.last_name}</strong>
                       </div>
                       <div>
-                        <span style={{ display: 'block', fontSize: '0.85rem', color: '#64748b', marginBottom: 4 }}>Prescribing Doctor</span>
-                        <strong style={{ fontSize: '1.05rem', color: '#0f172a' }}>{doctors.find(d => String(d.id) === String(form.doctor_id))?.last_name}</strong>
+                        <span style={{ display: 'block', fontSize: '0.8rem', opacity: 0.7, marginBottom: 4 }}>Prescribing Doctor</span>
+                        <strong style={{ fontSize: '1rem' }}>{doctors.find(d => String(d.id) === String(form.doctor_id))?.last_name}</strong>
                       </div>
                       <div>
-                        <span style={{ display: 'block', fontSize: '0.85rem', color: '#64748b', marginBottom: 4 }}>Prescription Type</span>
-                        <strong style={{ color: '#0f172a', textTransform: 'capitalize' }}>{form.type?.replace('_', ' ')}</strong>
+                        <span style={{ display: 'block', fontSize: '0.8rem', opacity: 0.7, marginBottom: 4 }}>Prescription Type</span>
+                        <strong style={{ textTransform: 'capitalize' }}>{form.type?.replace('_', ' ')}</strong>
                       </div>
                       {form.notes && (
                         <div style={{ gridColumn: '1 / -1' }}>
-                          <span style={{ display: 'block', fontSize: '0.85rem', color: '#64748b', marginBottom: 4 }}>Notes</span>
-                          <span style={{ color: '#334155', fontStyle: 'italic' }}>{form.notes}</span>
+                          <span style={{ display: 'block', fontSize: '0.8rem', opacity: 0.7, marginBottom: 4 }}>Notes</span>
+                          <span style={{ fontStyle: 'italic' }}>{form.notes}</span>
                         </div>
                       )}
                     </div>
 
-                    <h4 style={{ borderTop: '1px solid #cbd5e1', paddingTop: 16, marginTop: 0, marginBottom: 16, color: '#0f172a' }}>Medication Items ({items.length})</h4>
+                    <div className="modal-section-title" style={{ marginBottom: 12 }}>Medication Items ({items.length})</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                       {items.map((it, idx) => (
-                        <div key={idx} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 16 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                            <strong style={{ color: '#0f172a', fontSize: '1.1rem' }}>{it.medication_name}</strong>
-                            <span style={{ background: '#f1f5f9', color: '#475569', padding: '4px 8px', borderRadius: 4, fontSize: '0.8rem', fontWeight: 600 }}>{it.route}</span>
+                        <div key={idx} className="modal-subcard" style={{ padding: 14 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+                            <strong style={{ fontSize: '1.02rem' }}>{it.medication_name}</strong>
+                            <span style={{ background: 'rgba(59,130,246,0.14)', color: '#38bdf8', padding: '3px 8px', borderRadius: 6, fontSize: '0.78rem', fontWeight: 600 }}>{it.route}</span>
                           </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, fontSize: '0.9rem' }}>
-                            <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem', marginBottom: 2 }}>Dosage</span><strong style={{ color: '#1e293b' }}>{it.dosage}</strong></div>
-                            <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem', marginBottom: 2 }}>Frequency</span><strong style={{ color: '#1e293b' }}>{it.frequency}x {it.frequency_unit}</strong></div>
-                            <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem', marginBottom: 2 }}>Schedule</span><strong style={{ color: '#1e293b' }}>{it.start_time ? `${it.start_time.slice(0, 5)}` : 'Auto'} {it.interval_hours ? ` (q${it.interval_hours}h)` : ''}</strong></div>
-                            <div><span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem', marginBottom: 2 }}>Duration</span><strong style={{ color: '#1e293b' }}>{it.duration}</strong></div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, fontSize: '0.88rem' }}>
+                            <div><span style={{ opacity: 0.68, display: 'block', fontSize: '0.75rem', marginBottom: 2 }}>Dosage</span><strong>{it.dosage}</strong></div>
+                            <div><span style={{ opacity: 0.68, display: 'block', fontSize: '0.75rem', marginBottom: 2 }}>Frequency</span><strong>{it.frequency}x {it.frequency_unit}</strong></div>
+                            <div><span style={{ opacity: 0.68, display: 'block', fontSize: '0.75rem', marginBottom: 2 }}>Schedule</span><strong>{it.start_time ? `${it.start_time.slice(0, 5)}` : 'Auto'} {it.interval_hours ? ` (q${it.interval_hours}h)` : ''}</strong></div>
+                            <div><span style={{ opacity: 0.68, display: 'block', fontSize: '0.75rem', marginBottom: 2 }}>Duration</span><strong>{it.duration}</strong></div>
                           </div>
                           {it.instructions && (
-                            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed #e2e8f0', fontSize: '0.85rem' }}>
-                              <span style={{ color: '#64748b', marginRight: 8 }}>Instructions:</span>
-                              <span style={{ color: '#334155', fontStyle: 'italic' }}>{it.instructions}</span>
+                            <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.84rem' }}>
+                              <span style={{ opacity: 0.68, marginRight: 8 }}>Instructions:</span>
+                              <span style={{ fontStyle: 'italic' }}>{it.instructions}</span>
                             </div>
                           )}
                         </div>
@@ -945,38 +974,38 @@ export default function PrescriptionManagement() {
                 )}
 
                 {encodeStep === 3 && (
-                  <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                    <div style={{ width: 80, height: 80, borderRadius: '50%', background: '#f0fdf4', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: '2rem' }}>✓</div>
-                    <h2 style={{ margin: '0 0 8px 0', color: '#0f172a' }}>QR Code Generated</h2>
-                    <p style={{ color: '#64748b', marginBottom: 24 }}>This QR code allows the nurse to scan and confirm medication administration.</p>
+                  <div style={{ textAlign: 'center', padding: '16px 0' }}>
+                    <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'rgba(22, 163, 74, 0.16)', color: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', fontSize: '1.8rem' }}>✓</div>
+                    <h3 style={{ margin: '0 0 8px 0' }}>QR Code Generated</h3>
+                    <p style={{ opacity: 0.72, marginBottom: 20 }}>This QR code allows the nurse to scan and confirm medication administration.</p>
                     {generatedQRImage ? (
-                      <img src={generatedQRImage} alt="Prescription QR" style={{ width: 200, height: 200, border: '1px solid #e2e8f0', borderRadius: 8, padding: 8 }} />
+                      <img src={generatedQRImage} alt="Prescription QR" style={{ width: 200, height: 200, background: '#fff', border: '1px solid rgba(148,163,184,0.28)', borderRadius: 12, padding: 8 }} />
                     ) : (
-                      <div style={{ padding: 32, color: '#64748b' }}>Generating QR code...</div>
+                      <div style={{ padding: 32, opacity: 0.65 }}>Generating QR code...</div>
                     )}
-                    <p style={{ fontWeight: 500, fontSize: '0.8rem', color: '#94a3b8', marginTop: 12, wordBreak: 'break-all' }}>{generatedQR}</p>
+                    <p style={{ fontWeight: 500, fontSize: '0.8rem', opacity: 0.7, marginTop: 12, wordBreak: 'break-all' }}>{generatedQR}</p>
                   </div>
                 )}
 
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 24px', borderTop: '1px solid #f1f5f9' }}>
+              <div className="modal-footer">
                 {encodeStep === 1 && (
                   <>
-                    <button type="button" className="action-btn outline" onClick={() => setModal(null)}>Cancel</button>
-                    <button type="button" className="action-btn primary" onClick={handleNext}>Next: Review</button>
+                    <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>Cancel</button>
+                    <button type="button" className="admin-btn-primary" onClick={handleNext}>Next: Review</button>
                   </>
                 )}
                 {encodeStep === 2 && (
                   <>
-                    <button type="button" className="action-btn outline" onClick={() => setEncodeStep(1)}>Back to Edit</button>
-                    <button type="submit" className="action-btn primary">Confirm & Generate QR</button>
+                    <button type="button" className="admin-btn-secondary" onClick={() => setEncodeStep(1)}>Back to Edit</button>
+                    <button type="submit" className="admin-btn-primary">Confirm &amp; Generate QR</button>
                   </>
                 )}
                 {encodeStep === 3 && (
                   <>
-                    <button type="button" className="action-btn outline" onClick={() => setModal(null)}>Done</button>
-                    <button type="button" className="action-btn primary" onClick={() => {
-                      if (form.type === 'outpatient' || form.type === 'discharge') {
+                    <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>Done</button>
+                    <button type="button" className="admin-btn-primary" onClick={() => {
+                      if (form.type === 'discharge') {
                         const pat = patients.find(p => String(p.id) === String(form.patient_id));
                         const doc = doctors.find(d => String(d.id) === String(form.doctor_id));
                         const pw = window.open('', '', 'width=800,height=800');
@@ -994,7 +1023,7 @@ export default function PrescriptionManagement() {
                                     <div class="rx-doc-hospital-meta">pmed.rvrnn.online</div>
                                     <div class="rx-doc-hospital-address">QF88+FJM, Strong Republic Nautical Hwy, Bongabong, Oriental Mindoro</div>
                                     <div class="rx-doc-title-badge-wrapper">
-                                      <div class="rx-doc-type-badge">${form.type === 'discharge' ? 'DISCHARGE SUMMARY &amp; QR' : 'OUTPATIENT PRESCRIPTION &amp; QR'}</div>
+                                      <div class="rx-doc-type-badge">DISCHARGE SUMMARY &amp; QR</div>
                                     </div>
                                   </header>
 
@@ -1020,7 +1049,7 @@ export default function PrescriptionManagement() {
                                   </section>
 
                                   <section class="rx-doc-rx-section">
-                                    <h2 class="rx-doc-section-title">${form.type === 'discharge' ? 'Discharge' : 'Outpatient'} Medications</h2>
+                                    <h2 class="rx-doc-section-title">Discharge Medications</h2>
                                     ${items && items.length > 0 ? `
                                       <table class="rx-doc-table">
                                         <thead>

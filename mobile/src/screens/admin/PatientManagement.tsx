@@ -28,6 +28,7 @@ const PATIENT_TABS = [
   { value: 'admitted', label: 'Active / Admitted' },
   { value: 'pending_admission', label: 'Pending' },
   { value: 'outpatient', label: 'Outpatient' },
+  { value: 'discharged', label: 'Discharged' },
 ];
 
 export default function PatientManagement({ route }: any) {
@@ -87,8 +88,8 @@ export default function PatientManagement({ route }: any) {
   // Matches web's getStatusBadge exactly
   function StatusBadge({ type }: { type?: string }) {
     let bg = '#f1f5f9';
-    let color = '#64748b';
-    let label = 'None';
+    let color = '#475569';
+    let label = 'Outpatient';
 
     switch (type) {
       case 'admitted':
@@ -102,6 +103,16 @@ export default function PatientManagement({ route }: any) {
         label = 'Pending Admission';
         break;
       case 'outpatient':
+        bg = '#fef3c7';
+        color = '#d97706';
+        label = 'Outpatient';
+        break;
+      case 'discharged':
+        bg = '#f1f5f9';
+        color = '#475569';
+        label = 'Discharged';
+        break;
+      default:
         bg = '#fef3c7';
         color = '#d97706';
         label = 'Outpatient';
@@ -122,6 +133,7 @@ export default function PatientManagement({ route }: any) {
     if (activeTab === 'admitted') return pType === 'admitted';
     if (activeTab === 'pending_admission') return pType === 'pending_admission';
     if (activeTab === 'outpatient') return pType === 'outpatient';
+    if (activeTab === 'discharged') return pType === 'discharged';
     return true;
   });
 

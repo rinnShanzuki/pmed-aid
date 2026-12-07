@@ -34,11 +34,12 @@ const DEFAULT_ROOMS = [
 ];
 
 const STAFF_ACCOUNTS = [
-  { email: 'admin@hospital.local', password: 'admin123', first_name: 'System', last_name: 'Admin', role: 'admin' },
-  { email: 'infodesk@hospital.local', password: 'infodesk123', first_name: 'Info Desk', last_name: 'Staff', role: 'info_desk' },
-  { email: 'doctor@hospital.local', password: 'doctor123', first_name: 'Doctor', last_name: 'Staff', role: 'doctor' },
-  { email: 'nurse@hospital.local', password: 'nurse123', first_name: 'Nurse', last_name: 'Staff', role: 'nurse' },
-  { email: 'pharmacy@hospital.local', password: 'pharmacy123', first_name: 'Pharmacy', last_name: 'Staff', role: 'pharmacy' }
+  { email: 'admin@pmed-aid.com', password: 'admin123', first_name: 'System', last_name: 'Administrator', role: 'admin' },
+  { email: 'infodesk@pmed-aid.com', password: 'infodesk123', first_name: 'Info Desk', last_name: 'Staff', role: 'info_desk' },
+  { email: 'joy.romero@pmed-aid.com', password: 'doctor123', first_name: 'Joy A.', last_name: 'Romero-Salagubang', role: 'doctor' },
+  { email: 'maria.decastro@pmed-aid.com', password: 'doctor123', first_name: 'Maria Divina', last_name: 'De Castro-Tebang, MD', role: 'doctor' },
+  { email: 'nurse@pmed-aid.com', password: 'nurse123', first_name: 'Nurse', last_name: 'Staff', role: 'nurse' },
+  { email: 'pharmacy@pmed-aid.com', password: 'pharmacy123', first_name: 'Pharmacy', last_name: 'Staff', role: 'pharmacy' }
 ];
 
 async function refreshDatabase() {
@@ -79,6 +80,9 @@ async function refreshDatabase() {
 
     // Re-enable foreign keys
     await sequelize.query('SET FOREIGN_KEY_CHECKS = 1;');
+
+    // Remove legacy default doctor account if it exists
+    await User.destroy({ where: { email: 'doctor@pmed-aid.com' } });
 
     // Ensure staff credentials are active and healthy
     console.log('👥 Verifying staff credentials...');

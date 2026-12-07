@@ -9,7 +9,12 @@ const sequelize = require('../config/db');
 const User = require('./User');
 const Patient = require('./Patient');
 const Room = require('./Room');
+const Bed = require('./Bed');
 const Admission = require('./Admission');
+const RoomTransfer = require('./RoomTransfer');
+const ExternalTransfer = require('./ExternalTransfer');
+const DoctorSchedule = require('./DoctorSchedule');
+const NursingActivity = require('./NursingActivity');
 const Consultation = require('./Consultation');
 const Prescription = require('./Prescription');
 const PrescriptionItem = require('./PrescriptionItem');
@@ -36,6 +41,49 @@ Admission.belongsTo(Patient, { foreignKey: 'patient_id', as: 'patient' });
 // Room ↔ Admission
 Room.hasMany(Admission, { foreignKey: 'room_id', as: 'admissions' });
 Admission.belongsTo(Room, { foreignKey: 'room_id', as: 'room' });
+
+// Room ↔ Bed
+Room.hasMany(Bed, { foreignKey: 'room_id', as: 'beds', onDelete: 'CASCADE' });
+Bed.belongsTo(Room, { foreignKey: 'room_id', as: 'room' });
+
+// Bed ↔ Admission
+Bed.hasMany(Admission, { foreignKey: 'bed_id', as: 'admissions' });
+Admission.belongsTo(Bed, { foreignKey: 'bed_id', as: 'bed' });
+
+// RoomTransfer associations
+Admission.hasMany(RoomTransfer, { foreignKey: 'admission_id', as: 'roomTransfers', onDelete: 'CASCADE' });
+RoomTransfer.belongsTo(Admission, { foreignKey: 'admission_id', as: 'admission' });
+Patient.hasMany(RoomTransfer, { foreignKey: 'patient_id', as: 'roomTransfers', onDelete: 'CASCADE' });
+RoomTransfer.belongsTo(Patient, { foreignKey: 'patient_id', as: 'patient' });
+RoomTransfer.belongsTo(Room, { foreignKey: 'from_room_id', as: 'fromRoom' });
+RoomTransfer.belongsTo(Room, { foreignKey: 'to_room_id', as: 'toRoom' });
+RoomTransfer.belongsTo(Bed, { foreignKey: 'from_bed_id', as: 'fromBed' });
+RoomTransfer.belongsTo(Bed, { foreignKey: 'to_bed_id', as: 'toBed' });
+RoomTransfer.belongsTo(User, { foreignKey: 'transferred_by', as: 'transferredBy' });
+RoomTransfer.belongsTo(User, { foreignKey: 'ordered_by', as: 'orderedBy' });
+
+// ExternalTransfer associations
+Admission.hasMany(ExternalTransfer, { foreignKey: 'admission_id', as: 'externalTransfers', onDelete: 'CASCADE' });
+ExternalTransfer.belongsTo(Admission, { foreignKey: 'admission_id', as: 'admission' });
+Patient.hasMany(ExternalTransfer, { foreignKey: 'patient_id', as: 'externalTransfers', onDelete: 'CASCADE' });
+ExternalTransfer.belongsTo(Patient, { foreignKey: 'patient_id', as: 'patient' });
+ExternalTransfer.belongsTo(User, { foreignKey: 'approving_doctor_id', as: 'approvingDoctor' });
+ExternalTransfer.belongsTo(User, { foreignKey: 'prepared_by', as: 'preparedBy' });
+ExternalTransfer.belongsTo(User, { foreignKey: 'confirmed_by', as: 'confirmedBy' });
+
+// DoctorSchedule associations
+User.hasMany(DoctorSchedule, { foreignKey: 'doctor_id', as: 'doctorSchedules', onDelete: 'CASCADE' });
+DoctorSchedule.belongsTo(User, { foreignKey: 'doctor_id', as: 'doctor' });
+DoctorSchedule.belongsTo(User, { foreignKey: 'relieved_doctor_id', as: 'relievedDoctor' });
+DoctorSchedule.belongsTo(User, { foreignKey: 'created_by', as: 'createdBy' });
+
+// NursingActivity associations
+Admission.hasMany(NursingActivity, { foreignKey: 'admission_id', as: 'nursingActivities', onDelete: 'CASCADE' });
+NursingActivity.belongsTo(Admission, { foreignKey: 'admission_id', as: 'admission' });
+Patient.hasMany(NursingActivity, { foreignKey: 'patient_id', as: 'nursingActivities', onDelete: 'CASCADE' });
+NursingActivity.belongsTo(Patient, { foreignKey: 'patient_id', as: 'patient' });
+User.hasMany(NursingActivity, { foreignKey: 'performed_by', as: 'nursingActivities' });
+NursingActivity.belongsTo(User, { foreignKey: 'performed_by', as: 'performedBy' });
 
 // Patient ↔ Consultation
 Patient.hasMany(Consultation, { foreignKey: 'patient_id', as: 'consultations', onDelete: 'CASCADE' });
@@ -178,7 +226,12 @@ module.exports = {
   User,
   Patient,
   Room,
+  Bed,
   Admission,
+  RoomTransfer,
+  ExternalTransfer,
+  DoctorSchedule,
+  NursingActivity,
   Consultation,
   Prescription,
   PrescriptionItem,

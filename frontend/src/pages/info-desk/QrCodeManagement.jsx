@@ -50,12 +50,20 @@ export default function QrCodeManagement() {
 
   async function handleGenerate(e) {
     e.preventDefault(); setError('');
+    if (!form.patient_id) {
+      setError('Please select a patient.');
+      return;
+    }
+    if (!['discharge', 'in_hospital'].includes(form.type)) {
+      setError('Please select a valid QR code type.');
+      return;
+    }
     try {
       const { data } = await api.post('/qr-codes/generate', form);
       setSuccess('QR Code generated successfully!');
       setModal(null); fetchQrCodes();
       setTimeout(() => setSuccess(''), 3000);
-    } catch (err) { setError(err.response?.data?.message || 'Failed to generate QR code.'); }
+    } catch (err) { setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to generate QR code.'); }
   }
 
   const filtered = qrCodes.filter(qr => {
@@ -120,33 +128,36 @@ export default function QrCodeManagement() {
 
       {/* Generate Modal */}
       {modal === 'generate' && (
-        <div style={overlay} onClick={() => setModal(null)}>
-          <div style={modalBox} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid #f1f5f9' }}>
-              <h3 style={{ margin: 0 }}>Generate QR Code</h3>
-              <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
+        <div className="modal-overlay" onClick={() => setModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 500 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Generate QR Code</h3>
+                <p className="modal-subtitle">Create a patient identification or discharge QR code.</p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal"><X size={20} /></button>
             </div>
-            <form onSubmit={handleGenerate}>
-              <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {error && <div style={{ padding: '10px 14px', background: '#fee2e2', color: '#991b1b', borderRadius: 8, fontSize: '0.85rem' }}>{error}</div>}
-                <div><label style={lbl}>Patient *</label>
-                  <select style={inp} value={form.patient_id} onChange={e => onPatientChange(e.target.value)} required>
+            <form className="modal-form" onSubmit={handleGenerate}>
+              <div className="modal-body">
+                {error && <div className="modal-alert-error">{error}</div>}
+                <div className="modal-form-group"><label>Patient *</label>
+                  <select value={form.patient_id} onChange={e => onPatientChange(e.target.value)} required>
                     <option value="">Select Patient</option>
                     {patients.map(p => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}
                   </select></div>
-                <div><label style={lbl}>Admission</label>
-                  <select style={inp} value={form.admission_id} onChange={e => setForm({...form, admission_id: e.target.value})}>
+                <div className="modal-form-group"><label>Admission</label>
+                  <select value={form.admission_id} onChange={e => setForm({...form, admission_id: e.target.value})}>
                     <option value="">Select Admission (Optional)</option>
                     {patientAdmissions.map(a => <option key={a.id} value={a.id}>#{a.id} — {new Date(a.admission_date).toLocaleDateString()} ({a.status})</option>)}
                   </select></div>
-                <div><label style={lbl}>QR Type</label>
-                  <select style={inp} value={form.type} onChange={e => setForm({...form, type: e.target.value})}>
+                <div className="modal-form-group"><label>QR Type</label>
+                  <select value={form.type} onChange={e => setForm({...form, type: e.target.value})}>
                     <option value="discharge">Discharge</option><option value="in_hospital">In Hospital</option>
                   </select></div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 24px', borderTop: '1px solid #f1f5f9' }}>
-                <button type="button" className="action-btn outline" onClick={() => setModal(null)}>Cancel</button>
-                <button type="submit" className="action-btn primary">Generate QR Code</button>
+              <div className="modal-footer">
+                <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>Cancel</button>
+                <button type="submit" className="admin-btn-primary">Generate QR Code</button>
               </div>
             </form>
           </div>
@@ -155,23 +166,29 @@ export default function QrCodeManagement() {
 
       {/* View Modal */}
       {modal === 'view' && viewData && (
-        <div style={overlay} onClick={() => setModal(null)}>
-          <div style={modalBox} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid #f1f5f9' }}>
-              <h3 style={{ margin: 0 }}>QR Code Details</h3>
-              <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
+        <div className="modal-overlay" onClick={() => setModal(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 500 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>QR Code Details</h3>
+                <p className="modal-subtitle">{viewData.patient?.first_name} {viewData.patient?.last_name}</p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal"><X size={20} /></button>
             </div>
-            <div style={{ padding: 24, textAlign: 'center' }}>
-              <div style={{ background: '#f8fafc', borderRadius: 16, padding: 32, marginBottom: 20, border: '1px solid #e2e8f0', display: 'inline-block' }}>
-                <QrCode size={120} style={{ color: '#1e293b' }} />
-                <p style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: '#64748b', marginTop: 12, wordBreak: 'break-all' }}>{viewData.code}</p>
+            <div className="modal-body" style={{ textAlign: 'center' }}>
+              <div style={{ background: '#ffffff', borderRadius: 16, padding: 28, margin: '0 auto', border: '1px solid rgba(148,163,184,0.28)', display: 'inline-block' }}>
+                <QrCode size={120} style={{ color: '#0f172a', margin: '0 auto' }} />
+                <p style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: '#475569', marginTop: 12, marginBottom: 0, wordBreak: 'break-all' }}>{viewData.code}</p>
               </div>
               <div style={{ textAlign: 'left', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <p><strong>Patient:</strong> {viewData.patient?.first_name} {viewData.patient?.last_name}</p>
-                <p><strong>Type:</strong> {viewData.type?.replace('_', ' ')}</p>
-                <p><strong>Status:</strong> <span className={`badge ${viewData.status}`}>{viewData.status}</span></p>
-                <p><strong>Bound:</strong> {viewData.boundUser ? viewData.boundUser.email : 'Not yet'}</p>
+                <p style={{ margin: 0 }}><strong>Patient:</strong> {viewData.patient?.first_name} {viewData.patient?.last_name}</p>
+                <p style={{ margin: 0 }}><strong>Type:</strong> {viewData.type?.replace('_', ' ')}</p>
+                <p style={{ margin: 0 }}><strong>Status:</strong> <span className={`badge ${viewData.status}`}>{viewData.status}</span></p>
+                <p style={{ margin: 0 }}><strong>Bound:</strong> {viewData.boundUser ? viewData.boundUser.email : 'Not yet'}</p>
               </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>Close</button>
             </div>
           </div>
         </div>

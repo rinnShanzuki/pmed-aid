@@ -7,6 +7,7 @@ import {
   Archive, Minus
 } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { validateIntRange } from '../../utils/validation';
 
 const INITIAL_FORM = {
   name: '',
@@ -214,10 +215,23 @@ export default function PharmacyInventory() {
   async function handleFormSubmit(e) {
     e.preventDefault();
     setError('');
+    const medName = String(form.name || '').trim();
+    if (medName.length < 2) {
+      setError('Medication name must be at least 2 characters.');
+      return;
+    }
+    const stockErr = validateIntRange(form.stock, 'Stock quantity', { min: 0, max: 100000, required: modal === 'add' });
+    if (stockErr) {
+      setError(stockErr);
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = {
         ...form,
+        name: medName,
+        generic_name: String(form.generic_name || '').trim(),
+        description: String(form.description || '').trim(),
         stock: parseInt(form.stock, 10) || 0,
         unit_price: 0
       };
@@ -233,7 +247,7 @@ export default function PharmacyInventory() {
       fetchInventory();
       setTimeout(() => setSuccess(''), 3500);
     } catch (err) {
-      setError(err.response?.data?.message || 'Operation failed. Please verify input.');
+      setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Operation failed. Please verify input.');
     } finally {
       setSubmitting(false);
     }
@@ -242,14 +256,14 @@ export default function PharmacyInventory() {
   async function handleRestockSubmit(e) {
     e.preventDefault();
     setError('');
+    const qtyErr = validateIntRange(restockQty, 'Quantity to add', { min: 1, max: 50000, required: true });
+    if (qtyErr) {
+      setError(qtyErr);
+      return;
+    }
     setSubmitting(true);
     try {
       const qty = parseInt(restockQty, 10);
-      if (!qty || qty <= 0) {
-        setError('Please enter a valid positive quantity.');
-        setSubmitting(false);
-        return;
-      }
       await api.post(`/pharmacy/restock/${selectedMed.id}`, { quantity: qty });
       setSuccess(`Successfully added +${qty} units to ${selectedMed.name}.`);
       setModal(null);
@@ -266,6 +280,19 @@ export default function PharmacyInventory() {
     e.preventDefault();
     if (!dispenseModal) return;
     setError('');
+    if (!dispenseForm.medication_id) {
+      setError('Please select an inventory item.');
+      return;
+    }
+    const selectedStockMed = medications.find(m => String(m.id) === String(dispenseForm.medication_id));
+    const maxStock = selectedStockMed ? Number(selectedStockMed.stock) : 10000;
+    const qtyErr = validateIntRange(dispenseForm.quantity, 'Quantity to dispense', { min: 1, max: Math.max(1, maxStock), required: true });
+    if (qtyErr) {
+      setError(selectedStockMed && Number(dispenseForm.quantity) > maxStock
+        ? `Cannot dispense ${dispenseForm.quantity} units — only ${maxStock} available in stock.`
+        : qtyErr);
+      return;
+    }
     setSubmitting(true);
     try {
       await api.post('/pharmacy/dispense', {
@@ -678,7 +705,7 @@ export default function PharmacyInventory() {
                 No pending prescriptions to dispense.
               </p>
               <p style={{ fontSize: '0.85rem', margin: '4px 0 0', color: 'var(--admin-text-muted)' }}>
-                All outpatient and discharge prescriptions have been fulfilled.
+                All in-hospital and discharge prescriptions have been fulfilled.
               </p>
             </div>
           ) : (
@@ -742,7 +769,7 @@ export default function PharmacyInventory() {
                           <td>{item.duration}</td>
                           <td style={{ textTransform: 'capitalize' }}>{item.route}</td>
                           <td style={{ textAlign: 'right' }}>
-                            {item.status === 'completed' ? (
+                            {item.dispensed ? (
                               <span style={{
                                 display: 'inline-flex', alignItems: 'center', gap: 5,
                                 background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e', padding: '4px 10px',

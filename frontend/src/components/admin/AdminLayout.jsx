@@ -4,7 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import {
   LayoutDashboard, Users, UserCog, Pill, BarChart3,
   Settings, LogOut, Activity, Menu, X, Bed, ClipboardList,
-  QrCode, ShieldCheck
+  QrCode, ShieldCheck, CalendarDays
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
 import ThemeToggle from '../common/ThemeToggle';
@@ -17,8 +17,9 @@ const navItems = [
   { section: 'Hospital Management' },
   { to: '/admin/users', icon: UserCog, label: 'User Management' },
   { to: '/admin/patients', icon: Users, label: 'Patient Records' },
-  { to: '/admin/rooms', icon: Bed, label: 'Rooms & Wards' },
-  { to: '/admin/admissions', icon: ClipboardList, label: 'Admissions & OPD Ledger' },
+  { to: '/admin/rooms', icon: Bed, label: 'Rooms & Beds' },
+  { to: '/admin/doctor-schedule', icon: CalendarDays, label: 'Doctor Duty Roster' },
+  { to: '/admin/admissions', icon: ClipboardList, label: 'Admissions & Clinical Ledger' },
   { to: '/admin/inventory', icon: Pill, label: 'Pharmacy Inventory' },
 
   { section: 'Security & Monitoring' },

@@ -53,25 +53,14 @@ export function getNotificationRoute(notification, role = 'patient') {
     if (role === 'nurse') return { path: '/nurse/patients', state: {} };
   }
 
-  // 3. Outpatient Consultation Completed
-  if (title.includes('outpatient consultation completed') || message.includes('outpatient consultation')) {
-    if (role === 'info_desk' || role === 'admin') {
-      return {
-        path: '/info-desk/opd?tab=outpatient',
-        state: { tab: 'outpatient', targetConsultationId: cId }
-      };
-    }
-    if (role === 'doctor') return { path: '/doctor/consultations', state: {} };
-  }
-
-  // 4. Consultation Queue / Arrivals / New Consultation / Assigned Doctor
+  // 3. Consultation Queue / Arrivals / New Consultation / Assigned Doctor
   if (title.includes('consultation') || title.includes('queue') || title.includes('assigned')) {
     if (role === 'doctor') return { path: '/doctor/consultations', state: {} };
     if (role === 'nurse') return { path: '/nurse/patients', state: {} };
     if (role === 'info_desk' || role === 'admin') {
       return {
-        path: '/info-desk/opd?tab=arrivals',
-        state: { tab: 'arrivals', targetConsultationId: cId }
+        path: '/info-desk/admissions?tab=rounds',
+        state: { tab: 'rounds', targetConsultationId: cId }
       };
     }
   }
@@ -90,8 +79,7 @@ export function getNotificationRoute(notification, role = 'patient') {
   // 6. Prescriptions (ready for QR, take-home, updated, created)
   if (title.includes('prescription') || message.includes('prescription')) {
     if (role === 'info_desk' || role === 'admin') {
-      const isOutpatient = title.includes('take-home') || message.includes('take-home') || message.includes('outpatient');
-      const tab = isOutpatient ? 'outpatient' : 'inpatient';
+      const tab = 'inpatient';
       const q = pId ? `?tab=${tab}&viewPrescriptionId=${pId}` : `?tab=${tab}`;
       return {
         path: `/info-desk/prescriptions${q}`,

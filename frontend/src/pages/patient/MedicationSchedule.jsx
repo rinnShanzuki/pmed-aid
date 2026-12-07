@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { CheckCircle, XCircle, Clock, Calendar, AlertCircle, RotateCcw, Pill, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { usePortalSync } from '../../hooks/usePortalSync';
 
 export default function MedicationSchedule() {
   const [schedules, setSchedules] = useState([]);
@@ -9,13 +10,9 @@ export default function MedicationSchedule() {
   const [activeTab, setActiveTab] = useState('today'); // 'today' | 'tomorrow' | 'all'
   const [processingId, setProcessingId] = useState(null);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  async function fetchData() {
+  const fetchData = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const meRes = await api.get('/patients/me');
       const pId = meRes.data.data.id;
       const schedRes = await api.get(`/schedules/patient/${pId}`);
@@ -23,9 +20,17 @@ export default function MedicationSchedule() {
     } catch (err) {
       console.error('Failed to fetch schedules:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  usePortalSync(['schedule:updated', 'prescription:created', 'prescription:updated'], () => {
+    fetchData(true);
+  });
 
   async function handleConfirm(id) {
     if (!window.confirm("Confirm that you have taken this medication dose?")) return;
@@ -77,7 +82,7 @@ export default function MedicationSchedule() {
     displayedSchedules = [...schedules].sort((a, b) => new Date(a.scheduled_time) - new Date(b.scheduled_time));
   }
 
-  const completedToday = todaysSchedules.filter(s => s.status === 'completed').length;
+  const completedToday = todaysSchedules.filter(s => s.status === 'completed' || s.status === 'administered').length;
   const totalToday = todaysSchedules.length;
 
   return (
@@ -242,7 +247,7 @@ export default function MedicationSchedule() {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {displayedSchedules.map((s) => {
-            const isCompleted = s.status === 'completed';
+            const isCompleted = s.status === 'completed' || s.status === 'administered';
             const isMissed = s.status === 'missed';
             const isPending = s.status === 'pending';
             const schedDate = new Date(s.scheduled_time);
@@ -358,24 +363,26 @@ export default function MedicationSchedule() {
                           </div>
                         )}
                       </div>
-                      <button
-                        onClick={() => handleUnconfirm(s.id)}
-                        disabled={processingId === s.id}
-                        title="Undo confirmation"
-                        style={{
-                          background: 'transparent',
-                          border: '1px solid rgba(255, 255, 255, 0.15)',
-                          color: 'var(--text-muted, #94a3b8)',
-                          borderRadius: 6,
-                          padding: '6px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
-                      >
-                        <RotateCcw size={14} />
-                      </button>
+                      {s.status === 'completed' && (
+                        <button
+                          onClick={() => handleUnconfirm(s.id)}
+                          disabled={processingId === s.id}
+                          title="Undo confirmation"
+                          style={{
+                            background: 'transparent',
+                            border: '1px solid rgba(255, 255, 255, 0.15)',
+                            color: 'var(--text-muted, #94a3b8)',
+                            borderRadius: 6,
+                            padding: '6px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}
+                        >
+                          <RotateCcw size={14} />
+                        </button>
+                      )}
                     </div>
                   ) : isMissed ? (
                     <span style={{

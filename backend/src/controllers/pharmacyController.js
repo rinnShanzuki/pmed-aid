@@ -1,4 +1,5 @@
 const { Medication, Prescription, PrescriptionItem, Patient, User, AuditLog } = require('../models');
+const { validationResult } = require('express-validator');
 const { Op } = require('sequelize');
 const sequelize = require('../config/db');
 
@@ -36,17 +37,18 @@ exports.getInventory = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-// ─── Get pending pickups (outpatient & discharge prescriptions awaiting dispensing) ──
+// ─── Get pending pickups (in-hospital & discharge prescriptions awaiting dispensing) ──
 exports.getPendingPickups = async (req, res, next) => {
   try {
     const typeFilter = req.query.type
       ? { type: req.query.type }
-      : { type: { [Op.in]: ['outpatient', 'discharge', 'in_hospital'] } };
+      : { type: { [Op.in]: ['discharge', 'in_hospital'] } };
 
     const prescriptions = await Prescription.findAll({
       where: {
         ...typeFilter,
         status: 'active',
+        dispensed: false,
       },
       include: [
         {
@@ -59,16 +61,16 @@ exports.getPendingPickups = async (req, res, next) => {
         },
         {
           model: PrescriptionItem, as: 'items',
-          attributes: ['id', 'medication_name', 'dosage', 'frequency', 'frequency_unit', 'duration', 'route', 'instructions', 'status'],
+          attributes: ['id', 'medication_name', 'dosage', 'frequency', 'frequency_unit', 'duration', 'route', 'instructions', 'status', 'dispensed', 'dispensed_at'],
           separate: true,
         },
       ],
       order: [['created_at', 'DESC']],
     });
 
-    // Filter to only prescriptions that have at least 1 active/pending item (not completed)
-    const pending = prescriptions.filter(p => 
-      p.items && p.items.length > 0 && p.items.some(item => item.status !== 'completed')
+    // Filter to only prescriptions that have at least 1 undispensed active item
+    const pending = prescriptions.filter(p =>
+      p.items && p.items.length > 0 && p.items.some(item => !item.dispensed && item.status !== 'discontinued')
     );
 
     res.json({ success: true, data: pending });
@@ -80,13 +82,19 @@ exports.getPendingPickups = async (req, res, next) => {
 
 // ─── Dispense medication (deduct stock) ──────────────────────────────────
 exports.dispenseMedication = async (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Validation failed.', errors: errors.array() });
+  }
+
   const t = await sequelize.transaction();
   try {
-    const { prescription_item_id, medication_id, quantity } = req.body;
+    const { prescription_item_id, medication_id } = req.body;
+    const quantity = parseInt(req.body.quantity, 10);
 
-    if (!prescription_item_id || !medication_id || !quantity || quantity <= 0) {
+    if (!prescription_item_id || !medication_id || !Number.isInteger(quantity) || quantity <= 0) {
       await t.rollback();
-      return res.status(400).json({ success: false, message: 'prescription_item_id, medication_id, and a positive quantity are required.' });
+      return res.status(400).json({ success: false, message: 'prescription_item_id, medication_id, and a positive integer quantity are required.' });
     }
 
     // 1. Find the inventory medication
@@ -111,23 +119,26 @@ exports.dispenseMedication = async (req, res, next) => {
       { transaction: t }
     );
 
-    // 3. Mark the prescription item as completed (dispensed)
+    // 3. Mark the prescription item as dispensed (preserve regimen status as active until course completes)
     const prescriptionItem = await PrescriptionItem.findByPk(prescription_item_id, { transaction: t });
     if (!prescriptionItem) {
       await t.rollback();
       return res.status(404).json({ success: false, message: 'Prescription item not found.' });
     }
-    await prescriptionItem.update({ status: 'completed' }, { transaction: t });
+    const dispensedAt = new Date();
+    await prescriptionItem.update({ dispensed: true, dispensed_at: dispensedAt }, { transaction: t });
 
-    // 4. Check if all items in the prescription are completed → mark prescription as completed
+    // 4. Check if all items in the prescription are dispensed → mark parent prescription as dispensed
     const siblingItems = await PrescriptionItem.findAll({
       where: { prescription_id: prescriptionItem.prescription_id },
       transaction: t,
     });
-    const allDone = siblingItems.every(item => item.id === prescription_item_id ? true : item.status === 'completed');
-    if (allDone) {
+    const allDispensed = siblingItems.every(item =>
+      item.id === prescription_item_id || item.dispensed || item.status === 'discontinued'
+    );
+    if (allDispensed) {
       await Prescription.update(
-        { status: 'completed' },
+        { dispensed: true, dispensed_at: dispensedAt },
         { where: { id: prescriptionItem.prescription_id }, transaction: t }
       );
     }
@@ -199,11 +210,16 @@ exports.dispenseMedication = async (req, res, next) => {
 // ─── Restock medication ──────────────────────────────────────────────────
 exports.restockMedication = async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const { quantity } = req.body;
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Validation failed.', errors: errors.array() });
+    }
 
-    if (!quantity || quantity <= 0) {
-      return res.status(400).json({ success: false, message: 'A positive quantity is required.' });
+    const { id } = req.params;
+    const quantity = parseInt(req.body.quantity, 10);
+
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      return res.status(400).json({ success: false, message: 'A positive whole-number quantity is required.' });
     }
 
     const medication = await Medication.findByPk(id);

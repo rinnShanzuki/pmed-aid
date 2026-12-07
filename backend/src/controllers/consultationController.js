@@ -98,9 +98,11 @@ exports.getAll = async (req, res, next) => {
     if (req.query.consultation_type) {
       const types = req.query.consultation_type.split(',');
       where.consultation_type = types.length > 1 ? types : types[0];
+    } else if (req.query.admission_required === undefined && req.query.include_opd !== 'true') {
+      where.consultation_type = { [Op.in]: ['inpatient_initial', 'inpatient_followup'] };
     }
 
-    if (req.user && req.user.role === 'doctor') {
+    if (req.user && req.user.role === 'doctor' && !req.query.patient_id && !req.query.admission_id) {
       where.doctor_id = req.user.id;
     }
 
@@ -110,6 +112,7 @@ exports.getAll = async (req, res, next) => {
         { model: Patient, as: 'patient' },
         { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name', 'department'] },
         { model: User, as: 'referringDoctor', attributes: ['id', 'first_name', 'last_name', 'department'] },
+        { model: Prescription, as: 'prescriptions', attributes: ['id', 'status', 'type', 'created_at'], required: false },
         {
           model: Admission,
           as: 'admission',
@@ -237,103 +240,18 @@ exports.requestAdmission = async (req, res, next) => {
 
     // Emit real-time event
     const io = getIo();
-    io.emit('consultation:admission_requested', {
-      consultation: await Consultation.findByPk(consultation.id, {
+    if (io) {
+      const enriched = await Consultation.findByPk(consultation.id, {
         include: [
           { model: Patient, as: 'patient' },
           { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name'] },
         ],
-      }),
-      timestamp: new Date()
-    });
+      });
+      io.emit('consultation:admission_requested', { consultation: enriched, timestamp: new Date() });
+      io.emit('consultation:updated', { consultation: enriched, timestamp: new Date() });
+    }
 
     res.json({ success: true, message: 'Admission requested successfully.', data: consultation });
-  } catch (error) { next(error); }
-};
-
-exports.completeOutpatient = async (req, res, next) => {
-  try {
-    const consultation = await Consultation.findByPk(req.params.id, {
-      include: [{ model: Patient, as: 'patient' }],
-    });
-    if (!consultation) return res.status(404).json({ success: false, message: 'Consultation not found.' });
-
-    await consultation.update({
-      admission_required: false,
-      diagnosis: req.body.diagnosis || consultation.diagnosis,
-      doctor_notes: req.body.doctor_notes || consultation.doctor_notes,
-      chief_complaint: req.body.chief_complaint || consultation.chief_complaint,
-      vital_signs: req.body.vital_signs || consultation.vital_signs,
-      status: 'completed',
-    });
-
-    // Check if there's an existing prescription for this consultation
-    let prescription = await Prescription.findOne({
-      where: { consultation_id: consultation.id, type: 'outpatient' },
-      include: [{ model: PrescriptionItem, as: 'items', attributes: ['id'] }],
-      order: [['created_at', 'DESC']],
-    });
-
-    const isHandover = req.body.handover === true;
-    if (!prescription && isHandover) {
-      prescription = await Prescription.create({
-        consultation_id: consultation.id,
-        patient_id: consultation.patient_id,
-        doctor_id: consultation.doctor_id || req.user.id,
-        type: 'outpatient',
-        status: 'pending_encoding',
-        notes: req.body.doctor_notes || consultation.doctor_notes || null,
-      });
-    } else if (prescription && isHandover && prescription.status !== 'pending_encoding') {
-      await prescription.update({ status: 'pending_encoding' });
-    }
-
-    const hasPrescriptionItems = Boolean(prescription?.items?.length);
-    if (prescription && hasPrescriptionItems && !isHandover) {
-      const qrCode = await QrCode.findOne({ where: { consultation_id: consultation.id, type: 'outpatient' } });
-      if (!qrCode) {
-        await QrCode.create({
-          patient_id: consultation.patient_id,
-          admission_id: null,
-          consultation_id: consultation.id,
-          prescription_id: prescription.id,
-          type: 'outpatient',
-        });
-      } else if (qrCode.prescription_id !== prescription.id) {
-        await qrCode.update({ prescription_id: prescription.id });
-      }
-    }
-
-    if (consultation.patient) {
-      await consultation.patient.update({ patient_type: 'outpatient' });
-    }
-
-    const notifyTitle = isHandover ? 'Prescription Handover' : 'Outpatient Consultation Completed';
-    const notifyMsg = isHandover
-      ? `Dr. has handed over an outpatient prescription for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. Ready for encoding.`
-      : hasPrescriptionItems
-        ? `Consultation completed for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. Prescription #${prescription.id} and QR code ready to print.`
-        : `Consultation completed for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. No prescription was recorded.`;
-
-    await notifyInfoDesk({
-      type: 'alert',
-      title: notifyTitle,
-      message: notifyMsg,
-      priority: isHandover ? 'high' : 'medium',
-      related_consultation_id: consultation.id,
-      related_prescription_id: prescription?.id || null,
-    });
-
-    await AuditLog.create({
-      user_id: req.user.id,
-      action: 'outpatient_consultation_completed',
-      entity_type: 'consultation',
-      entity_id: consultation.id,
-      details: { patient_id: consultation.patient_id },
-      ip_address: req.ip,
-    });
-
-    res.json({ success: true, message: 'Outpatient consultation completed.', data: consultation });
   } catch (error) { next(error); }
 };
 
@@ -356,9 +274,10 @@ exports.handoverPrescription = async (req, res, next) => {
     // Create a pending_encoding prescription for handover
     const prescription = await Prescription.create({
       consultation_id: consultation.id,
+      admission_id: consultation.admission_id || null,
       patient_id: consultation.patient_id,
       doctor_id: req.user.id,
-      type: 'outpatient',
+      type: 'in_hospital',
       status: 'pending_encoding',
       notes: req.body.notes, // Pass doctor's notes to the prescription draft
     });
@@ -366,7 +285,7 @@ exports.handoverPrescription = async (req, res, next) => {
     await notifyInfoDesk({
       type: 'alert',
       title: 'Prescription Handover',
-      message: `Dr. has handed over an outpatient prescription for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. Ready for encoding.`,
+      message: `Dr. has handed over an inpatient prescription for ${consultation.patient?.first_name || 'a patient'} ${consultation.patient?.last_name || ''}. Ready for encoding.`,
       priority: 'high',
       related_prescription_id: prescription.id,
     });

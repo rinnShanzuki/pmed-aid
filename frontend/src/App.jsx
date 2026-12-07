@@ -10,6 +10,8 @@ import Unauthorized from './pages/Unauthorized';
 
 // Admin
 import AdminLayout from './components/admin/AdminLayout';
+import DoctorSchedule from './pages/common/DoctorSchedule';
+import ShiftEndorsement from './pages/common/ShiftEndorsement';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
 import PatientManagement from './pages/admin/PatientManagement';
@@ -26,7 +28,6 @@ import SystemSettings from './pages/admin/SystemSettings';
 import InfoDeskLayout from './components/info-desk/InfoDeskLayout';
 import InfoDeskDashboard from './pages/info-desk/InfoDeskDashboard';
 import PatientRegistration from './pages/info-desk/PatientRegistration';
-import OpdManagement from './pages/info-desk/OpdManagement';
 import AdmissionManagement from './pages/info-desk/AdmissionManagement';
 import PatientMonitoring from './pages/info-desk/PatientMonitoring';
 import PrescriptionManagement from './pages/info-desk/PrescriptionManagement';
@@ -174,6 +175,7 @@ export default function App() {
               <Route path="patients" element={<PatientManagement />} />
               <Route path="patients/:id" element={<PatientRecordAdmin />} />
               <Route path="rooms" element={<RoomManagement />} />
+              <Route path="doctor-schedule" element={<DoctorSchedule />} />
               <Route path="admissions" element={<ClinicalLedger />} />
               <Route path="inventory" element={<PharmacyInventory />} />
               <Route path="qr-codes" element={<QrManagement />} />
@@ -190,9 +192,11 @@ export default function App() {
             }>
               <Route index element={<InfoDeskDashboard />} />
               <Route path="registration" element={<PatientRegistration />} />
-              <Route path="opd" element={<OpdManagement />} />
               <Route path="admissions" element={<AdmissionManagement />} />
+              <Route path="doctor-schedule" element={<DoctorSchedule />} />
               <Route path="monitoring" element={<PatientMonitoring />} />
+              <Route path="endorsement" element={<ShiftEndorsement />} />
+              <Route path="reports" element={<ReportsAnalytics />} />
               <Route path="prescriptions" element={<PrescriptionManagement />} />
               <Route path="qr-codes" element={<QrCodeManagement />} />
               <Route path="patients/:id" element={<PatientRecord />} />
@@ -220,6 +224,7 @@ export default function App() {
               <Route path="consultations" element={<Consultations />} />
               <Route path="prescriptions" element={<Prescriptions />} />
               <Route path="medication-plans" element={<MedicationPlans />} />
+              <Route path="endorsement" element={<ShiftEndorsement />} />
             </Route>
 
             {/* ── Nurse (nested) ── */}
@@ -233,6 +238,7 @@ export default function App() {
               <Route path="administration" element={<MedAdministration />} />
               <Route path="scanner" element={<QrScanner />} />
               <Route path="monitoring" element={<MedMonitoring />} />
+              <Route path="endorsement" element={<ShiftEndorsement />} />
               <Route path="alerts" element={<AlertCenter />} />
             </Route>
 

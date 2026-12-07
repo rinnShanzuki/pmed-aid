@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { Search, Plus, Pencil, Trash2, X, Users as UsersIcon } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import { validateEmail, validatePassword, validatePersonName } from '../../utils/validation';
 
 const ROLE_COLORS = {
   admin: '#7c3aed',
@@ -11,8 +12,19 @@ const ROLE_COLORS = {
   pharmacy: '#b45309'
 };
 
+const DOCTOR_DEPARTMENTS = ['Inpatient / Admission'];
+
+function normalizeDoctorDepartment(dept) {
+  const d = String(dept || '').toLowerCase();
+  if (!d) return '';
+  if (d.includes('inpatient') || d.includes('ward') || d.includes('er') || d.includes('admission')) {
+    return 'Inpatient / Admission';
+  }
+  return '';
+}
+
 const INITIAL_FORM = {
-  first_name: '', last_name: '', email: '', password: '', role: 'doctor', is_active: true
+  first_name: '', last_name: '', email: '', password: '', role: 'doctor', department: '', is_active: true
 };
 
 export default function UserManagement() {
@@ -64,6 +76,7 @@ export default function UserManagement() {
       email: user.email,
       password: '',
       role: user.role,
+      department: user.role === 'doctor' ? normalizeDoctorDepartment(user.department) : (user.department || 'General'),
       is_active: user.is_active,
     });
     setEditId(user.id);
@@ -74,12 +87,31 @@ export default function UserManagement() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    const fnErr = validatePersonName(form.first_name, 'First Name');
+    if (fnErr) { setError(fnErr); return; }
+    const lnErr = validatePersonName(form.last_name, 'Last Name');
+    if (lnErr) { setError(lnErr); return; }
+    const emailErr = validateEmail(form.email, { requireStaffDomain: true });
+    if (emailErr) { setError(emailErr); return; }
+    const pwErr = validatePassword(form.password, { required: modal === 'add', minLength: 6 });
+    if (pwErr) { setError(pwErr); return; }
+    if (form.role === 'doctor' && !DOCTOR_DEPARTMENTS.includes(form.department)) {
+      setError('Please select a doctor assignment (Inpatient / Admission).');
+      return;
+    }
+
     try {
+      const payload = {
+        ...form,
+        first_name: form.first_name.trim(),
+        last_name: form.last_name.trim(),
+        email: form.email.trim().toLowerCase(),
+        department: form.role === 'doctor' ? form.department : 'General',
+      };
       if (modal === 'add') {
-        await api.post('/users', form);
+        await api.post('/users', payload);
         setSuccess('User created successfully!');
       } else {
-        const payload = { ...form };
         if (!payload.password) delete payload.password;
         await api.put(`/users/${editId}`, payload);
         setSuccess('User updated successfully!');
@@ -88,7 +120,7 @@ export default function UserManagement() {
       fetchUsers();
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.response?.data?.message || 'Operation failed.');
+      setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Operation failed.');
     }
   }
 
@@ -194,7 +226,14 @@ export default function UserManagement() {
                       </div>
                     </div>
                   </td>
-                  <td><span className={`badge badge-${u.role}`}>{u.role?.replace('_', ' ')}</span></td>
+                  <td>
+                    <span className={`badge badge-${u.role}`}>{u.role?.replace('_', ' ')}</span>
+                    {u.role === 'doctor' && normalizeDoctorDepartment(u.department) && (
+                      <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 3 }}>
+                        Admission / Ward
+                      </div>
+                    )}
+                  </td>
                   <td><span className={`badge badge-${u.is_active ? 'active' : 'inactive'}`}>{u.is_active ? 'Active' : 'Inactive'}</span></td>
                   <td style={{ fontSize: '0.82rem', color: '#64748b' }}>{new Date(u.createdAt || u.created_at).toLocaleDateString()}</td>
                   <td>
@@ -233,25 +272,57 @@ export default function UserManagement() {
                   <div className="modal-form-row">
                     <div className="modal-form-group">
                       <label>First Name</label>
-                      <input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} required />
+                      <input
+                        placeholder="e.g. Maria"
+                        value={form.first_name}
+                        onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                        required
+                      />
                     </div>
                     <div className="modal-form-group">
                       <label>Last Name</label>
-                      <input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} required />
+                      <input
+                        placeholder="e.g. Santos"
+                        value={form.last_name}
+                        onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                        required
+                      />
                     </div>
                   </div>
                   <div className="modal-form-group">
                     <label>Email</label>
-                    <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+                    <input
+                      type="email"
+                      placeholder="Must end with @pmed-aid.com (e.g. maria.santos@pmed-aid.com)"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      required
+                    />
                   </div>
                   <div className="modal-form-group">
                     <label>{modal === 'edit' ? 'New Password (leave blank to keep)' : 'Password'}</label>
-                    <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} {...(modal === 'add' ? { required: true } : {})} />
+                    <input
+                      type="password"
+                      placeholder={modal === 'edit' ? 'Leave blank to keep current password' : 'Enter password (min. 6 characters)'}
+                      value={form.password}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                      {...(modal === 'add' ? { required: true } : {})}
+                    />
                   </div>
                   <div className="modal-form-row">
                     <div className="modal-form-group">
                       <label>Role</label>
-                      <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                      <select
+                        value={form.role}
+                        onChange={(e) => {
+                          const nextRole = e.target.value;
+                          setForm({
+                            ...form,
+                            role: nextRole,
+                            department: nextRole === 'doctor' ? normalizeDoctorDepartment(form.department) : 'General',
+                          });
+                        }}
+                      >
                         <option value="admin">Admin</option>
                         <option value="doctor">Doctor</option>
                         <option value="nurse">Nurse</option>
@@ -267,6 +338,19 @@ export default function UserManagement() {
                       </select>
                     </div>
                   </div>
+                  {form.role === 'doctor' && (
+                    <div className="modal-form-group">
+                      <label>Doctor Assignment *</label>
+                      <select
+                        value={form.department}
+                        onChange={(e) => setForm({ ...form, department: e.target.value })}
+                        required
+                      >
+                        <option value="">Select doctor assignment</option>
+                        <option value="Inpatient / Admission">Admission (ER / Inpatient Ward)</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="modal-footer">

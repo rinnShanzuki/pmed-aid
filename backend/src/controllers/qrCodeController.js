@@ -2,6 +2,7 @@ const { QrCode, MedicationSchedule, Patient, PrescriptionItem, User, Prescriptio
 const { generateQRDataURL } = require('../utils/qrGenerator');
 const { validationResult } = require('express-validator');
 const { Op } = require('sequelize');
+const { getManilaDayBounds } = require('../utils/timezone');
 
 exports.generate = async (req, res, next) => {
   try {
@@ -47,9 +48,7 @@ exports.scan = async (req, res, next) => {
 
     await qrCode.update(updateData);
 
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+    const { start: today, end: tomorrow } = getManilaDayBounds(now, 0);
 
     const where = {
       patient_id: qrCode.patient_id,

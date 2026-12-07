@@ -1,5 +1,5 @@
 require('dotenv').config();
-const { sequelize, User, Room } = require('../models');
+const { sequelize, User, Room, Bed } = require('../models');
 
 async function migrate() {
   console.log('🔄 Starting Sequelize migration...');
@@ -23,19 +23,26 @@ async function migrate() {
     console.log('  ℹ️  Admin user already exists, skipping seed');
   }
 
-  // Seed default rooms if none exist
+  // Seed RUR Hospital rooms and beds if none exist
   const roomCount = await Room.count();
   if (roomCount === 0) {
-    const rooms = [
-      { room_number: '101A', room_type: 'ward', price_per_day: 50.00 },
-      { room_number: '101B', room_type: 'ward', price_per_day: 50.00 },
-      { room_number: '201', room_type: 'semi_private', price_per_day: 150.00 },
-      { room_number: '202', room_type: 'semi_private', price_per_day: 150.00 },
-      { room_number: '301', room_type: 'private', price_per_day: 300.00 },
-      { room_number: 'ICU-1', room_type: 'icu', price_per_day: 800.00 },
+    const specs = [
+      { room_number: 'Female Ward 1', room_type: 'female_ward', capacity: 3, is_flexible: false, beds: ['Bed 1', 'Bed 2', 'Bed 3'] },
+      { room_number: 'Female Ward 2', room_type: 'female_ward', capacity: 3, is_flexible: false, beds: ['Bed 4', 'Bed 5', 'Bed 6'] },
+      { room_number: 'Male Ward 1', room_type: 'male_ward', capacity: 3, is_flexible: false, beds: ['Bed 1', 'Bed 2', 'Bed 3'] },
+      { room_number: 'Male Ward 2', room_type: 'male_ward', capacity: 3, is_flexible: false, beds: ['Bed 4', 'Bed 5', 'Bed 6'] },
+      { room_number: 'PhilHealth Ward', room_type: 'philhealth_ward', capacity: 3, is_flexible: false, beds: ['Bed 1', 'Bed 2', 'Bed 3'] },
+      { room_number: 'Pedia Ward', room_type: 'pedia_ward', capacity: 4, max_age: 18, is_flexible: false, beds: ['Bed 1', 'Bed 2', 'Bed 3', 'Bed 4'] },
+      { room_number: 'Isolation Room', room_type: 'isolation', capacity: 2, is_flexible: false, beds: ['Bed 1', 'Bed 2'] },
+      { room_number: 'Mangyan Ward', room_type: 'mangyan_ward', capacity: 0, is_flexible: true, beds: [] },
     ];
-    await Room.bulkCreate(rooms);
-    console.log('  ✅ Default rooms seeded');
+    for (const { beds, ...roomData } of specs) {
+      const r = await Room.create(roomData);
+      if (beds.length) {
+        await Bed.bulkCreate(beds.map(b => ({ room_id: r.id, bed_number: b })));
+      }
+    }
+    console.log('  ✅ RUR Hospital rooms and beds seeded');
   } else {
     console.log('  ℹ️  Rooms already exist, skipping seed');
   }

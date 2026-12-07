@@ -1,50 +1,61 @@
-const { User, Patient, Admission, Consultation, Prescription, PrescriptionItem, MedicationSchedule, MedicationLog, AuditLog, Room } = require('../models');
+const { User, Patient, Admission, Consultation, Prescription, PrescriptionItem, MedicationSchedule, MedicationLog, AuditLog, Room, Bed } = require('../models');
 const { Op, fn, col, literal } = require('sequelize');
+const { validationResult } = require('express-validator');
+const { getManilaDateParts, getManilaDayBounds, getManilaDayBoundsFromYmd, getManilaMonthBounds } = require('../utils/timezone');
 
 exports.getDashboardStats = async (req, res) => {
   try {
     // ── KPI Cards ──
     const totalPatients = await Patient.count();
-    const totalConsultations = await Consultation.count();
+    const totalConsultations = await Consultation.count({
+      where: { consultation_type: { [Op.in]: ['inpatient_initial', 'inpatient_followup'] } }
+    });
     const totalAdmissions = await Admission.count();
     const activePatients = await Admission.count({ where: { status: 'admitted' } });
     const totalDoctors = await User.count({ where: { role: 'doctor' } });
     const totalNurses = await User.count({ where: { role: 'nurse' } });
     const totalPrescriptions = await Prescription.count();
 
-    // Adherence Rate: completed / (completed + missed) * 100
-    const completedSchedules = await MedicationSchedule.count({ where: { status: 'completed' } });
-    const missedSchedules = await MedicationSchedule.count({ where: { status: 'missed' } });
-    const pendingSchedules = await MedicationSchedule.count({ where: { status: 'pending' } });
-    const totalRelevant = completedSchedules + missedSchedules + pendingSchedules;
-    const adherenceRate = totalRelevant > 0
-      ? ((completedSchedules / totalRelevant) * 100).toFixed(1)
+    // Adherence Rate: (completed + administered) / evaluated * 100 (excludes future pending doses)
+    const [completedSchedules, missedSchedules, pendingSchedules, skippedRefusedSchedules] = await Promise.all([
+      MedicationSchedule.count({ where: { status: { [Op.in]: ['completed', 'administered'] } } }),
+      MedicationSchedule.count({ where: { status: 'missed' } }),
+      MedicationSchedule.count({ where: { status: 'pending' } }),
+      MedicationSchedule.count({ where: { status: { [Op.in]: ['skipped', 'refused'] } } }),
+    ]);
+    const totalEvaluated = completedSchedules + missedSchedules + skippedRefusedSchedules;
+    const adherenceRate = totalEvaluated > 0
+      ? Number(((completedSchedules / totalEvaluated) * 100).toFixed(1))
       : 0;
 
-    // ── Chart 1: Monthly Medication Adherence Trend (last 4 months) ──
+    // ── Chart 1: Monthly Medication Adherence Trend (last 4 months in Asia/Manila) ──
     const now = new Date();
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const adherenceTrend = [];
 
     for (let i = 3; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const start = new Date(d.getFullYear(), d.getMonth(), 1);
-      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59);
+      const { start, end, month } = getManilaMonthBounds(now, -i);
 
-      const completed = await MedicationSchedule.count({
-        where: { status: 'completed', scheduled_time: { [Op.between]: [start, end] } }
-      });
-      const missed = await MedicationSchedule.count({
-        where: { status: 'missed', scheduled_time: { [Op.between]: [start, end] } }
-      });
-      const pending = await MedicationSchedule.count({
-        where: { status: 'pending', scheduled_time: { [Op.between]: [start, end] } }
-      });
-      const total = completed + missed + pending;
-      const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+      const [completed, missed, pending, skippedRefused] = await Promise.all([
+        MedicationSchedule.count({
+          where: { status: { [Op.in]: ['completed', 'administered'] }, scheduled_time: { [Op.between]: [start, end] } }
+        }),
+        MedicationSchedule.count({
+          where: { status: 'missed', scheduled_time: { [Op.between]: [start, end] } }
+        }),
+        MedicationSchedule.count({
+          where: { status: 'pending', scheduled_time: { [Op.between]: [start, end] } }
+        }),
+        MedicationSchedule.count({
+          where: { status: { [Op.in]: ['skipped', 'refused'] }, scheduled_time: { [Op.between]: [start, end] } }
+        }),
+      ]);
+      const evaluated = completed + missed + skippedRefused;
+      const total = evaluated + pending;
+      const rate = evaluated > 0 ? Math.round((completed / evaluated) * 100) : 0;
 
       adherenceTrend.push({
-        month: monthNames[d.getMonth()],
+        month: monthNames[month],
         rate,
         completed,
         missed,
@@ -67,25 +78,28 @@ exports.getDashboardStats = async (req, res) => {
         { name: 'Missed', value: 7 },
       ];
 
-    // ── Chart 3: Combined Patient Inflow Trend (OPD Consultations vs. Inpatient Admissions) ──
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // ── Chart 3: Combined Patient Inflow Trend (Inpatient Consultations vs. Admissions in Asia/Manila) ──
+    const { start: today } = getManilaDayBounds(now, 0);
 
     // Daily (last 7 days)
     const dailyInflow = [];
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     for (let i = 6; i >= 0; i--) {
-      const dayStart = new Date(today);
-      dayStart.setDate(today.getDate() - i);
-      const dayEnd = new Date(dayStart);
-      dayEnd.setHours(23, 59, 59, 999);
+      const { start: dayStart, end: dayEndExclusive } = getManilaDayBounds(now, -i);
+      const dayEnd = new Date(dayEndExclusive.getTime() - 1);
+      const { dayOfWeek } = getManilaDateParts(dayStart);
 
       const [admits, consults] = await Promise.all([
         Admission.count({ where: { admission_date: { [Op.between]: [dayStart, dayEnd] } } }),
-        Consultation.count({ where: { created_at: { [Op.between]: [dayStart, dayEnd] } } }),
+        Consultation.count({
+          where: {
+            consultation_type: { [Op.in]: ['inpatient_initial', 'inpatient_followup'] },
+            created_at: { [Op.between]: [dayStart, dayEnd] }
+          }
+        }),
       ]);
       dailyInflow.push({
-        label: dayNames[dayStart.getDay()],
+        label: dayNames[dayOfWeek],
         value: admits, // backward compatibility
         admissions: admits,
         consultations: consults,
@@ -96,15 +110,18 @@ exports.getDashboardStats = async (req, res) => {
     // Weekly (last 4 weeks)
     const weeklyInflow = [];
     for (let i = 3; i >= 0; i--) {
-      const weekStart = new Date(today);
-      weekStart.setDate(today.getDate() - (i + 1) * 7);
-      const weekEnd = new Date(today);
-      weekEnd.setDate(today.getDate() - i * 7);
-      weekEnd.setHours(23, 59, 59, 999);
+      const { start: weekStart } = getManilaDayBounds(now, -(i + 1) * 7);
+      const { end: weekEndExclusive } = getManilaDayBounds(now, -i * 7);
+      const weekEnd = new Date(weekEndExclusive.getTime() - 1);
 
       const [admits, consults] = await Promise.all([
         Admission.count({ where: { admission_date: { [Op.between]: [weekStart, weekEnd] } } }),
-        Consultation.count({ where: { created_at: { [Op.between]: [weekStart, weekEnd] } } }),
+        Consultation.count({
+          where: {
+            consultation_type: { [Op.in]: ['inpatient_initial', 'inpatient_followup'] },
+            created_at: { [Op.between]: [weekStart, weekEnd] }
+          }
+        }),
       ]);
       weeklyInflow.push({
         label: `Week ${4 - i}`,
@@ -118,17 +135,20 @@ exports.getDashboardStats = async (req, res) => {
     // Monthly (last 6 months)
     const monthlyInflow = [];
     for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const start = new Date(d.getFullYear(), d.getMonth(), 1);
-      const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59);
+      const { start, end, month } = getManilaMonthBounds(now, -i);
 
       const [admits, consults] = await Promise.all([
         Admission.count({ where: { admission_date: { [Op.between]: [start, end] } } }),
-        Consultation.count({ where: { created_at: { [Op.between]: [start, end] } } }),
+        Consultation.count({
+          where: {
+            consultation_type: { [Op.in]: ['inpatient_initial', 'inpatient_followup'] },
+            created_at: { [Op.between]: [start, end] }
+          }
+        }),
       ]);
       monthlyInflow.push({
-        label: monthNames[d.getMonth()],
-        month: monthNames[d.getMonth()],
+        label: monthNames[month],
+        month: monthNames[month],
         value: admits, // backward compatibility
         admissions: admits,
         consultations: consults,
@@ -185,15 +205,24 @@ exports.getDashboardStats = async (req, res) => {
 
     // ── Chart 6: Hospital Bed Occupancy & Ward Capacity ──
     const allRooms = await Room.findAll({
-      include: [{ model: Admission, as: 'admissions' }],
+      where: { is_active: true },
+      include: [
+        { model: Bed, as: 'beds', where: { is_active: true }, required: false },
+        { model: Admission, as: 'admissions' }
+      ],
       order: [['room_number', 'ASC']]
     });
 
     const roomTypeLabels = {
       ward: 'General Ward',
+      female_ward: 'Female Ward',
+      male_ward: 'Male Ward',
+      philhealth_ward: 'PhilHealth Ward',
+      pedia_ward: 'Pedia Ward',
+      isolation: 'Isolation Room',
+      mangyan_ward: 'Mangyan Ward',
       semi_private: 'Semi-Private Room',
-      private: 'Private Room',
-      icu: 'Intensive Care Unit (ICU)'
+      private: 'Private Room'
     };
 
     const wardMap = {};
@@ -213,18 +242,26 @@ exports.getDashboardStats = async (req, res) => {
           rooms: []
         };
       }
-      wardMap[w].totalBeds++;
-      totalHospitalBeds++;
-      if (r.is_occupied) {
-        wardMap[w].occupiedBeds++;
-        totalOccupiedBeds++;
-      }
+      const activeBeds = r.beds || [];
+      const activeAdmissionsCount = (r.admissions || []).filter(a => ['admitted', 'pending_transfer'].includes(a.status)).length;
+      const roomTotalBeds = r.is_flexible ? Math.max(activeAdmissionsCount, 0) : (activeBeds.length > 0 ? activeBeds.length : 1);
+      const roomOccupiedBeds = r.is_flexible
+        ? activeAdmissionsCount
+        : (activeBeds.length > 0 ? activeBeds.filter(b => b.is_occupied).length : (r.is_occupied ? 1 : 0));
+
+      wardMap[w].totalBeds += roomTotalBeds;
+      totalHospitalBeds += roomTotalBeds;
+      wardMap[w].occupiedBeds += roomOccupiedBeds;
+      totalOccupiedBeds += roomOccupiedBeds;
       wardMap[w].totalAdmissions += (r.admissions ? r.admissions.length : 0);
       wardMap[w].rooms.push({
         id: r.id,
         room_number: r.room_number,
         room_type: r.room_type,
-        is_occupied: r.is_occupied
+        is_occupied: r.is_occupied,
+        is_flexible: r.is_flexible,
+        bedsCount: roomTotalBeds,
+        occupiedBedsCount: roomOccupiedBeds,
       });
     }
     const wardOccupancy = Object.values(wardMap).map(w => ({
@@ -261,12 +298,11 @@ exports.getDashboardStats = async (req, res) => {
 
     for (const s of allSchedules) {
       if (!s.scheduled_time) continue;
-      const dt = new Date(s.scheduled_time);
-      const dName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()];
+      const { dayOfWeek, hour: hr } = getManilaDateParts(s.scheduled_time);
+      const dName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dayOfWeek];
       const dIdx = dayIndexMap[dName];
       if (dIdx === undefined) continue;
 
-      const hr = dt.getHours();
       let slotId = 'morning';
       if (hr >= 6 && hr < 11) slotId = 'morning';
       else if (hr >= 11 && hr < 14) slotId = 'midday';
@@ -276,15 +312,16 @@ exports.getDashboardStats = async (req, res) => {
 
       const cell = adherenceHeatmapDays[dIdx].slots[slotId];
       cell.total++;
-      if (s.status === 'completed') cell.completed++;
-      else if (s.status === 'missed') cell.missed++;
+      if (s.status === 'completed' || s.status === 'administered') cell.completed++;
+      else if (s.status === 'missed' || s.status === 'refused') cell.missed++;
       else cell.pending++;
     }
 
     adherenceHeatmapDays.forEach(row => {
       Object.keys(row.slots).forEach(slotId => {
         const c = row.slots[slotId];
-        c.rate = c.total > 0 ? Math.round((c.completed / c.total) * 100) : 100;
+        const evaluated = c.completed + c.missed;
+        c.rate = evaluated > 0 ? Math.round((c.completed / evaluated) * 100) : 100;
       });
     });
 
@@ -356,6 +393,11 @@ exports.getSettings = async (req, res) => {
 
 exports.updateSettings = async (req, res) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Invalid settings payload.', errors: errors.array() });
+    }
+
     const { Setting } = require('../models');
     const settingsUpdates = req.body.settings;
 
@@ -400,11 +442,9 @@ exports.getAuditLogs = async (req, res) => {
 
     if (start_date || end_date) {
       where.created_at = {};
-      if (start_date) where.created_at[Op.gte] = new Date(start_date);
+      if (start_date) where.created_at[Op.gte] = getManilaDayBoundsFromYmd(start_date).start;
       if (end_date) {
-        const end = new Date(end_date);
-        end.setHours(23, 59, 59, 999);
-        where.created_at[Op.lte] = end;
+        where.created_at[Op.lt] = getManilaDayBoundsFromYmd(end_date).end;
       }
     }
 
@@ -434,8 +474,7 @@ exports.getAuditLogs = async (req, res) => {
     });
 
     const totalLogs = await AuditLog.count();
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const { start: today } = getManilaDayBounds(new Date(), 0);
     const todayLogs = await AuditLog.count({
       where: { created_at: { [Op.gte]: today } }
     });
