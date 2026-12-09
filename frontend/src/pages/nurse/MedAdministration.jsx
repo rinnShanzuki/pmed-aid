@@ -96,19 +96,20 @@ export default function MedAdministration() {
   return (
     <>
       <div className="id-card">
-        <div className="id-section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <h3><Pill size={20} /> Medication Administration</h3>
-            <div className="search-bar" style={{ width: 250 }}>
+        <div className="id-section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', flex: '1 1 260px', minWidth: 0 }}>
+            <h3 style={{ margin: 0 }}><Pill size={20} /> Medication Administration</h3>
+            <div className="search-bar" style={{ flex: '1 1 180px', width: '100%', maxWidth: 280, minWidth: 0 }}>
               <Search size={16} />
               <input
                 placeholder="Search patient or med..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                style={{ minWidth: 0, width: '100%' }}
               />
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button className={`btn-secondary ${filter === 'pending' ? 'active-filter' : ''}`} onClick={() => setFilter('pending')} style={filter === 'pending' ? { background: '#f8fafc', borderColor: '#cbd5e1' } : {}}>Pending</button>
             <button className={`btn-secondary ${filter === 'completed' ? 'active-filter' : ''}`} onClick={() => setFilter('completed')} style={filter === 'completed' ? { background: '#f8fafc', borderColor: '#cbd5e1' } : {}}>Completed</button>
             <button className={`btn-secondary ${filter === 'missed' ? 'active-filter' : ''}`} onClick={() => setFilter('missed')} style={filter === 'missed' ? { background: '#f8fafc', borderColor: '#cbd5e1' } : {}}>Missed</button>
@@ -177,8 +178,8 @@ export default function MedAdministration() {
       </div>
 
       {canScan && scanModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15,23,42,0.8)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setScanModal(null)}>
-          <div style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 500, overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }} onClick={e => e.stopPropagation()}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15,23,42,0.8)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }} onClick={() => setScanModal(null)}>
+          <div style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 500, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }} onClick={e => e.stopPropagation()}>
             <div style={{ padding: '20px 24px', borderBottom: '1px solid #e2e8f0' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#0f172a' }}>Scan Patient Wristband</h3>
               <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem', marginTop: 4 }}>

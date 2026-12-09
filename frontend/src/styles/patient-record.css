@@ -242,7 +242,7 @@
 /* Info Grid */
 .pr-info-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 24px;
 }
 
@@ -310,7 +310,9 @@
   margin-top: 16px;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pr-nested-table table {
@@ -508,7 +510,7 @@
 
 .pr-detail-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
   gap: 12px;
 }
 
@@ -816,4 +818,76 @@
 [data-theme="dark"] .pr-vital-tile span,
 [data-theme="dark"] .pr-ro-label {
   color: #94a3b8 !important;
+}
+
+@media (max-width: 768px) {
+  .pr-header {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .pr-header-left {
+    gap: 12px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .pr-patient-name {
+    font-size: 1.18rem;
+  }
+
+  .pr-header-right {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .pr-content-card {
+    padding: 18px 16px;
+  }
+
+  .pr-formal-section-header {
+    padding: 10px 14px;
+  }
+
+  .pr-formal-section-body {
+    padding: 14px;
+  }
+
+  .pr-modal-overlay {
+    padding: 10px;
+  }
+
+  .pr-modal-dialog {
+    max-height: 92dvh;
+  }
+
+  .pr-modal-header,
+  .pr-modal-tabs,
+  .pr-modal-body,
+  .pr-modal-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .pr-timeline-scroll {
+    padding: 14px 12px 12px 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pr-header {
+    padding: 14px 12px;
+  }
+
+  .pr-content-card {
+    padding: 14px 12px;
+  }
+
+  .pr-tabs-bar {
+    padding: 8px 10px;
+  }
+
+  .pr-modal-footer {
+    flex-wrap: wrap;
+  }
 }

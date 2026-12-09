@@ -892,3 +892,87 @@
   border: 1px solid rgba(100, 116, 139, 0.22) !important;
   color: #475569 !important;
 }
+
+/* ─── Global Mobile Fit for Cards, Tables, Tabs & Topbar ─── */
+.id-card {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.id-table-container {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-topbar-left {
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-topbar-left h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .id-card {
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .id-table th,
+  .id-table td {
+    padding: 11px 10px;
+    font-size: 0.84rem;
+  }
+
+  .id-tabs-row {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-overlay {
+    padding: 12px;
+  }
+
+  .modal,
+  .modal.pmed-form-modal {
+    max-width: calc(100vw - 24px) !important;
+    max-height: 92dvh;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .id-card {
+    padding: 14px 12px;
+    border-radius: 10px;
+  }
+
+  .admin-topbar {
+    padding: 0 12px !important;
+  }
+
+  .admin-topbar-left {
+    gap: 8px;
+  }
+
+  .admin-topbar-right {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .topbar-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+}

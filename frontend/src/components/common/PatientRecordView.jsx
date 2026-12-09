@@ -649,7 +649,7 @@ function ConsultationSummaryModal({ consultation, patient, onClose, onViewFullCh
           {vitalMetrics.length > 0 && (
             <div style={{ marginTop: 16 }}>
               <span className="pr-ro-label" style={{ display: 'block', marginBottom: 6 }}>Recorded Vital Signs</span>
-              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(vitalMetrics.length, 6)}, minmax(105px, 1fr))`, gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))', gap: 10 }}>
                 {vitalMetrics.map((m) => (
                   <ReadOnlyField key={m.label} label={m.label} value={m.value} />
                 ))}

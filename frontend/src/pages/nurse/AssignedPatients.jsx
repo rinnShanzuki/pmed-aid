@@ -601,7 +601,7 @@ export default function AssignedPatients() {
 
                 {(activityForm.activity_type === 'iv_fluid_start' || activityForm.activity_type === 'iv_fluid_replace') && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div className="modal-form-row" style={{ gridTemplateColumns: '1fr 2fr 1fr' }}>
+                    <div className="nurse-grid-3">
                       <div className="modal-form-group">
                         <label>Bot. No.</label>
                         <input value={activityForm.iv_bottle_no} onChange={(e) => setActivityForm({ ...activityForm, iv_bottle_no: e.target.value })} placeholder="e.g. 1" />
@@ -615,7 +615,7 @@ export default function AssignedPatients() {
                         <input value={activityForm.iv_volume} onChange={(e) => setActivityForm({ ...activityForm, iv_volume: e.target.value })} placeholder="e.g. 1000 mL" />
                       </div>
                     </div>
-                    <div className="modal-form-row" style={{ gridTemplateColumns: '1fr 0.9fr 1.15fr 1.35fr' }}>
+                    <div className="nurse-grid-4">
                       <div className="modal-form-group">
                         <label>Gtts / Rate</label>
                         <input value={activityForm.iv_rate} onChange={(e) => setActivityForm({ ...activityForm, iv_rate: e.target.value })} placeholder="e.g. 30 gtts/min" />
@@ -661,18 +661,18 @@ export default function AssignedPatients() {
 
                 {activityForm.activity_type === 'vital_signs' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div className="modal-form-row" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+                    <div className="nurse-grid-5">
                       <div className="modal-form-group"><label>BP</label><input value={activityForm.bp} onChange={(e) => setActivityForm({ ...activityForm, bp: e.target.value })} placeholder="120/80" /></div>
                       <div className="modal-form-group"><label>PR</label><input value={activityForm.pr} onChange={(e) => setActivityForm({ ...activityForm, pr: e.target.value })} placeholder="80" /></div>
                       <div className="modal-form-group"><label>RR</label><input value={activityForm.rr} onChange={(e) => setActivityForm({ ...activityForm, rr: e.target.value })} placeholder="20" /></div>
                       <div className="modal-form-group"><label>Temp °C</label><input value={activityForm.temp} onChange={(e) => setActivityForm({ ...activityForm, temp: e.target.value })} placeholder="36.6" /></div>
                       <div className="modal-form-group"><label>O2 Sat %</label><input value={activityForm.o2_sat} onChange={(e) => setActivityForm({ ...activityForm, o2_sat: e.target.value })} placeholder="98" /></div>
                     </div>
-                    <div className="modal-form-row" style={{ gridTemplateColumns: '1fr 2fr' }}>
+                    <div className="nurse-grid-1-2">
                       <div className="modal-form-group"><label>Weight (kg)</label><input value={activityForm.weight} onChange={(e) => setActivityForm({ ...activityForm, weight: e.target.value })} placeholder="e.g. 60" /></div>
                       <div className="modal-form-group"><label>Diet (Type)</label><input value={activityForm.diet} onChange={(e) => setActivityForm({ ...activityForm, diet: e.target.value })} placeholder="e.g. Low Salt / Low Fat, Soft Diet" /></div>
                     </div>
-                    <div className="modal-form-row" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+                    <div className="nurse-grid-5">
                       <div className="modal-form-group"><label>Intake: Oral</label><input value={activityForm.intake_oral} onChange={(e) => setActivityForm({ ...activityForm, intake_oral: e.target.value })} placeholder="mL" /></div>
                       <div className="modal-form-group"><label>Intake: IV</label><input value={activityForm.intake_iv} onChange={(e) => setActivityForm({ ...activityForm, intake_iv: e.target.value })} placeholder="mL" /></div>
                       <div className="modal-form-group"><label>Output: Urine</label><input value={activityForm.output_urine} onChange={(e) => setActivityForm({ ...activityForm, output_urine: e.target.value })} placeholder="mL / freq" /></div>
@@ -756,7 +756,7 @@ export default function AssignedPatients() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {patientSchedules.map((s) => (
-                    <div key={s.id} style={{ padding: '12px 14px', borderRadius: 10, border: '1px solid var(--admin-card-border, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                    <div key={s.id} style={{ padding: '12px 14px', borderRadius: 10, border: '1px solid var(--admin-card-border, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                       <div>
                         <div style={{ fontWeight: 700 }}>{s.prescriptionItem?.medication_name} ({s.prescriptionItem?.dosage})</div>
                         <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: 2 }}>

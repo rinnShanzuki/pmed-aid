@@ -48,7 +48,7 @@ export default function MedicationPlans() {
 
           return (
             <div key={rx.id} style={{ border: '1px solid var(--admin-card-border, #e2e8f0)', borderRadius: 12, padding: 20, background: 'var(--search-box-bg, #f8fafc)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
                 <div>
                   <h4 style={{ margin: '0 0 4px 0', fontSize: '1.1rem', color: 'var(--admin-text, #1e293b)' }}>{rx.patient?.first_name} {rx.patient?.last_name}</h4>
                   <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)' }}>Plan initiated: {new Date(rx.created_at || rx.createdAt).toLocaleDateString()}</p>
@@ -58,7 +58,7 @@ export default function MedicationPlans() {
 
               <div style={{ display: 'grid', gap: 12 }}>
                 {rx.items?.map((it, idx) => (
-                  <div key={idx} style={{ background: 'var(--admin-card-bg, #fff)', padding: 16, borderRadius: 8, border: '1px solid var(--admin-card-border, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div key={idx} style={{ background: 'var(--admin-card-bg, #fff)', padding: 16, borderRadius: 8, border: '1px solid var(--admin-card-border, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                     <div>
                       <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--admin-text, #1e293b)' }}>{it.medication_name}</strong>
                       <span style={{ fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)' }}>
@@ -76,7 +76,7 @@ export default function MedicationPlans() {
                   </h5>
                   <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 8 }}>
                     {patientSched.schedules.filter(s => s.status === 'pending').map(s => (
-                      <div key={s.id} style={{ minWidth: 200, background: 'white', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                      <div key={s.id} style={{ minWidth: 'min(100%, 200px)', flex: '0 0 auto', background: 'white', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}>
                         <strong style={{ display: 'block', fontSize: '0.85rem' }}>{s.medication_name}</strong>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: '0.8rem' }}>
                           <span style={{ color: '#0f172a', fontWeight: 600 }}>{new Date(s.scheduled_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>

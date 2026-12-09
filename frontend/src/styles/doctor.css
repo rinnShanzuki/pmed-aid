@@ -243,3 +243,130 @@
   align-items: center;
   gap: 8px;
 }
+
+/* ─── Responsive Doctor Portal Grids & Session Containers ─── */
+.doc-session-header {
+  background: var(--search-box-bg, #f8fafc);
+  padding: 24px 32px;
+  border-bottom: 1px solid var(--admin-card-border, #e2e8f0);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.doc-session-status-col {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.doc-session-body {
+  padding: 32px;
+}
+
+.doc-rx-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.doc-rx-span-2 {
+  grid-column: span 2;
+}
+
+.doc-grid-2-1 {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.doc-grid-1-2 {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+}
+
+.doc-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.doc-adherence-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.doc-rx-item-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .doc-session-header {
+    padding: 18px 18px;
+  }
+
+  .doc-session-body {
+    padding: 18px;
+  }
+
+  .doc-rx-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .doc-rx-span-2 {
+    grid-column: span 2;
+  }
+
+  .doc-adherence-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .doc-rx-item-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .doc-session-header {
+    padding: 14px 14px;
+  }
+
+  .doc-session-status-col {
+    text-align: left;
+    width: 100%;
+  }
+
+  .doc-session-body {
+    padding: 14px;
+  }
+
+  .doc-rx-grid,
+  .doc-grid-2-1,
+  .doc-grid-1-2,
+  .doc-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .doc-rx-span-2 {
+    grid-column: span 1;
+  }
+}
+
+@media (max-width: 420px) {
+  .doc-adherence-grid,
+  .doc-rx-item-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}

@@ -132,9 +132,9 @@ export default function Prescriptions() {
             </button>
           </div>
 
-          <div style={{ background: 'var(--admin-card-bg, #fff)', borderRadius: 12, padding: 32, boxShadow: 'var(--admin-shadow)', border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, paddingBottom: 16, borderBottom: '1px solid var(--admin-card-border, #e2e8f0)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div className="doc-session-body" style={{ background: 'var(--admin-card-bg, #fff)', borderRadius: 12, boxShadow: 'var(--admin-shadow)', border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 24, paddingBottom: 16, borderBottom: '1px solid var(--admin-card-border, #e2e8f0)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
                 <div style={{ background: 'rgba(59, 130, 246, 0.12)', color: '#38bdf8', width: 56, height: 56, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <FileSignature size={28} />
                 </div>
@@ -169,7 +169,7 @@ export default function Prescriptions() {
                 <h3 style={{ margin: '0 0 12px 0', color: '#22c55e', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Activity size={18} /> Adherence Tracker
                 </h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
+                <div className="doc-adherence-grid">
                   <div>
                     <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Compliance Rate</span>
                     <strong style={{ fontSize: '1.5rem', color: '#22c55e' }}>{adherenceStats.adherence_rate}%</strong>
@@ -204,7 +204,7 @@ export default function Prescriptions() {
                         <strong style={{ color: 'var(--admin-text, #334155)', fontSize: '0.95rem' }}>{it.medication_name}</strong>
                         <button onClick={() => { setEditError(''); setEditItem(it); }} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, color: 'var(--admin-accent, #3b82f6)', fontSize: '0.85rem' }}><Edit size={14} /> Edit</button>
                       </div>
-                      <div style={{ padding: '12px 16px', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 16 }}>
+                      <div className="doc-rx-item-grid" style={{ padding: '12px 16px' }}>
                         <div><span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)', marginBottom: 4 }}>Dosage</span><strong style={{ color: 'var(--admin-text, #0f172a)' }}>{it.dosage}</strong></div>
                         <div><span style={{ display: 'block', fontSize: '0.8rem', color: '#64748b', marginBottom: 4 }}>Frequency</span><strong style={{ color: '#0f172a' }}>{it.frequency}x / {it.frequency_unit}</strong></div>
                         <div><span style={{ display: 'block', fontSize: '0.8rem', color: '#64748b', marginBottom: 4 }}>Schedule</span><strong style={{ color: '#0f172a' }}>{it.start_time ? `${it.start_time.slice(0, 5)}` : 'Auto'} {it.interval_hours ? ` (q${it.interval_hours}h)` : ''}</strong></div>
@@ -220,8 +220,8 @@ export default function Prescriptions() {
           </div>
         </div>
         {editItem && (
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setEditItem(null)}>
-            <div style={{ background: '#fff', borderRadius: 12, padding: 32, width: '100%', maxWidth: 500 }} onClick={e => e.stopPropagation()}>
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 }} onClick={() => setEditItem(null)}>
+            <div className="doc-session-body" style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 500, maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
               <h3 style={{ marginTop: 0, marginBottom: 24, fontSize: '1.2rem', color: '#0f172a' }}>Edit Medication Item</h3>
               {editError && <div style={{ marginBottom: 16, padding: '10px 12px', borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.86rem' }}>{editError}</div>}
               <form onSubmit={handleUpdateItem}>
@@ -229,7 +229,7 @@ export default function Prescriptions() {
                   <label style={lbl}>Medication Name</label>
                   <input style={inp} value={editItem.medication_name} onChange={e => setEditItem({ ...editItem, medication_name: e.target.value })} required />
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                <div className="doc-grid-2" style={{ marginBottom: 16 }}>
                   <div>
                     <label style={lbl}>Dosage</label>
                     <input style={inp} value={editItem.dosage} onChange={e => setEditItem({ ...editItem, dosage: e.target.value })} required />
@@ -239,7 +239,7 @@ export default function Prescriptions() {
                     <input style={inp} value={editItem.route} onChange={e => setEditItem({ ...editItem, route: e.target.value })} />
                   </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                <div className="doc-grid-2" style={{ marginBottom: 16 }}>
                   <div>
                     <label style={lbl}>Frequency</label>
                     <input type="number" style={inp} value={editItem.frequency} onChange={e => setEditItem({ ...editItem, frequency: e.target.value })} required />
@@ -251,7 +251,7 @@ export default function Prescriptions() {
                     </select>
                   </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                <div className="doc-grid-2" style={{ marginBottom: 16 }}>
                   <div>
                     <label style={lbl}>Interval Hours (optional)</label>
                     <input type="number" style={inp} value={editItem.interval_hours || ''} onChange={e => setEditItem({ ...editItem, interval_hours: e.target.value ? parseInt(e.target.value) : null })} />

@@ -224,7 +224,7 @@ export default function DoctorDashboard() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '6px 0' }}>
             {topDiagnoses.map((diag, index) => (
               <div key={diag.name} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: '0.85rem' }}>
                   <span style={{ fontWeight: 600, color: 'var(--admin-text, #1e293b)' }}>
                     <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: DIAG_COLORS[index % DIAG_COLORS.length], marginRight: 8 }} />
                     {diag.name}
@@ -287,7 +287,7 @@ export default function DoctorDashboard() {
             </ResponsiveContainer>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginTop: 12, borderTop: '1px solid var(--admin-card-border, #e2e8f0)', paddingTop: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 12, borderTop: '1px solid var(--admin-card-border, #e2e8f0)', paddingTop: 14 }}>
             <div style={{ textAlign: 'center' }}>
               <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Administered</span>
               <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#22c55e' }}>78%</div>

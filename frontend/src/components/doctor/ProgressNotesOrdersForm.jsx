@@ -128,12 +128,12 @@ export default function ProgressNotesOrdersForm({
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem', alignItems: 'stretch' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1rem', alignItems: 'stretch' }}>
       {/* LEFT COLUMN: PROGRESS NOTES */}
-      <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
+      <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box', minWidth: 0 }}>
         <div style={headerStyle}>Doctors Progress Notes</div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginBottom: '0.75rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: '0.65rem', marginBottom: '0.75rem' }}>
           <div>
             <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--admin-text-muted)', marginBottom: '0.2rem' }}>Date</label>
             <input
@@ -167,7 +167,7 @@ export default function ProgressNotesOrdersForm({
             <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--admin-text-muted)', marginBottom: '0.45rem' }}>
               Current Vital Signs
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: '0.5rem' }}>
               {[
                 { key: 'bp', label: 'BP', placeholder: '120/80' },
                 { key: 'hr', label: 'CR / HR', placeholder: '80' },
@@ -221,12 +221,12 @@ export default function ProgressNotesOrdersForm({
       </div>
 
       {/* RIGHT COLUMN: DOCTORS ORDER */}
-      <div style={cardStyle}>
+      <div style={{ ...cardStyle, minWidth: 0 }}>
         <div style={headerStyle}>Doctors Order</div>
 
         {isInitialAdmission && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.65rem', alignItems: 'end', marginBottom: '0.75rem' }}>
-            <div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'flex-end', marginBottom: '0.75rem' }}>
+            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
               <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--admin-text-muted)', marginBottom: '0.2rem' }}>
                 Please Admit to (Service)
               </label>
@@ -293,7 +293,7 @@ export default function ProgressNotesOrdersForm({
         </div>
 
         {/* Monitoring Frequencies */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginBottom: '0.75rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: '0.65rem', marginBottom: '0.75rem' }}>
           <div>
             <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--admin-text-muted)', marginBottom: '0.2rem' }}>
               Vital Signs q__
@@ -349,7 +349,7 @@ export default function ProgressNotesOrdersForm({
               );
             })}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: '0.5rem', marginBottom: '0.45rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 130px), 1fr))', gap: '0.5rem', marginBottom: '0.45rem' }}>
             <input
               type="text"
               className="form-input"

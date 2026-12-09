@@ -494,23 +494,23 @@ export default function Consultations() {
           </button>
         </div>
 
-        <div style={{ background: 'var(--search-box-bg, #f8fafc)', padding: 24, borderRadius: 8, border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 16, marginBottom: 20 }}>
-            <div style={{ gridColumn: 'span 2' }}><label style={lbl}>Medication *</label>
+        <div className="doc-session-body" style={{ background: 'var(--search-box-bg, #f8fafc)', borderRadius: 8, border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
+          <div className="doc-rx-grid">
+            <div className="doc-rx-span-2"><label style={lbl}>Medication *</label>
               <input style={inp} value={newMedication.medication_name} onChange={e => handleMedicationNameChange(e.target.value)} list="med-list-doc" placeholder="e.g. Paracetamol" />
               <datalist id="med-list-doc">{medications.map(m => <option key={m.id} value={m.name} />)}</datalist>
             </div>
-            <div style={{ gridColumn: 'span 2' }}>
+            <div className="doc-rx-span-2">
               <label style={lbl}>Dosage *</label>
-              <div style={{ display: 'flex' }}>
+              <div style={{ display: 'flex', minWidth: 0 }}>
                 <input
-                  style={{ ...inp, borderRight: 'none', borderTopRightRadius: 0, borderBottomRightRadius: 0, flex: 1 }}
+                  style={{ ...inp, borderRight: 'none', borderTopRightRadius: 0, borderBottomRightRadius: 0, flex: 1, minWidth: 0 }}
                   value={newMedication.dosage}
                   onChange={e => setNewMedication({ ...newMedication, dosage: e.target.value })}
                   placeholder="e.g. 500, 3.5 ml, or 400mg / 50mg / 5 ml"
                 />
                 <select
-                  style={{ ...inp, borderLeft: '1px solid var(--admin-card-border, #cbd5e1)', borderTopLeftRadius: 0, borderBottomLeftRadius: 0, width: '115px', background: 'var(--admin-card-bg, #f8fafc)', color: 'var(--admin-text, #1e293b)', opacity: availableDosageUnits.length === 1 ? 0.85 : 1, cursor: availableDosageUnits.length === 1 ? 'default' : 'pointer' }}
+                  style={{ ...inp, borderLeft: '1px solid var(--admin-card-border, #cbd5e1)', borderTopLeftRadius: 0, borderBottomLeftRadius: 0, width: 'clamp(76px, 28%, 115px)', flexShrink: 0, background: 'var(--admin-card-bg, #f8fafc)', color: 'var(--admin-text, #1e293b)', opacity: availableDosageUnits.length === 1 ? 0.85 : 1, cursor: availableDosageUnits.length === 1 ? 'default' : 'pointer' }}
                   value={newMedication.dosage_unit}
                   disabled={availableDosageUnits.length === 1}
                   onChange={e => handleDosageUnitChange(e.target.value)}
@@ -539,7 +539,7 @@ export default function Consultations() {
                     <option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option>
                   </select>
                 </div>
-                <div style={{ gridColumn: 'span 2' }}><label style={lbl}>Duration *</label><input style={inp} value={newMedication.duration} onChange={e => handleMedicationChange('duration', e.target.value)} placeholder="e.g. 7 Days" /></div>
+                <div className="doc-rx-span-2"><label style={lbl}>Duration *</label><input style={inp} value={newMedication.duration} onChange={e => handleMedicationChange('duration', e.target.value)} placeholder="e.g. 7 Days" /></div>
               </>
             )}
 
@@ -552,7 +552,7 @@ export default function Consultations() {
             {!isInitialErAdmission && (
               <div><label style={lbl}>Interval (hrs)</label><input type="number" step="0.5" style={inp} value={newMedication.interval_hours || ''} onChange={e => handleMedicationChange('interval_hours', e.target.value)} placeholder="e.g. 24" /></div>
             )}
-            <div style={{ gridColumn: isInitialErAdmission ? 'span 2' : 'span 1' }}><label style={lbl}>Instructions</label><input style={inp} value={newMedication.instructions} onChange={e => handleMedicationChange('instructions', e.target.value)} placeholder="Take after meals" /></div>
+            <div className={isInitialErAdmission ? 'doc-rx-span-2' : undefined}><label style={lbl}>Instructions</label><input style={inp} value={newMedication.instructions} onChange={e => handleMedicationChange('instructions', e.target.value)} placeholder="Take after meals" /></div>
           </div>
 
           <button onClick={addPrescriptionItem} style={{ ...actionBtn, background: '#10b981', color: '#fff' }}>
@@ -642,7 +642,7 @@ export default function Consultations() {
           </div>
           <form onSubmit={submitDischargeFromSession} className="modal-form">
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12, alignItems: 'start' }}>
+              <div className="doc-grid-2-1">
                 <div className="modal-form-group" style={{ marginBottom: 0 }}>
                   <label>Final Diagnosis *</label>
                   <input
@@ -663,7 +663,7 @@ export default function Consultations() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="doc-grid-2">
                 <div className="modal-form-group" style={{ marginBottom: 0 }}>
                   <label>Condition on Discharge</label>
                   <select
@@ -711,7 +711,7 @@ export default function Consultations() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 }}>
+              <div className="doc-grid-1-2">
                 <div className="modal-form-group" style={{ marginBottom: 0 }}>
                   <label>Follow-Up Date</label>
                   <input
@@ -785,10 +785,10 @@ export default function Consultations() {
         {error && <div style={{ padding: '12px 16px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.25)', color: '#f87171', borderRadius: 8, marginBottom: 24, display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500 }}><AlertCircle size={18} /> {error}</div>}
 
         <div style={{ background: 'var(--admin-card-bg, #fff)', borderRadius: 12, boxShadow: 'var(--admin-shadow)', border: '1px solid var(--admin-card-border, #e2e8f0)', overflow: 'hidden' }}>
-          <div style={{ background: 'var(--search-box-bg, #f8fafc)', padding: '24px 32px', borderBottom: '1px solid var(--admin-card-border, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                <h2 style={{ margin: 0, color: 'var(--admin-text, #0f172a)', fontSize: '1.5rem', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div className="doc-session-header">
+            <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, color: 'var(--admin-text, #0f172a)', fontSize: 'clamp(1.15rem, 2.5vw, 1.5rem)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <User size={24} color="#3b82f6" />
                   {selectedRecord.patient?.first_name} {selectedRecord.patient?.last_name}
                 </h2>
@@ -823,7 +823,7 @@ export default function Consultations() {
               </div>
             </div>
 
-            <div style={{ textAlign: 'right' }}>
+            <div className="doc-session-status-col">
               <span className={`badge ${sessionStatus === 'in_session' ? 'warning' : sessionStatus === 'completed' ? 'active' : 'pending'}`} style={{ fontSize: '0.85rem', padding: '6px 16px' }}>
                 Status: {sessionStatus.replace('_', ' ').toUpperCase()}
               </span>
@@ -841,7 +841,7 @@ export default function Consultations() {
             </div>
           </div>
 
-          <div style={{ padding: '32px' }}>
+          <div className="doc-session-body">
             {sessionStatus !== 'not_started' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
 
@@ -1278,28 +1278,28 @@ export default function Consultations() {
                         <button
                           type="button"
                           onClick={() => setShowPrescriptionForm(true)}
-                          style={{ ...actionBtn, background: '#10b981', color: '#fff', flex: 1, minWidth: 220, padding: '12px' }}
+                          style={{ ...actionBtn, background: '#10b981', color: '#fff', flex: '1 1 200px', minWidth: 'min(100%, 200px)', padding: '12px' }}
                         >
                           <Pill size={16} /> Write Initial 24-Hr Prescription {prescriptionItems.length > 0 ? `(${prescriptionItems.length})` : ''}
                         </button>
                         <button
                           type="button"
                           onClick={handleRequestAdmissionClick}
-                          style={{ ...actionBtn, background: '#3b82f6', color: '#fff', flex: 1, minWidth: 220, padding: '12px' }}
+                          style={{ ...actionBtn, background: '#3b82f6', color: '#fff', flex: '1 1 200px', minWidth: 'min(100%, 200px)', padding: '12px' }}
                         >
                           <BedDouble size={16} /> Request Admission
                         </button>
                       </div>
                     ) : (
                       /* INPATIENT BUTTONS */
-                      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                        <button onClick={() => completeInpatientConsultation(false)} style={{ ...actionBtn, background: '#10b981', color: '#fff', flex: 1, minWidth: 200, padding: '12px' }}>
+                      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                        <button onClick={() => completeInpatientConsultation(false)} style={{ ...actionBtn, background: '#10b981', color: '#fff', flex: '1 1 190px', minWidth: 'min(100%, 190px)', padding: '12px' }}>
                           <CheckCircle size={16} /> {nextConsultationDate ? 'Save Round & Schedule Next' : 'Save Inpatient Round'}
                         </button>
-                        <button onClick={() => setShowPrescriptionForm(true)} style={{ ...actionBtn, background: '#3b82f6', color: '#fff', flex: 1, minWidth: 200, padding: '12px' }}>
+                        <button onClick={() => setShowPrescriptionForm(true)} style={{ ...actionBtn, background: '#3b82f6', color: '#fff', flex: '1 1 190px', minWidth: 'min(100%, 190px)', padding: '12px' }}>
                           <Pill size={16} /> Prescribe In-Hospital Meds
                         </button>
-                        <button onClick={() => completeInpatientConsultation(true)} style={{ ...actionBtn, background: '#8b5cf6', color: '#fff', flex: 1, minWidth: 180, padding: '12px' }}>
+                        <button onClick={() => completeInpatientConsultation(true)} style={{ ...actionBtn, background: '#8b5cf6', color: '#fff', flex: '1 1 170px', minWidth: 'min(100%, 170px)', padding: '12px' }}>
                           <Send size={16} /> Handover Orders
                         </button>
                         {selectedRecord.admission && (
@@ -1307,7 +1307,7 @@ export default function Consultations() {
                             <button
                               type="button"
                               onClick={() => setTransferModal({ mode: 'room_transfer', admission: { ...selectedRecord.admission, patient: selectedRecord.patient } })}
-                              style={{ ...actionBtn, background: '#0ea5e9', color: '#fff', flex: 1, minWidth: 160, padding: '12px' }}
+                              style={{ ...actionBtn, background: '#0ea5e9', color: '#fff', flex: '1 1 155px', minWidth: 'min(100%, 155px)', padding: '12px' }}
                             >
                               <ArrowRightLeft size={16} /> Move Room
                             </button>
@@ -1317,13 +1317,13 @@ export default function Consultations() {
                                 mode: selectedRecord.admission?.status === 'pending_transfer' ? 'external_transfer_confirm' : 'external_transfer',
                                 admission: { ...selectedRecord.admission, patient: selectedRecord.patient },
                               })}
-                              style={{ ...actionBtn, background: '#d97706', color: '#fff', flex: 1, minWidth: 170, padding: '12px' }}
+                              style={{ ...actionBtn, background: '#d97706', color: '#fff', flex: '1 1 165px', minWidth: 'min(100%, 165px)', padding: '12px' }}
                             >
                               <Ambulance size={16} /> {selectedRecord.admission?.status === 'pending_transfer' ? 'Confirm Calapan Transfer' : 'Refer / Transfer Out'}
                             </button>
                           </>
                         )}
-                        <button type="button" onClick={openDischargeModalFromSession} style={{ ...actionBtn, background: '#f59e0b', color: '#fff', flex: 1, minWidth: 180, padding: '12px' }}>
+                        <button type="button" onClick={openDischargeModalFromSession} style={{ ...actionBtn, background: '#f59e0b', color: '#fff', flex: '1 1 175px', minWidth: 'min(100%, 175px)', padding: '12px' }}>
                           <LogOut size={16} /> Request Discharge
                         </button>
                       </div>

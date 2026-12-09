@@ -185,16 +185,18 @@ export default function NurseLayout() {
             <h2 className="nurse-topbar-title" style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--admin-text)' }}>{getPageTitle()}</h2>
             {isChargeNurse && (
               <span style={{
-                marginLeft: 10,
-                padding: '3px 10px',
+                marginLeft: 6,
+                padding: '3px 8px',
                 borderRadius: 999,
-                fontSize: '0.72rem',
+                fontSize: '0.7rem',
                 fontWeight: 700,
                 background: 'rgba(139, 92, 246, 0.14)',
                 color: '#7c3aed',
                 border: '1px solid rgba(139, 92, 246, 0.3)',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}>
-                Charge Nurse Mode
+                Charge Nurse
               </span>
             )}
           </div>

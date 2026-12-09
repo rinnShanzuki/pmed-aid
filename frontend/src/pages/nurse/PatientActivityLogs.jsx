@@ -462,7 +462,7 @@ export default function PatientActivityLogs() {
 
           {/* Search, Date & Shift Filter Bar */}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
-            <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: 380 }}>
+            <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: 380, minWidth: 0 }}>
               <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
               <input
                 type="text"
@@ -492,7 +492,7 @@ export default function PatientActivityLogs() {
               )}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <input
                 type="date"
                 value={dateFilter}
@@ -505,6 +505,7 @@ export default function PatientActivityLogs() {
                   background: 'var(--input-bg, #fff)',
                   color: 'var(--text-main, #0f172a)',
                   fontSize: '0.86rem',
+                  maxWidth: '100%',
                 }}
               />
               {dateFilter && (
