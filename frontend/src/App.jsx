@@ -34,7 +34,6 @@ import PatientMonitoring from './pages/info-desk/PatientMonitoring';
 import PrescriptionManagement from './pages/info-desk/PrescriptionManagement';
 import QrCodeManagement from './pages/info-desk/QrCodeManagement';
 import PatientRecord from './pages/info-desk/PatientRecord';
-// import BillingExpenses from './pages/info-desk/BillingExpenses';
 
 // Pharmacy
 import PharmacyLayout from './components/pharmacy/PharmacyLayout';
@@ -199,7 +198,6 @@ export default function App() {
               <Route path="qr-codes" element={<QrCodeManagement />} />
               <Route path="patients/:id" element={<PatientRecord />} />
               <Route path="patients/:id/consultations/:consultationId" element={<ConsultationChartingDoctor />} />
-              {/* <Route path="billing"      element={<BillingExpenses />} /> */}
             </Route>
 
             {/* ── Pharmacy (standalone portal) ── */}

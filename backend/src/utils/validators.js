@@ -429,16 +429,6 @@ const qrScanValidator = [
 ];
 
 // ==========================================
-// Patient Assistant Validators
-// ==========================================
-const assistantChatValidator = [
-  body('message')
-    .trim()
-    .isLength({ min: 1, max: 1000 })
-    .withMessage('Please enter a message between 1 and 1000 characters'),
-];
-
-// ==========================================
 // Param Validators
 // ==========================================
 const idParam = [
@@ -492,7 +482,6 @@ module.exports = {
   prescriptionItemValidator,
   qrGenerateValidator,
   qrScanValidator,
-  assistantChatValidator,
   idParam,
   patientIdParam,
 };

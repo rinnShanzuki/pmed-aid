@@ -4,6 +4,8 @@ import api from '../../services/api';
 import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
 import { Search, Plus, Printer, X, FileSignature, Eye, QrCode, ArrowLeft, Send, Stethoscope, Clock, User, Copy, Check } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import PatientPrescriptionWorkspace from '../../components/common/PatientPrescriptionWorkspace';
+import { formatRxDateTime, groupPrescriptionsByPatient } from '../../utils/prescriptionGrouping';
 import { validateMedicationItem } from '../../utils/validation';
 import { openHomeMedicationSheetPrint } from '../../utils/hospitalFormPrints';
 
@@ -40,6 +42,7 @@ export default function PrescriptionManagement() {
   const [generatedQR, setGeneratedQR] = useState('');
   const [generatedQRImage, setGeneratedQRImage] = useState('');
   const [viewData, setViewData] = useState(null);
+  const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [encodingPrescriptionId, setEncodingPrescriptionId] = useState(null);
   const [form, setForm] = useState({ patient_id: '', admission_id: '', doctor_id: '', type: 'in_hospital', notes: '' });
   const [items, setItems] = useState([{ medication_name: '', dosage: '', dosage_unit: 'mg', frequency: 1, frequency_unit: 'daily', duration: '', route: 'oral', instructions: '', start_time: '', interval_hours: '24' }]);
@@ -362,21 +365,25 @@ export default function PrescriptionManagement() {
     }
 
     if (!search) return true;
-    const name = `${rx.patient?.first_name} ${rx.patient?.last_name}`.toLowerCase();
-    return name.includes(search.toLowerCase());
+    const q = search.toLowerCase();
+    const name = `${rx.patient?.first_name || ''} ${rx.patient?.last_name || ''}`.toLowerCase();
+    const meds = (rx.items || []).map(it => it.medication_name || '').join(' ').toLowerCase();
+    return name.includes(q) || meds.includes(q);
   });
 
-  const dischargeCount = prescriptions.filter(rx => rx.type === 'discharge' && rx.status !== 'pending_encoding' && isVisible(rx)).length;
-  const inpatientCount = prescriptions.filter(rx => rx.type === 'in_hospital' && rx.status !== 'pending_encoding' && isVisible(rx)).length;
-  const allCount = prescriptions.filter(rx => rx.status !== 'pending_encoding' && isVisible(rx)).length;
+  const baseEncoded = prescriptions.filter(rx => rx.status !== 'pending_encoding' && isVisible(rx));
+  const dischargeCount = groupPrescriptionsByPatient(baseEncoded.filter(rx => rx.type === 'discharge')).length;
+  const inpatientCount = groupPrescriptionsByPatient(baseEncoded.filter(rx => rx.type === 'in_hospital')).length;
+  const allCount = groupPrescriptionsByPatient(baseEncoded).length;
 
-  const sortedAndFiltered = [...filtered].sort((a, b) => {
-    const dateA = new Date(a.created_at || a.createdAt || 0).getTime();
-    const dateB = new Date(b.created_at || b.createdAt || 0).getTime();
-    const nameA = `${a.patient?.first_name || ''} ${a.patient?.last_name || ''}`.toLowerCase();
-    const nameB = `${b.patient?.first_name || ''} ${b.patient?.last_name || ''}`.toLowerCase();
-    const idA = a.id || 0;
-    const idB = b.id || 0;
+  const groupedPatients = groupPrescriptionsByPatient(filtered);
+  const sortedAndFiltered = [...groupedPatients].sort((a, b) => {
+    const dateA = a.latestTimestamp || 0;
+    const dateB = b.latestTimestamp || 0;
+    const nameA = (a.patientName || '').toLowerCase();
+    const nameB = (b.patientName || '').toLowerCase();
+    const idA = Number(a.patientId) || 0;
+    const idB = Number(b.patientId) || 0;
 
     switch (sortOption) {
       case 'old-recent': return dateA - dateB;
@@ -395,6 +402,10 @@ export default function PrescriptionManagement() {
     currentPage * itemsPerPage
   );
 
+  const selectedPatientGroup = selectedPatientId != null
+    ? groupPrescriptionsByPatient(baseEncoded).find(g => String(g.patientId) === String(selectedPatientId)) || null
+    : null;
+
   if (modal === 'view' && viewData) {
     return (
       <div style={{ maxWidth: 850, margin: '0 auto', paddingBottom: 40 }}>
@@ -406,7 +417,7 @@ export default function PrescriptionManagement() {
           }}
           style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: '12px 0', fontSize: '0.95rem', fontWeight: 600, marginBottom: 16 }}
         >
-          <ArrowLeft size={18} /> Back to Prescriptions
+          <ArrowLeft size={18} /> {selectedPatientId ? 'Back to Patient Prescriptions' : 'Back to Prescriptions'}
         </button>
 
         <div className="id-card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -572,6 +583,18 @@ export default function PrescriptionManagement() {
     );
   }
 
+  if (!modal && selectedPatientGroup) {
+    return (
+      <PatientPrescriptionWorkspace
+        group={selectedPatientGroup}
+        onBack={() => setSelectedPatientId(null)}
+        onViewOrder={(id) => openView(id)}
+        onPrintWristband={handlePrintWristband}
+        onPrintDischarge={handlePrintDischarge}
+      />
+    );
+  }
+
   return (
     <>
       {success && <div style={{ padding: '12px 16px', background: '#dcfce7', color: '#166534', borderRadius: 8, marginBottom: 16, fontWeight: 600 }}>{success}</div>}
@@ -679,41 +702,64 @@ export default function PrescriptionManagement() {
               <thead>
                 <tr>
                   <th>Patient</th>
-                  <th>Doctor</th>
-                  <th>Type</th>
-                  <th>Items</th>
+                  <th>Orders &amp; Purpose</th>
+                  <th>Medications</th>
                   <th>Status</th>
-                  <th>Date</th>
+                  <th>Last Prescribed</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {paginatedItems.map(rx => (
-                <tr key={rx.id}>
-                  <td><strong>{rx.patient?.first_name} {rx.patient?.last_name}</strong></td>
-                  <td>{rx.doctor?.first_name} {rx.doctor?.last_name}</td>
-                  <td><span className={`badge ${rx.type === 'discharge' ? 'discharged' : rx.type === 'outpatient' ? 'outpatient' : 'inpatient'}`}>{rx.type?.replace('_', ' ')}</span></td>
-                  <td>{rx.items?.length || 0} items</td>
-                  <td><span className={`badge ${rx.status === 'pending_encoding' ? 'pending' : rx.status}`}>{rx.status === 'pending_encoding' ? 'Pending Encoding' : rx.status}</span></td>
-                  <td style={{ fontSize: '0.88rem', color: '#64748b' }}>
-                    {new Date(rx.created_at || rx.createdAt).toLocaleDateString()}
-                    {rx.prescribed_time && <div>{rx.prescribed_time}</div>}
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      {rx.status === 'pending_encoding' ? (
-                        <button className="action-btn primary" onClick={() => openEncodeForPending(rx)} title="Encode Items" style={{ fontSize: '0.8rem', padding: '6px 12px', minHeight: 34 }}>
-                          Encode Items
+                {paginatedItems.map(grp => {
+                  const latestRx = grp.latestOrder;
+                  return (
+                    <tr key={grp.patientId}>
+                      <td>
+                        <strong>{grp.patientName}</strong>
+                        <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 2 }}>
+                          ID #{grp.patientId}
+                          {grp.patient?.patient_type ? ` • ${grp.patient.patient_type.replace('_', ' ')}` : ''}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {grp.inHospitalCount > 0 && (
+                            <span className="badge inpatient">{grp.inHospitalCount} In-Hospital</span>
+                          )}
+                          {grp.dischargeCount > 0 && (
+                            <span className="badge discharged">{grp.dischargeCount} Discharge</span>
+                          )}
+                        </div>
+                      </td>
+                      <td style={{ maxWidth: 260 }}>
+                        <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>{grp.medPreview}</div>
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 2 }}>
+                          {grp.totalOrders} order(s) • {grp.totalItems} item(s)
+                        </div>
+                      </td>
+                      <td>
+                        {grp.activeCount > 0 ? (
+                          <span className="badge active">{grp.activeCount} Active</span>
+                        ) : (
+                          <span className="badge completed">Completed</span>
+                        )}
+                      </td>
+                      <td style={{ fontSize: '0.86rem', color: '#64748b' }}>
+                        {formatRxDateTime(latestRx)}
+                      </td>
+                      <td>
+                        <button
+                          className="action-btn outline"
+                          onClick={() => setSelectedPatientId(grp.patientId)}
+                          title="View Patient Prescriptions"
+                          style={{ minHeight: 34, padding: '6px 12px' }}
+                        >
+                          <Eye size={14} style={{ marginRight: 6 }} /> View Prescriptions ({grp.totalOrders})
                         </button>
-                      ) : (
-                        <button className="action-btn outline" onClick={() => openView(rx.id)} title="View Record" style={{ minHeight: 34, padding: '6px 12px' }}>
-                          <Eye size={14} style={{ marginRight: 6 }} /> View Record
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                      </td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
           <Pagination
@@ -721,7 +767,7 @@ export default function PrescriptionManagement() {
             totalItems={totalItems}
             itemsPerPage={itemsPerPage}
             onPageChange={setCurrentPage}
-            itemName="prescriptions"
+            itemName="patients"
           />
         </div>
       )}

@@ -18,7 +18,6 @@ const medicationController = require('../controllers/medicationController');
 const billingController = require('../controllers/billingController');
 const infoDeskController = require('../controllers/infoDeskController');
 const qrController = require('../controllers/qrController');
-const assistantController = require('../controllers/assistantController');
 const transferController = require('../controllers/transferController');
 const doctorScheduleController = require('../controllers/doctorScheduleController');
 const nurseScheduleController = require('../controllers/nurseScheduleController');
@@ -42,7 +41,7 @@ const {
   nurseScheduleValidator, nurseScheduleActivateValidator, nurseScheduleStatusValidator,
   nurseAssignmentValidator, shiftSignOffValidator,
   prescriptionValidator, prescriptionItemsValidator, prescriptionItemValidator,
-  qrGenerateValidator, qrScanValidator, assistantChatValidator,
+  qrGenerateValidator, qrScanValidator,
   idParam, patientIdParam,
 } = require('../utils/validators');
 
@@ -260,11 +259,5 @@ router.get('/pharmacy/inventory', auth, roleGuard(['pharmacy', 'admin']), pharma
 router.get('/pharmacy/pending-pickups', auth, roleGuard(['pharmacy', 'admin']), pharmacyController.getPendingPickups);
 router.post('/pharmacy/dispense', auth, roleGuard(['pharmacy']), dispenseValidator, pharmacyController.dispenseMedication);
 router.post('/pharmacy/restock/:id', auth, roleGuard(['pharmacy']), idParam, restockValidator, pharmacyController.restockMedication);
-
-// ============================================================
-// PATIENT AI ASSISTANT  —  /api/patient/assistant
-// ============================================================
-router.get('/patient/assistant/overview', auth, roleGuard(['patient']), assistantController.getOverview);
-router.post('/patient/assistant/chat', auth, roleGuard(['patient']), assistantChatValidator, assistantController.chat);
 
 module.exports = router;

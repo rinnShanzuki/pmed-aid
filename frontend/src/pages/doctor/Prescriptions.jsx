@@ -4,6 +4,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
 import { Search, FileSignature, Eye, ArrowLeft, Pill, Edit, Activity } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
+import PatientPrescriptionWorkspace from '../../components/common/PatientPrescriptionWorkspace';
+import { formatRxDateTime, groupPrescriptionsByPatient } from '../../utils/prescriptionGrouping';
 import { validateMedicationItem } from '../../utils/validation';
 
 export default function Prescriptions() {
@@ -19,6 +21,7 @@ export default function Prescriptions() {
   const [editItem, setEditItem] = useState(null);
   const [editError, setEditError] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
+  const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [modal, setModal] = useState(null);
 
   async function handleUpdateItem(e) {
@@ -113,14 +116,20 @@ export default function Prescriptions() {
 
   const filtered = prescriptions.filter(rx => {
     if (!search) return true;
-    const name = `${rx.patient?.first_name} ${rx.patient?.last_name}`.toLowerCase();
-    return name.includes(search.toLowerCase());
+    const q = search.toLowerCase();
+    const name = `${rx.patient?.first_name || ''} ${rx.patient?.last_name || ''}`.toLowerCase();
+    const meds = (rx.items || []).map(it => it.medication_name || '').join(' ').toLowerCase();
+    return name.includes(q) || meds.includes(q);
   });
 
-  const paginatedRx = filtered.slice(
+  const groupedPatients = groupPrescriptionsByPatient(filtered);
+  const paginatedRx = groupedPatients.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
+  const selectedPatientGroup = selectedPatientId != null
+    ? groupPrescriptionsByPatient(prescriptions).find(g => String(g.patientId) === String(selectedPatientId)) || null
+    : null;
 
   if (modal === 'view' && viewData) {
     return (
@@ -128,7 +137,7 @@ export default function Prescriptions() {
         <div style={{ padding: '0 0 40px 0' }}>
           <div style={{ marginBottom: 24 }}>
             <button onClick={() => setModal(null)} style={{ background: 'none', border: 'none', color: '#64748b', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '0.9rem', padding: 0 }}>
-              <ArrowLeft size={16} /> Back to Prescriptions
+              <ArrowLeft size={16} /> {selectedPatientId ? 'Back to Patient Prescriptions' : 'Back to Prescriptions'}
             </button>
           </div>
 
@@ -277,37 +286,72 @@ export default function Prescriptions() {
     );
   }
 
+  if (!modal && selectedPatientGroup) {
+    return (
+      <PatientPrescriptionWorkspace
+        group={selectedPatientGroup}
+        onBack={() => setSelectedPatientId(null)}
+        onViewOrder={(id) => openView(id)}
+      />
+    );
+  }
+
   return (
     <>
       <div className="id-card">
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 20 }}>
           <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 160 }}>
             <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-            <input placeholder="Search prescriptions..." value={search} onChange={e => setSearch(e.target.value)}
+            <input placeholder="Search patient or medication..." value={search} onChange={e => setSearch(e.target.value)}
               style={{ padding: '10px 14px 10px 38px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: '0.92rem', width: '100%', minHeight: 42, boxSizing: 'border-box' }} />
           </div>
         </div>
 
         <div className="id-table-container">
           <table className="id-table">
-            <thead><tr><th>Patient</th><th>Type</th><th>Items</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Patient</th><th>Orders &amp; Purpose</th><th>Medications</th><th>Status</th><th>Last Prescribed</th><th>Actions</th></tr></thead>
             <tbody>
               {loading ? (
                 <tr><td colSpan="6" style={{ textAlign: 'center', padding: 32 }}>Loading...</td></tr>
-              ) : filtered.length === 0 ? (
+              ) : groupedPatients.length === 0 ? (
                 <tr><td colSpan="6" style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>No prescriptions found</td></tr>
-              ) : paginatedRx.map(rx => (
-                <tr key={rx.id}>
-                  <td><strong>{rx.patient?.first_name} {rx.patient?.last_name}</strong></td>
-                  <td><span className={`badge ${rx.type === 'discharge' ? 'discharged' : 'active'}`}>{rx.type?.replace('_', ' ')}</span></td>
-                  <td>{rx.items?.length || 0} items</td>
-                  <td><span className={`badge ${rx.status}`}>{rx.status}</span></td>
+              ) : paginatedRx.map(grp => (
+                <tr key={grp.patientId}>
+                  <td>
+                    <strong>{grp.patientName}</strong>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 2 }}>
+                      ID #{grp.patientId}
+                      {grp.patient?.patient_type ? ` • ${grp.patient.patient_type.replace('_', ' ')}` : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {grp.inHospitalCount > 0 && <span className="badge active">{grp.inHospitalCount} In-Hospital</span>}
+                      {grp.dischargeCount > 0 && <span className="badge discharged">{grp.dischargeCount} Discharge</span>}
+                      {grp.outpatientCount > 0 && <span className="badge outpatient">{grp.outpatientCount} Outpatient</span>}
+                    </div>
+                  </td>
+                  <td style={{ maxWidth: 260 }}>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>{grp.medPreview}</div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 2 }}>
+                      {grp.totalOrders} order(s) • {grp.totalItems} item(s)
+                    </div>
+                  </td>
+                  <td>
+                    {grp.activeCount > 0 ? (
+                      <span className="badge active">{grp.activeCount} Active</span>
+                    ) : (
+                      <span className="badge completed">Completed</span>
+                    )}
+                  </td>
                   <td style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                    {new Date(rx.created_at || rx.createdAt).toLocaleDateString()}
+                    {formatRxDateTime(grp.latestOrder)}
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button className="action-btn outline" onClick={() => openView(rx.id)} title="View"><Eye size={14} /></button>
+                      <button className="action-btn outline" onClick={() => setSelectedPatientId(grp.patientId)} title="View Prescriptions">
+                        <Eye size={14} style={{ marginRight: 6 }} /> View ({grp.totalOrders})
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -317,10 +361,10 @@ export default function Prescriptions() {
         </div>
         <Pagination
           currentPage={currentPage}
-          totalItems={filtered.length}
+          totalItems={groupedPatients.length}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
-          itemName="prescriptions"
+          itemName="patients"
         />
       </div>
     </>

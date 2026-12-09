@@ -1,4 +1,4 @@
-const { Admission, Patient, Room, Bed, User, QrCode, AuditLog, Prescription, Consultation, MedicationSchedule, RoomTransfer, ExternalTransfer } = require('../models');
+const { Admission, Patient, Room, Bed, User, QrCode, AuditLog, Prescription, PrescriptionItem, Consultation, MedicationSchedule, RoomTransfer, ExternalTransfer } = require('../models');
 const { Op, validationResult } = (() => ({ Op: require('sequelize').Op, validationResult: require('express-validator').validationResult }))();
 const { notifyInfoDesk } = require('../utils/notificationHelper');
 const { syncRoomOccupancy } = require('../utils/roomSync');
@@ -550,6 +550,24 @@ exports.discharge = async (req, res, next) => {
 
     // Update patient status to discharged
     await Patient.update({ patient_type: 'discharged' }, { where: { id: admission.patient_id } });
+
+    // Complete active in-hospital prescriptions & skip remaining pending inpatient doses for this admission
+    const activeHospitalRx = await Prescription.findAll({
+      where: { admission_id: admission.id, type: 'in_hospital', status: 'active' },
+      attributes: ['id'],
+    });
+    if (activeHospitalRx.length > 0) {
+      const rxIds = activeHospitalRx.map((r) => r.id);
+      await Prescription.update({ status: 'completed' }, { where: { id: { [Op.in]: rxIds } } });
+      await PrescriptionItem.update(
+        { status: 'completed' },
+        { where: { prescription_id: { [Op.in]: rxIds }, status: 'active' } }
+      );
+    }
+    await MedicationSchedule.update(
+      { status: 'skipped', notes: 'Skipped on patient discharge' },
+      { where: { admission_id: admission.id, status: 'pending' } }
+    );
 
     await AuditLog.create({
       user_id: req.user.id,
