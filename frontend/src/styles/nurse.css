@@ -489,3 +489,44 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ─── MedMonitoring Responsive Tabs vs Mobile Dropdown ─── */
+.med-tabs-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.med-tabs-mobile-select {
+  display: none;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--admin-card-border, #cbd5e1);
+  background: var(--input-bg, #fff);
+  color: var(--text-main, #0f172a);
+  font-size: 0.88rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .med-tabs-header-row {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .med-tabs-desktop {
+    display: none !important;
+  }
+
+  .med-tabs-mobile-select {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}

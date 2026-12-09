@@ -283,47 +283,63 @@ export default function MedMonitoring() {
       {/* ── Main Monitoring Card ── */}
       <div className="id-card">
         {/* Tab Navigation Row & Refresh */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
-          <div className="id-tabs-row" style={{ margin: 0 }}>
-            {[
-              { id: 'upcoming', label: `Upcoming (${upcomingList.length})` },
-              { id: 'overdue', label: `Overdue (${overdueList.length})` },
-              { id: 'due_soon', label: `Due Soon (${dueSoonList.length})` },
-              { id: 'completed', label: `Completed Today (${completedTodayList.length})` },
-              { id: 'all', label: `All Schedules (${schedules.length})` },
-            ].map(tab => (
-              <button
-                key={tab.id}
-                className={`id-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+        {(() => {
+          const medTabs = [
+            { id: 'upcoming', label: `Upcoming (${upcomingList.length})` },
+            { id: 'overdue', label: `Overdue (${overdueList.length})` },
+            { id: 'due_soon', label: `Due Soon (${dueSoonList.length})` },
+            { id: 'completed', label: `Completed Today (${completedTodayList.length})` },
+            { id: 'all', label: `All Schedules (${schedules.length})` },
+          ];
+          return (
+            <div className="med-tabs-header-row">
+              <div className="id-tabs-row med-tabs-desktop" style={{ margin: 0 }}>
+                {medTabs.map(tab => (
+                  <button
+                    key={tab.id}
+                    className={`id-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
+                    onClick={() => setActiveTab(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
 
-          <button
-            onClick={() => fetchStatus(true)}
-            disabled={refreshing}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '9px 14px',
-              borderRadius: 8,
-              border: '1px solid #e2e8f0',
-              background: '#fff',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              color: '#475569',
-              cursor: refreshing ? 'not-allowed' : 'pointer',
-              flexShrink: 0
-            }}
-          >
-            <RefreshCw size={14} className={refreshing ? 'spin-icon' : ''} />
-            {refreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
-        </div>
+              <select
+                className="med-tabs-mobile-select"
+                aria-label="Filter medication schedule status"
+                value={activeTab}
+                onChange={e => setActiveTab(e.target.value)}
+              >
+                {medTabs.map(tab => (
+                  <option key={tab.id} value={tab.id}>{tab.label}</option>
+                ))}
+              </select>
+
+              <button
+                onClick={() => fetchStatus(true)}
+                disabled={refreshing}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '9px 14px',
+                  borderRadius: 8,
+                  border: '1px solid #e2e8f0',
+                  background: '#fff',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  color: '#475569',
+                  cursor: refreshing ? 'not-allowed' : 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                <RefreshCw size={14} className={refreshing ? 'spin-icon' : ''} />
+                {refreshing ? 'Refreshing...' : 'Refresh'}
+              </button>
+            </div>
+          );
+        })()}
 
         {/* Filter & Search Toolbar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
