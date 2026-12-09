@@ -173,8 +173,8 @@ export default function ShiftEndorsement() {
 
       {/* ── Shift & Census Tally Banner ── */}
       <div className="id-card" style={{ marginBottom: 20, borderLeft: '4px solid #3b82f6' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-          <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
+          <div style={{ flex: '1 1 min(100%, 300px)', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#3b82f6' }}>
               <Clock size={14} /> {SHIFT_LABELS[activeShift] || activeShift}
             </div>
@@ -186,38 +186,42 @@ export default function ShiftEndorsement() {
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ padding: '10px 18px', borderRadius: 10, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.25)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#2563eb' }}>Total Ward Census</div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#1d4ed8', lineHeight: 1.1 }}>{data?.censusCount ?? 0}</div>
+          <div className="endorsement-controls-wrap">
+            <div className="endorsement-kpi-pair">
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.25)', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#2563eb' }}>Total Ward Census</div>
+                <div style={{ fontSize: '1.55rem', fontWeight: 800, color: '#1d4ed8', lineHeight: 1.1 }}>{data?.censusCount ?? 0}</div>
+              </div>
+
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.25)', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#d97706' }}>Pending Transfers</div>
+                <div style={{ fontSize: '1.55rem', fontWeight: 800, color: '#b45309', lineHeight: 1.1 }}>{data?.pendingExternalTransferCount ?? 0}</div>
+              </div>
             </div>
 
-            <div style={{ padding: '10px 18px', borderRadius: 10, background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.25)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#d97706' }}>Pending Transfers</div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#b45309', lineHeight: 1.1 }}>{data?.pendingExternalTransferCount ?? 0}</div>
+            <div className="endorsement-filter-pair">
+              <select
+                value={shiftFilter}
+                onChange={(e) => setShiftFilter(e.target.value)}
+                style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--admin-card-border, #cbd5e1)', background: 'var(--input-bg, #fff)', fontSize: '0.86rem' }}
+              >
+                <option value="">Current Shift (Auto)</option>
+                <option value="morning">Morning (7-3 • 7AM–3PM)</option>
+                <option value="afternoon">Afternoon (3-11 • 3PM–11PM)</option>
+                <option value="night">Night (11-7 • 11PM–7AM)</option>
+              </select>
+
+              <button
+                type="button"
+                onClick={() => fetchEndorsement(true)}
+                disabled={refreshing}
+                className="action-btn outline"
+                style={{ gap: 6, flexShrink: 0 }}
+              >
+                <RefreshCw size={14} className={refreshing ? 'spin-icon' : ''} />
+                Refresh
+              </button>
             </div>
-
-            <select
-              value={shiftFilter}
-              onChange={(e) => setShiftFilter(e.target.value)}
-              style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--admin-card-border, #cbd5e1)', background: 'var(--input-bg, #fff)', fontSize: '0.86rem' }}
-            >
-              <option value="">Current Shift (Auto)</option>
-              <option value="morning">Morning (7-3 • 7AM–3PM)</option>
-              <option value="afternoon">Afternoon (3-11 • 3PM–11PM)</option>
-              <option value="night">Night (11-7 • 11PM–7AM)</option>
-            </select>
-
-            <button
-              type="button"
-              onClick={() => fetchEndorsement(true)}
-              disabled={refreshing}
-              className="action-btn outline"
-              style={{ gap: 6 }}
-            >
-              <RefreshCw size={14} className={refreshing ? 'spin-icon' : ''} />
-              Refresh
-            </button>
           </div>
         </div>
 
@@ -238,7 +242,8 @@ export default function ShiftEndorsement() {
               onChange={(e) => setEndorsementNotes(e.target.value)}
               placeholder="Optional Charge Nurse shift endorsement summary / incoming reminders..."
               style={{
-                flex: '1 1 260px',
+                flex: '1 1 min(100%, 240px)',
+                minWidth: 0,
                 padding: '8px 12px',
                 borderRadius: 8,
                 border: '1px solid var(--admin-card-border, #cbd5e1)',
@@ -334,7 +339,7 @@ export default function ShiftEndorsement() {
                 </div>
 
                 {/* 4-Column Handover Summary Grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginTop: 14 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12, marginTop: 14 }}>
                   {/* 1. Medications Summary */}
                   <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--search-box-bg, #f8fafc)', border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: '#2563eb', marginBottom: 6 }}>

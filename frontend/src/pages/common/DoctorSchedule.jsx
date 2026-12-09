@@ -235,7 +235,7 @@ export default function DoctorSchedule() {
         style={{ marginBottom: 20, borderLeft: `4px solid ${hasOnDuty ? '#10b981' : '#f59e0b'}` }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flex: '1 1 320px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flex: '1 1 min(100%, 300px)', minWidth: 0 }}>
             <div
               className="stat-card-icon-box"
               style={{
@@ -307,11 +307,17 @@ export default function DoctorSchedule() {
             <h3 style={{ margin: 0, fontSize: '1.05rem' }}>{isDoctor ? 'Duty Roster (My Schedule & Colleagues)' : 'Doctor Duty Roster'}</h3>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <label style={{ fontSize: '0.82rem', color: '#64748b' }}>From:</label>
-            <input type="date" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} className="table-select" />
-            <label style={{ fontSize: '0.82rem', color: '#64748b' }}>To:</label>
-            <input type="date" value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} className="table-select" />
+          <div className="schedule-toolbar-controls">
+            <div className="schedule-date-range">
+              <label className="schedule-date-field">
+                <span>From:</span>
+                <input type="date" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} className="table-select" />
+              </label>
+              <label className="schedule-date-field">
+                <span>To:</span>
+                <input type="date" value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} className="table-select" />
+              </label>
+            </div>
             {isDoctor && (
               <button type="button" className="btn-add" onClick={() => openAddModal(todayYmd, 'week')}>
                 <Plus size={16} /> Plan My Schedule
@@ -320,6 +326,15 @@ export default function DoctorSchedule() {
           </div>
         </div>
 
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: 36, color: '#64748b' }}>Loading duty roster...</div>
+        ) : schedules.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '36px 18px', color: '#94a3b8' }}>
+            {isDoctor
+              ? 'No duty schedules in this date range. Click "Plan My Schedule" to add your duty days.'
+              : 'No doctor duty schedules found in this date range.'}
+          </div>
+        ) : (
         <div className="admin-table-responsive">
           <table className="admin-table">
             <thead>
@@ -333,18 +348,7 @@ export default function DoctorSchedule() {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
-                <tr><td colSpan={colSpan} style={{ textAlign: 'center', padding: 36 }}>Loading duty roster...</td></tr>
-              ) : schedules.length === 0 ? (
-                <tr>
-                  <td colSpan={colSpan} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
-                    {isDoctor
-                      ? 'No duty schedules in this date range. Click "Plan My Schedule" to add your duty days.'
-                      : 'No doctor duty schedules found in this date range.'}
-                  </td>
-                </tr>
-              ) : (
-                schedules.map((s) => {
+              {schedules.map((s) => {
                   const isToday = s.schedule_date === todayYmd;
                   const isMine = s.doctor_id === user?.id;
                   return (
@@ -406,10 +410,11 @@ export default function DoctorSchedule() {
                     </tr>
                   );
                 })
-              )}
+              }
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       {/* ── Plan My Schedule Modal (doctor only) ── */}

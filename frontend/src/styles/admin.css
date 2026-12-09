@@ -475,6 +475,10 @@ body.dark-theme,
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 140px);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .admin-table-card .id-pagination-container {

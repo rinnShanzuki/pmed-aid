@@ -327,7 +327,7 @@ export default function MedMonitoring() {
 
         {/* Filter & Search Toolbar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
-          <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: 360 }}>
+          <div style={{ position: 'relative', flex: '1 1 min(100%, 220px)', maxWidth: 360, minWidth: 0 }}>
             <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
             <input
               type="text"
@@ -370,7 +370,7 @@ export default function MedMonitoring() {
                   color: '#334155',
                   outline: 'none',
                   cursor: 'pointer',
-                  maxWidth: 220
+                  maxWidth: '100%'
                 }}
               >
                 <option value="">All Patients</option>

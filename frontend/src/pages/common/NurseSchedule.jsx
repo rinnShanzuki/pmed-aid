@@ -233,7 +233,7 @@ export default function NurseSchedule() {
         style={{ marginBottom: 20, borderLeft: `4px solid ${hasOnDuty ? '#10b981' : '#f59e0b'}` }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flex: '1 1 320px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flex: '1 1 min(100%, 300px)', minWidth: 0 }}>
             <div
               className="stat-card-icon-box"
               style={{
@@ -283,8 +283,10 @@ export default function NurseSchedule() {
               borderRadius: 12,
               background: 'var(--search-box-bg, rgba(148, 163, 184, 0.08))',
               border: '1px solid var(--admin-card-border, #cbd5e1)',
-              flex: '1 1 360px',
-              maxWidth: 520,
+              flex: '1 1 min(100%, 300px)',
+              minWidth: 0,
+              maxWidth: '100%',
+              boxSizing: 'border-box',
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b' }}>
@@ -309,7 +311,7 @@ export default function NurseSchedule() {
                   className="action-btn primary"
                   onClick={handleActivateDuty}
                   disabled={activating}
-                  style={{ background: '#10b981', gap: 6, flex: 1, justifyContent: 'center' }}
+                  style={{ background: '#10b981', gap: 6, flex: '1 1 180px', justifyContent: 'center' }}
                 >
                   <Power size={15} />
                   {activating ? 'Updating...' : myActive ? 'Update Active Duty / Roles' : 'Go On Duty Today'}
@@ -320,7 +322,7 @@ export default function NurseSchedule() {
                     className="action-btn outline"
                     onClick={() => handleSetStatus(myActive, 'scheduled')}
                     disabled={activating}
-                    style={{ gap: 6 }}
+                    style={{ gap: 6, flex: '1 1 110px', justifyContent: 'center' }}
                   >
                     End Duty
                   </button>
@@ -339,11 +341,17 @@ export default function NurseSchedule() {
             <h3 style={{ margin: 0, fontSize: '1.05rem' }}>{isNurse ? 'Nurse Duty Roster (My Schedule & Colleagues)' : 'Nurse Duty Roster'}</h3>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <label style={{ fontSize: '0.82rem', color: '#64748b' }}>From:</label>
-            <input type="date" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} className="table-select" />
-            <label style={{ fontSize: '0.82rem', color: '#64748b' }}>To:</label>
-            <input type="date" value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} className="table-select" />
+          <div className="schedule-toolbar-controls">
+            <div className="schedule-date-range">
+              <label className="schedule-date-field">
+                <span>From:</span>
+                <input type="date" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} className="table-select" />
+              </label>
+              <label className="schedule-date-field">
+                <span>To:</span>
+                <input type="date" value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} className="table-select" />
+              </label>
+            </div>
             {isNurse && (
               <button type="button" className="btn-add" onClick={() => openAddModal(todayYmd, 'week')}>
                 <Plus size={16} /> Plan My Schedule
@@ -352,6 +360,15 @@ export default function NurseSchedule() {
           </div>
         </div>
 
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: 36, color: '#64748b' }}>Loading nurse duty roster...</div>
+        ) : schedules.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '36px 18px', color: '#94a3b8' }}>
+            {isNurse
+              ? 'No nurse shift schedules in this date range. Click "Plan My Schedule" or "Go On Duty Today" above.'
+              : 'No nurse duty schedules found in this date range.'}
+          </div>
+        ) : (
         <div className="admin-table-responsive">
           <table className="admin-table">
             <thead>
@@ -366,18 +383,7 @@ export default function NurseSchedule() {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
-                <tr><td colSpan={colSpan} style={{ textAlign: 'center', padding: 36 }}>Loading nurse duty roster...</td></tr>
-              ) : schedules.length === 0 ? (
-                <tr>
-                  <td colSpan={colSpan} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
-                    {isNurse
-                      ? 'No nurse shift schedules in this date range. Click "Plan My Schedule" or "Go On Duty Today" above.'
-                      : 'No nurse duty schedules found in this date range.'}
-                  </td>
-                </tr>
-              ) : (
-                schedules.map((s) => {
+              {schedules.map((s) => {
                   const isToday = s.schedule_date === todayYmd;
                   const isMine = s.nurse_id === user?.id;
                   return (
@@ -435,10 +441,11 @@ export default function NurseSchedule() {
                     </tr>
                   );
                 })
-              )}
+              }
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       {/* ── Plan My Schedule Modal (nurse only) ── */}

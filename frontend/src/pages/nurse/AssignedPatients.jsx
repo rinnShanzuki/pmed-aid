@@ -319,7 +319,7 @@ export default function AssignedPatients() {
       )}
 
       {/* ── Top Overview Metric Cards ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 14, marginBottom: 20 }}>
         <div className="id-card hover-card" style={{ padding: '18px 22px', margin: 0, display: 'flex', alignItems: 'center', gap: 16 }}>
           <div className="stat-card-icon-box" style={{ background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8' }}>
             <Users size={20} />
@@ -360,7 +360,7 @@ export default function AssignedPatients() {
       <div className="id-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '1 1 auto' }}>
-            <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: 320 }}>
+            <div style={{ position: 'relative', flex: '1 1 min(100%, 200px)', maxWidth: 320, minWidth: 0 }}>
               <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
               <input
                 type="text"
