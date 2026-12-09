@@ -218,41 +218,159 @@ export function openAdmissionSlipPrint({ admission, consultation, medications = 
   }, 450);
 }
 
-export function openDischargeDocumentsPrint({ admission, prescription, qrCodeStr = '', checkedByName = '', originUrl = window.location.origin }) {
+export function buildHomeMedicationSheetHtml({ admission = null, prescription = null, patient = null, doctor = null }) {
+  const p = patient || admission?.patient || prescription?.patient || {};
+  const doc = doctor || admission?.doctor || prescription?.doctor || null;
+  const items = prescription?.items || [];
+  const docName = doc ? `Dr. ${doc.first_name || ''} ${doc.last_name || ''}`.trim() : 'Physician on Duty';
+  const sheetDate = admission?.discharge_date || prescription?.created_at || prescription?.createdAt || new Date().toISOString();
+  const hospNo = admission?.id ? `CASE-${String(admission.id).padStart(5, '0')}` : (p.id ? `MRN-${String(p.id).padStart(5, '0')}` : '—');
+  const finalDiag = admission?.final_diagnosis || admission?.diagnosis || '—';
+  const followUpLabel = admission?.follow_up_date ? formatDatePart(admission.follow_up_date) : '__________________________';
+  const followUpAdvice = admission?.follow_up_instructions || prescription?.notes || '';
+
+  const medRows = items.map((item, idx) => {
+    const unitSuffix = item.dosage_unit && !String(item.dosage || '').includes(item.dosage_unit)
+      ? ` ${item.dosage_unit}`
+      : '';
+    const freqText = `${item.frequency || 1}x ${item.frequency_unit || 'daily'}${item.interval_hours ? ` (q${item.interval_hours}h)` : ''}`;
+    const timeText = item.start_time ? String(item.start_time).slice(0, 5) : '—';
+    const startText = item.start_date ? formatDatePart(item.start_date) : formatDatePart(sheetDate);
+    let endText = item.end_date ? formatDatePart(item.end_date) : (item.duration || '—');
+    if (!item.end_date && item.duration) {
+      const num = parseInt(item.duration, 10) || 0;
+      const lower = String(item.duration).toLowerCase();
+      const mult = lower.includes('month') ? 30 : lower.includes('week') ? 7 : 1;
+      if (num > 0) {
+        const base = item.start_date ? new Date(item.start_date) : new Date(sheetDate);
+        if (!Number.isNaN(base.getTime())) {
+          endText = formatDatePart(new Date(base.getTime() + num * mult * 86400000));
+        }
+      }
+    }
+    return `
+      <tr>
+        <td>${idx + 1}. <strong>${esc(item.medication_name)}</strong></td>
+        <td>${esc(item.dosage || '')}${esc(unitSuffix)}</td>
+        <td>${esc(freqText)}</td>
+        <td>${esc(timeText)}</td>
+        <td>${esc(item.instructions || '—')}</td>
+        <td>${esc(startText)}</td>
+        <td>${esc(endText)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const blankRowsCount = Math.max(0, 12 - items.length);
+  const blankRows = Array.from({ length: blankRowsCount }, (_, i) => `
+    <tr><td style="height:22px;">${items.length + i + 1}.</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  `).join('');
+
+  const fullNameDisplay = [p.last_name ? `${p.last_name},` : '', p.first_name || '', p.middle_name || '']
+    .filter(Boolean)
+    .join(' ') || '—';
+
+  return `
+    <div class="sheet">
+      <div class="hosp-head" style="border-bottom:none; padding-bottom:4px; margin-bottom:10px;">
+        <div class="hosp-title">RENATO UMALI REYES HOSPITAL OF BONGABONG</div>
+        <div class="hosp-sub" style="font-style:italic;">Labasan, Bongabong, Oriental Mindoro</div>
+        <div class="form-title">HOME MEDICATION SHEET</div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+        <div style="min-width:170px; text-align:center;">
+          <div style="border-bottom:1px solid #0f172a; padding-bottom:2px; font-weight:600;">${esc(formatDatePart(sheetDate))}</div>
+          <div style="font-size:10px; font-style:italic; margin-top:2px;">Date</div>
+        </div>
+      </div>
+      <table class="grid-form" style="margin-top:0;">
+        <tr>
+          <td colspan="2"><span class="lbl">Name (Surname, Given Name, Middle Name)</span><span class="val">${esc(fullNameDisplay)}</span></td>
+          <td style="width:14%;"><span class="lbl">Age</span><span class="val">${esc(p.age ?? admission?.age_at_admission ?? '—')}</span></td>
+          <td style="width:24%;"><span class="lbl">Hosp. No.</span><span class="val">${esc(hospNo)}</span></td>
+        </tr>
+        <tr>
+          <td colspan="4"><span class="lbl">Address</span><span class="val">${esc(p.address || '—')}</span></td>
+        </tr>
+        <tr>
+          <td colspan="4"><span class="lbl">Final Diagnosis</span><span class="val">${esc(finalDiag)}</span></td>
+        </tr>
+      </table>
+      <table class="grid-form">
+        <thead>
+          <tr>
+            <th style="width:25%;">Name of Medicine</th>
+            <th style="width:11%;">Dosage</th>
+            <th style="width:14%;">Frequency</th>
+            <th style="width:9%;">Time</th>
+            <th style="width:19%;">Remarks</th>
+            <th style="width:11%;">Start</th>
+            <th style="width:11%;">End</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${medRows}${blankRows}
+        </tbody>
+      </table>
+      <div style="margin-top:14px; font-size:11.5px; line-height:1.5;">
+        <strong>PAALALA:</strong>
+        <ul style="margin:6px 0 10px 18px; padding:0;">
+          <li>Iodized salt ang gamitin bilang panangkap sa pagkain.</li>
+          <li>Kumain ng gulay at prutas, uminom ng maraming tubig at katas ng prutas araw-araw.</li>
+          <li>Dalhin ang papel na ito sa pagbalik sa <strong>${admission?.follow_up_date ? esc(followUpLabel) : followUpLabel}</strong>, upang komunsulta.</li>
+          ${followUpAdvice ? `<li><strong>Doctor's Notes:</strong> ${esc(followUpAdvice)}</li>` : ''}
+        </ul>
+        <strong>ORAS NG KONSULTA:</strong>
+        <div style="margin-left:14px; font-size:11px; margin-top:4px;">
+          <div><strong>LUNES - MARTES</strong> = OPD CHECK UP (9:00 am – 12:00 nn; 1:00 pm – 3:00 pm)</div>
+          <div><strong>MYERKULES</strong> = PRENATAL CHECK UP (9:00 am – 12:00 nn; 1:00 pm – 3:00 pm)</div>
+          <div><strong>HWEBES - BYERNES</strong> = OPD CHECK UP (9:00 am – 12:00 nn; 1:00 pm – 3:00 pm)</div>
+          <div><strong>WALANG KONSULTA SA SABADO AT LINGGO AT TUWING PIYESTA OPISYAL</strong></div>
+        </div>
+      </div>
+      <div class="sig-row">
+        <div class="sig-box"><div class="sig-line">Signature of Nurse/Midwife/Nursing Attendant</div></div>
+        <div class="sig-box"><div style="font-size:11px; font-weight:700; margin-bottom:2px;">${esc(docName)}</div><div class="sig-line">Physician on Duty</div></div>
+      </div>
+    </div>
+  `;
+}
+
+export function openHomeMedicationSheetPrint({ admission = null, prescription = null, patient = null, doctor = null }) {
+  const p = patient || admission?.patient || prescription?.patient || {};
+  const titleName = `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Patient';
+  const sheetHtml = buildHomeMedicationSheetHtml({ admission, prescription, patient, doctor });
+  const html = `
+    <html>
+      <head>
+        <title>Home Medication Sheet — ${esc(titleName)}</title>
+        <style>${PRINT_BASE_CSS}</style>
+      </head>
+      <body>
+        ${sheetHtml}
+      </body>
+    </html>
+  `;
+  const w = window.open('', '', 'width=860,height=900');
+  if (!w) return;
+  w.document.write(html);
+  w.document.close();
+  w.focus();
+  setTimeout(() => {
+    w.print();
+    w.close();
+  }, 450);
+}
+
+export function openDischargeDocumentsPrint({ admission, prescription, checkedByName = '' }) {
   if (!admission) return;
   const p = admission.patient || {};
   const slip = admission.discharge_slip_data || {};
   const outClearance = slip.out_clearance || {};
   const inEquipment = slip.in_equipment || {};
-  const items = prescription?.items || [];
   const docName = admission.doctor ? `Dr. ${admission.doctor.first_name} ${admission.doctor.last_name}` : 'Physician on Duty';
   const dischargeDt = admission.discharge_date || new Date().toISOString();
-  const followUpLabel = admission.follow_up_date ? formatDatePart(admission.follow_up_date) : 'OPD Follow-Up Schedule';
-
-  const padMedRows = items.map((item, idx) => `
-    <tr>
-      <td>${idx + 1}. <strong>${esc(item.medication_name)}</strong></td>
-      <td>${esc(item.dosage)}</td>
-      <td>${esc(item.frequency)}x ${esc(item.frequency_unit || 'daily')}</td>
-      <td>${esc(item.start_time || '—')}</td>
-      <td>${esc(item.instructions || '—')}</td>
-      <td>${esc(formatDatePart(item.start_date))}</td>
-      <td>${esc(formatDatePart(item.end_date))}</td>
-    </tr>
-  `).join('');
-
-  const blankRowsCount = Math.max(0, 6 - items.length);
-  const blankRows = Array.from({ length: blankRowsCount }, (_, i) => `
-    <tr><td>${items.length + i + 1}.</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-  `).join('');
-
-  const qrBlock = qrCodeStr
-    ? `<div class="qr-box">
-        <img src="https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=${encodeURIComponent(`${originUrl}/register?code=${qrCodeStr}`)}" alt="Discharge QR" width="130" height="130" />
-        <div style="font-size:11px; margin-top:6px; color:#334155;">Scan this QR code in the patient app to bind your home medication schedule.</div>
-        <div style="font-family:monospace; font-size:10px; margin-top:3px;">${esc(qrCodeStr)}</div>
-      </div>`
-    : '';
+  const homeMedicationSheetHtml = buildHomeMedicationSheetHtml({ admission, prescription });
 
   const html = `
     <html>
@@ -262,63 +380,7 @@ export function openDischargeDocumentsPrint({ admission, prescription, qrCodeStr
       </head>
       <body>
         <!-- PAGE 1: HOME MEDICATION SHEET -->
-        <div class="sheet">
-          <div class="hosp-head">
-            <div class="hosp-title">Renato Umali Reyes Hospital of Bongabong</div>
-            <div class="hosp-sub">Labasan, Bongabong, Oriental Mindoro</div>
-            <div class="form-title">HOME MEDICATION SHEET</div>
-          </div>
-          <table class="grid-form">
-            <tr>
-              <td colspan="2"><span class="lbl">Name (Surname, Given Name)</span><span class="val">${esc(p.last_name || '')}, ${esc(p.first_name || '')}</span></td>
-              <td><span class="lbl">Age</span><span class="val">${esc(p.age ?? admission.age_at_admission ?? '—')}</span></td>
-              <td><span class="lbl">Hosp. No. / Date</span><span class="val">CASE-${String(admission.id).padStart(5, '0')} • ${esc(formatDatePart(dischargeDt))}</span></td>
-            </tr>
-            <tr>
-              <td colspan="4"><span class="lbl">Address</span><span class="val">${esc(p.address || '—')}</span></td>
-            </tr>
-            <tr>
-              <td colspan="4"><span class="lbl">Final Diagnosis</span><span class="val">${esc(admission.final_diagnosis || admission.diagnosis || '—')}</span></td>
-            </tr>
-          </table>
-          <table class="grid-form">
-            <thead>
-              <tr>
-                <th>Name of Medicine</th>
-                <th>Dosage</th>
-                <th>Frequency</th>
-                <th>Time</th>
-                <th>Remarks</th>
-                <th>Start</th>
-                <th>End</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${padMedRows}${blankRows}
-            </tbody>
-          </table>
-          <div style="margin-top:14px; font-size:11.5px; line-height:1.5;">
-            <strong>PAALALA:</strong>
-            <ul style="margin:6px 0 10px 18px; padding:0;">
-              <li>Iodized salt ang gamitin bilang panangkap sa pagkain.</li>
-              <li>Kumain ng gulay at prutas, uminom ng maraming tubig at katas ng prutas araw-araw.</li>
-              <li>Dalhin ang papel na ito sa pagbalik sa <strong>${esc(followUpLabel)}</strong> upang komunsulta.</li>
-              ${admission.follow_up_instructions ? `<li><strong>Doctor's Advice:</strong> ${esc(admission.follow_up_instructions)}</li>` : ''}
-            </ul>
-            <strong>ORAS NG KONSULTA:</strong>
-            <div style="margin-left:14px; font-size:11px; margin-top:4px;">
-              <div><strong>LUNES - MARTES</strong> = OPD CHECK UP (9:00 am – 12:00 nn; 1:00 pm – 3:00 pm)</div>
-              <div><strong>MYERKULES</strong> = PRENATAL CHECK UP (9:00 am – 12:00 nn; 1:00 pm – 3:00 pm)</div>
-              <div><strong>HWEBES - BYERNES</strong> = OPD CHECK UP (9:00 am – 12:00 nn; 1:00 pm – 3:00 pm)</div>
-              <div><strong>WALANG KONSULTA SA SABADO AT LINGGO AT TUWING PIYESTA OPISYAL</strong></div>
-            </div>
-          </div>
-          ${qrBlock}
-          <div class="sig-row">
-            <div class="sig-box"><div class="sig-line">Signature of Nurse / Midwife / Nursing Attendant</div></div>
-            <div class="sig-box"><div style="font-size:11px; font-weight:700; margin-bottom:2px;">${esc(docName)}</div><div class="sig-line">Physician on Duty</div></div>
-          </div>
-        </div>
+        ${homeMedicationSheetHtml}
 
         <!-- PAGE 2: DISCHARGE SLIP -->
         <div class="sheet">

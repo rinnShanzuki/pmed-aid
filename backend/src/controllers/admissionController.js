@@ -551,23 +551,6 @@ exports.discharge = async (req, res, next) => {
     // Update patient status to discharged
     await Patient.update({ patient_type: 'discharged' }, { where: { id: admission.patient_id } });
 
-    const dischargePrescription = await Prescription.findOne({
-      where: {
-        admission_id: admission.id,
-        patient_id: admission.patient_id,
-        type: 'discharge',
-      },
-      order: [['created_at', 'DESC']],
-    });
-
-    // Generate discharge QR code for patient portal binding.
-    const qrCode = await QrCode.create({
-      patient_id: admission.patient_id,
-      admission_id: admission.id,
-      prescription_id: dischargePrescription?.id || null,
-      type: 'discharge',
-    });
-
     await AuditLog.create({
       user_id: req.user.id,
       action: 'patient_discharged',
@@ -585,7 +568,6 @@ exports.discharge = async (req, res, next) => {
           admission_id: admission.id,
           patient_id: admission.patient_id,
           room_id: admission.room_id,
-          discharge_qr_code: qrCode.code,
           timestamp: new Date(),
         });
       }
@@ -594,7 +576,7 @@ exports.discharge = async (req, res, next) => {
     res.json({
       success: true,
       message: 'Patient discharged.',
-      data: { admission, discharge_qr_code: qrCode.code },
+      data: { admission },
     });
   } catch (error) { next(error); }
 };

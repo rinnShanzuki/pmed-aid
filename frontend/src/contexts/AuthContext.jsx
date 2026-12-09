@@ -57,15 +57,6 @@ export function AuthProvider({ children }) {
     return data.data.user;
   }, []);
 
-  const qrBind = useCallback(async (payload) => {
-    const { data } = await api.post('/auth/qr-bind', payload);
-    if (data.data.token) {
-      sessionStorage.setItem('token', data.data.token);
-    }
-    setUser(data.data.user);
-    return data.data;
-  }, []);
-
   const logout = useCallback(async () => {
     try { await api.post('/auth/logout'); } catch { /* ignore */ }
     sessionStorage.removeItem('token');
@@ -100,7 +91,6 @@ export function AuthProvider({ children }) {
     info_desk: '/info-desk',
     doctor: '/doctor',
     nurse: '/nurse',
-    patient: '/patient',
     pharmacy: '/pharmacy',
   };
 
@@ -111,7 +101,6 @@ export function AuthProvider({ children }) {
       refreshUser: fetchCurrentUser,
       login,
       googleAuth,
-      qrBind,
       logout,
       requestLogout,
       confirmLogout: requestLogout,

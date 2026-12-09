@@ -566,7 +566,7 @@ export default function QrManagement() {
                 Are you sure you want to unbind this QR code from account <strong>{selectedQr.boundUser?.email || 'current user'}</strong>?
               </p>
               <p style={{ color: '#94a3b8', fontSize: '0.84rem', marginTop: 8 }}>
-                Once unbound, the QR code status will return to <strong>Active</strong> and can be rescanned or rebound to the correct patient portal account.
+                Once unbound, the QR code status will return to <strong>Active</strong> and can be reassigned when needed.
               </p>
             </div>
             <div className="modal-footer">

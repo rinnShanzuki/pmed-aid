@@ -87,6 +87,10 @@ exports.login = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
+    if (user.role === 'patient') {
+      return res.status(403).json({ success: false, message: 'Patient Portal has been removed. Only hospital staff may sign in.' });
+    }
+
     user.last_login = new Date();
     await user.save();
     await AuditLog.create({
@@ -123,12 +127,19 @@ exports.googleAuth = async (req, res, next) => {
         // Link google_id to existing account
         await user.update({ google_id });
       } else {
-        user = await User.create({ email, first_name, last_name, role: 'patient', google_id });
+        return res.status(403).json({
+          success: false,
+          message: 'No hospital staff account is associated with this Google email.',
+        });
       }
     }
 
     if (!user.is_active) {
       return res.status(403).json({ success: false, message: 'Account has been deactivated.' });
+    }
+
+    if (user.role === 'patient') {
+      return res.status(403).json({ success: false, message: 'Patient Portal has been removed. Only hospital staff may sign in.' });
     }
 
     user.last_login = new Date();
@@ -176,100 +187,21 @@ exports.register = async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/auth/public-register  — Patient self-registration (public)
 // ─────────────────────────────────────────────────────────────────────────────
-exports.publicRegister = async (req, res, next) => {
-  try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ success: false, errors: errors.array() });
-    }
-
-    const { email, password, first_name, last_name } = req.body;
-
-    const existing = await User.findOne({ where: { email } });
-    if (existing) {
-      return res.status(409).json({ success: false, message: 'Email already registered.' });
-    }
-
-    // Role is always 'patient' — not user-supplied (security)
-    const user = await User.create({ email, password, first_name, last_name, role: 'patient' });
-
-    res.status(201).json({ success: true, data: { user: { id: user.id, email: user.email, first_name: user.first_name, last_name: user.last_name, role: user.role } } });
-  } catch (error) {
-    next(error);
-  }
+exports.publicRegister = async (req, res) => {
+  return res.status(410).json({
+    success: false,
+    message: 'Patient Portal and self-registration are disabled.',
+  });
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// POST /api/auth/qr-bind  — Patient scans discharge QR and creates/links account
+// POST /api/auth/qr-bind  — Disabled (Patient Portal removed)
 // ─────────────────────────────────────────────────────────────────────────────
-exports.qrBind = async (req, res, next) => {
-  try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ success: false, errors: errors.array() });
-    }
-
-    let { code, email, first_name, last_name, google_id, password } = req.body;
-    if (code && typeof code === 'string') {
-      code = code.trim();
-      if (code.includes('code=')) {
-        try {
-          const parsed = new URL(code, 'http://dummy.local');
-          code = parsed.searchParams.get('code') || code;
-        } catch (_) {}
-      }
-    }
-
-    // Verify QR exists and is not already bound
-    const qrCode = await QrCode.findOne({ where: { code }, include: [{ association: 'patient' }] });
-
-    if (!qrCode) {
-      return res.status(404).json({ success: false, message: 'QR code not found.' });
-    }
-    if (qrCode.status === 'inactive') {
-      return res.status(400).json({ success: false, message: 'This QR code is no longer active.' });
-    }
-    if (qrCode.status === 'bound' && qrCode.bound_user_id) {
-      return res.status(400).json({
-        success: false,
-        message: 'This QR code has already been bound to an account. Each QR code can only be used once.',
-      });
-    }
-
-    // Find or create the patient user account
-    let user = null;
-    if (google_id) user = await User.findOne({ where: { google_id } });
-    if (!user) user = await User.findOne({ where: { email } });
-    if (!user) {
-      user = await User.create({
-        email,
-        password: password || null,
-        first_name,
-        last_name,
-        role: 'patient',
-        google_id: google_id || null,
-      });
-    }
-
-    // One-time bind: lock QR to this account
-    await qrCode.update({
-      bound_user_id: user.id,
-      status: 'bound',
-      bound_at: new Date(),
-    });
-
-    // Link the patient record to the user account
-    if (qrCode.patient) {
-      await qrCode.patient.update({ user_id: user.id });
-    }
-
-    user.last_login = new Date();
-    await user.save();
-
-    issueTokenAndRespond(res, user, 200, { patient: qrCode.patient });
-  } catch (error) {
-    next(error);
-  }
+exports.qrBind = async (req, res) => {
+  return res.status(410).json({
+    success: false,
+    message: 'Patient Portal QR binding is disabled.',
+  });
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -278,11 +210,10 @@ exports.qrBind = async (req, res, next) => {
 exports.getMe = async (req, res, next) => {
   try {
     const user = await User.findByPk(req.user.id);
-    let patientProfile = null;
-    if (user.role === 'patient') {
-      patientProfile = await Patient.findOne({ where: { user_id: user.id } });
+    if (!user || user.role === 'patient') {
+      return res.status(403).json({ success: false, message: 'Patient Portal has been removed.' });
     }
-    res.json({ success: true, data: { user, patientProfile } });
+    res.json({ success: true, data: { user, patientProfile: null } });
   } catch (error) {
     next(error);
   }

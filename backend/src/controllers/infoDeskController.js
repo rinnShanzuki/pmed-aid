@@ -422,32 +422,10 @@ exports.confirmDischarge = async (req, res, next) => {
       ip_address: req.ip
     });
 
-    // Generate discharge QR code
-    const qrCode = await QrCode.create({
-      patient_id: admission.patient_id,
-      admission_id: admission.id,
-      prescription_id: dischargePrescription?.id || null,
-      type: 'discharge'
-    });
-
-    const patient = await Patient.findByPk(admission.patient_id);
-
-    // Notify patient of discharge (if patient user exists)
-    if (patient && patient.user_id) {
-      await createNotification({
-        user_id: patient.user_id,
-        type: 'alert',
-        title: 'You are approved for discharge',
-        message: `Your discharge has been approved. Please scan the QR code provided by the information desk to set up your home medication monitoring.`,
-        priority: 'high',
-        related_admission_id: admission.id
-      });
-    }
-
     res.json({
       success: true,
-      message: 'Discharge confirmed. QR code generated.',
-      data: { admission, discharge_qr_code: qrCode.code, qr_id: qrCode.id }
+      message: 'Discharge confirmed.',
+      data: { admission }
     });
   } catch (error) {
     next(error);

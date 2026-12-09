@@ -100,7 +100,7 @@ exports.create = async (req, res, next) => {
     await notifyInfoDesk({
       type: 'alert',
       title: type === 'discharge' ? 'Take-home prescription ready' : 'Prescription ready for QR processing',
-      message: `${patient ? `${patient.first_name} ${patient.last_name}` : 'A patient'} has a ${type === 'discharge' ? 'take-home' : 'in-hospital'} prescription ready for review and QR generation.`,
+      message: `${patient ? `${patient.first_name} ${patient.last_name}` : 'A patient'} has a ${type === 'discharge' ? 'take-home prescription ready for review.' : 'in-hospital prescription ready for review and QR generation.'}`,
       priority: type === 'discharge' ? 'high' : 'medium',
       related_prescription_id: prescription.id,
       related_admission_id: admission_id,
@@ -134,60 +134,62 @@ exports.create = async (req, res, next) => {
     }
 
     let qrCode = null;
-    if (rxType === 'in_hospital' && effectiveAdmissionId) {
-      const existingHospitalQr = await QrCode.findOne({
-        where: {
-          patient_id,
-          type: 'in_hospital',
-          status: { [Op.ne]: 'inactive' },
-          admission_id: effectiveAdmissionId,
-        },
-        order: [['created_at', 'DESC']],
-      });
-
-      if (existingHospitalQr) {
-        await existingHospitalQr.update({
-          prescription_id: existingHospitalQr.prescription_id || prescription.id,
-          status: 'bound',
-          bound_at: existingHospitalQr.bound_at || new Date(),
-          bound_user_id: existingHospitalQr.bound_user_id || patient?.user_id || null,
+    if (rxType !== 'discharge') {
+      if (rxType === 'in_hospital' && effectiveAdmissionId) {
+        const existingHospitalQr = await QrCode.findOne({
+          where: {
+            patient_id,
+            type: 'in_hospital',
+            status: { [Op.ne]: 'inactive' },
+            admission_id: effectiveAdmissionId,
+          },
+          order: [['created_at', 'DESC']],
         });
-        qrCode = existingHospitalQr;
+
+        if (existingHospitalQr) {
+          await existingHospitalQr.update({
+            prescription_id: existingHospitalQr.prescription_id || prescription.id,
+            status: 'bound',
+            bound_at: existingHospitalQr.bound_at || new Date(),
+            bound_user_id: existingHospitalQr.bound_user_id || patient?.user_id || null,
+          });
+          qrCode = existingHospitalQr;
+        }
+      }
+
+      if (!qrCode) {
+        const isAdmittedHospitalRx = rxType === 'in_hospital' && Boolean(effectiveAdmissionId);
+        qrCode = await QrCode.create({
+          patient_id,
+          admission_id: effectiveAdmissionId,
+          consultation_id: consultation_id || null,
+          prescription_id: prescription.id,
+          type: rxType,
+          ...(isAdmittedHospitalRx
+            ? {
+                status: 'bound',
+                bound_at: new Date(),
+                bound_user_id: patient?.user_id || null,
+              }
+            : {}),
+        });
       }
     }
 
-    if (!qrCode) {
-      const isAdmittedHospitalRx = rxType === 'in_hospital' && Boolean(effectiveAdmissionId);
-      qrCode = await QrCode.create({
-        patient_id,
-        admission_id: effectiveAdmissionId,
-        consultation_id: consultation_id || null,
-        prescription_id: prescription.id,
-        type: rxType,
-        ...(isAdmittedHospitalRx
-          ? {
-              status: 'bound',
-              bound_at: new Date(),
-              bound_user_id: patient?.user_id || null,
-            }
-          : {}),
-      });
-    }
-
-    const qrImage = await generateQRDataURL(qrCode.code);
+    const qrImage = qrCode ? await generateQRDataURL(qrCode.code) : null;
 
     // Emit real-time event
     const io = getIo();
     io.emit('prescription:created', {
       prescription: full,
-      qr_code: qrCode.code,
+      qr_code: qrCode?.code || null,
       timestamp: new Date()
     });
 
     res.status(201).json({
       success: true,
       data: full,
-      qr_code: qrCode.code,
+      qr_code: qrCode?.code || null,
       qr_image: qrImage,
       meta: { schedules_generated: scheduleEntries.length },
     });
@@ -332,14 +334,16 @@ exports.addItems = async (req, res, next) => {
     let qrCodeCode = null;
     if (prescription.status === 'pending_encoding') {
       await prescription.update({ status: 'active' });
-      // Generate QR since it wasn't generated during handover
-      const qrCode = await QrCode.create({
-        patient_id: prescription.patient_id,
-        admission_id: prescription.admission_id,
-        prescription_id: prescription.id,
-        type: prescription.type || 'in_hospital',
-      });
-      qrCodeCode = qrCode.code;
+      // Generate QR only for in-hospital prescriptions (take-home/discharge prescriptions use Home Medication Sheet without QR)
+      if (prescription.type !== 'discharge') {
+        const qrCode = await QrCode.create({
+          patient_id: prescription.patient_id,
+          admission_id: prescription.admission_id,
+          prescription_id: prescription.id,
+          type: prescription.type || 'in_hospital',
+        });
+        qrCodeCode = qrCode.code;
+      }
     }
 
     const patient = await Patient.findByPk(prescription.patient_id, { attributes: ['first_name', 'last_name'] });

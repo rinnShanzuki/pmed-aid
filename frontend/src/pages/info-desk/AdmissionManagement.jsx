@@ -873,28 +873,17 @@ export default function AdmissionManagement() {
       };
 
       let updatedAdm = { ...adm, ...dischargeBody };
-      let qrCodeStr = '';
 
       if (isAlreadyDischarged) {
         await api.put(`/admissions/${adm.id}`, dischargeBody);
-        const qrRes = await api.get(`/qr-codes/patient/${adm.patient_id}`);
-        const qr = (qrRes.data?.data || []).find((q) => q.admission_id === adm.id && q.type === 'discharge');
-        qrCodeStr = qr?.code || '';
       } else {
         const dischargeRes = await api.post(`/admissions/${adm.id}/discharge`, dischargeBody);
         updatedAdm = { ...adm, ...(dischargeRes.data?.data?.admission || {}), ...dischargeBody };
-        qrCodeStr = dischargeRes.data?.data?.discharge_qr_code || '';
-        if (!qrCodeStr) {
-          const qrRes = await api.get(`/qr-codes/patient/${adm.patient_id}`);
-          const qr = (qrRes.data?.data || []).find((q) => q.admission_id === adm.id && q.type === 'discharge');
-          qrCodeStr = qr?.code || '';
-        }
       }
 
       openDischargeDocumentsPrint({
         admission: updatedAdm,
         prescription: dischargeData.prescription,
-        qrCodeStr,
         checkedByName: dischargeForm.checked_by,
       });
 
@@ -2197,7 +2186,7 @@ export default function AdmissionManagement() {
 
                 {!isAlreadyDone && (
                   <p style={{ margin: 0, opacity: 0.78, fontSize: '0.86rem', lineHeight: '1.45' }}>
-                    Confirming will finalize discharge, release <strong>{adm.room?.room_number}</strong>, save the Discharge Slip &amp; Clinical Face Sheet, and print the Home Medication Sheet + Discharge QR, Discharge Slip, and Clinical Face Sheet.
+                    Confirming will finalize discharge, release <strong>{adm.room?.room_number}</strong>, save the Discharge Slip &amp; Clinical Face Sheet, and print the Home Medication Sheet, Discharge Slip, and Clinical Face Sheet.
                   </p>
                 )}
               </div>

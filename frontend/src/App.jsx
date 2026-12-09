@@ -59,14 +59,6 @@ import QrScanner from './pages/nurse/QrScanner';
 import MedMonitoring from './pages/nurse/MedMonitoring';
 import AlertCenter from './pages/nurse/AlertCenter';
 
-// Patient
-import PatientLayout from './components/patient/PatientLayout';
-import PatientDashboard from './pages/patient/PatientDashboard';
-import MyPrescriptions from './pages/patient/MyPrescriptions';
-import MedicationSchedule from './pages/patient/MedicationSchedule';
-import QrBinding from './pages/patient/QrBinding';
-import AdherenceHistory from './pages/patient/AdherenceHistory';
-
 // ─── Placeholder dashboards (replaced with real pages later) ───────
 function PlaceholderDash({ role }) {
   const { logout } = useAuth();
@@ -157,7 +149,7 @@ export default function App() {
             <Routes>
             {/* ── Public ── */}
             <Route path="/login" element={<AuthPage />} />
-            <Route path="/register" element={<AuthPage />} />
+            <Route path="/register" element={<Navigate to="/login" replace />} />
             <Route path="/unauthorized" element={<Unauthorized />} />
 
             {/* ── General Dashboard (no sidebar, shared by admin & info_desk) ── */}
@@ -251,19 +243,6 @@ export default function App() {
               <Route path="endorsement" element={<ShiftEndorsement />} />
               <Route path="schedule" element={<NurseSchedule />} />
               <Route path="alerts" element={<AlertCenter />} />
-            </Route>
-
-            {/* ── Patient (nested) ── */}
-            <Route path="/patient" element={
-              <ProtectedRoute allowedRoles={['patient', 'admin']}>
-                <PatientLayout />
-              </ProtectedRoute>
-            }>
-              <Route index element={<PatientDashboard />} />
-              <Route path="prescriptions" element={<MyPrescriptions />} />
-              <Route path="schedule" element={<MedicationSchedule />} />
-              <Route path="qr" element={<QrBinding />} />
-              <Route path="history" element={<AdherenceHistory />} />
             </Route>
 
             {/* ── Default ── */}

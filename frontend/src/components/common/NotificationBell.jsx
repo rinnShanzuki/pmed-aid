@@ -5,7 +5,7 @@ import api from '../../services/api';
 import { useSocket } from '../../contexts/SocketContext';
 import { useAuth } from '../../hooks/useAuth';
 
-export function getNotificationRoute(notification, role = 'patient') {
+export function getNotificationRoute(notification, role = 'doctor') {
   if (!notification) return { path: role === 'info_desk' ? '/info-desk' : `/${role}`, state: {} };
 
   const title = (notification.title || '').toLowerCase();
@@ -34,7 +34,7 @@ export function getNotificationRoute(notification, role = 'patient') {
       }
       if (role === 'doctor') return { path: '/doctor/patients', state: {} };
       if (role === 'nurse') return { path: '/nurse/patients', state: {} };
-      return { path: '/patient', state: {} };
+      return { path: `/${role === 'info_desk' ? 'info-desk' : role}`, state: {} };
     }
   }
 
@@ -45,9 +45,6 @@ export function getNotificationRoute(notification, role = 'patient') {
         path: '/info-desk/admissions?tab=admitted',
         state: { tab: 'admitted', targetAdmissionId: aId }
       };
-    }
-    if (role === 'patient') {
-      return { path: '/patient/qr', state: {} };
     }
     if (role === 'doctor') return { path: '/doctor/patients', state: {} };
     if (role === 'nurse') return { path: '/nurse/patients', state: {} };
@@ -89,9 +86,6 @@ export function getNotificationRoute(notification, role = 'patient') {
     if (role === 'doctor') {
       return { path: '/doctor/prescriptions', state: { viewPrescriptionId: pId } };
     }
-    if (role === 'patient') {
-      return { path: '/patient/prescriptions', state: { viewPrescriptionId: pId } };
-    }
     if (role === 'nurse') {
       return { path: '/nurse/administration', state: {} };
     }
@@ -107,7 +101,6 @@ export function getNotificationRoute(notification, role = 'patient') {
   ) {
     if (role === 'nurse') return { path: '/nurse/monitoring', state: { scheduleId: sId } };
     if (role === 'info_desk' || role === 'admin') return { path: '/info-desk/monitoring', state: { scheduleId: sId } };
-    if (role === 'patient') return { path: '/patient/history', state: {} };
     if (role === 'doctor') return { path: '/doctor/patients', state: {} };
   }
 
@@ -122,7 +115,7 @@ export function getNotificationRoute(notification, role = 'patient') {
     if (role === 'nurse') return { path: '/nurse/alerts', state: { scheduleId: sId } };
     if (role === 'info_desk' || role === 'admin') return { path: '/info-desk/monitoring', state: { scheduleId: sId } };
     if (role === 'doctor') return { path: '/doctor/patients', state: {} };
-    if (role === 'patient') return { path: '/patient/schedule', state: {} };
+    if (role === 'nurse') return { path: '/nurse/alerts', state: { scheduleId: sId } };
   }
 
   // 9. Staff User / Patient Registration / System Settings
@@ -255,7 +248,7 @@ const NotificationBell = () => {
     }
     setIsOpen(false);
 
-    const role = user?.role || 'patient';
+    const role = user?.role || 'doctor';
     const target = getNotificationRoute(n, role);
     if (target?.path) {
       navigate(target.path, { state: { ...(target.state || {}), _ts: Date.now() } });

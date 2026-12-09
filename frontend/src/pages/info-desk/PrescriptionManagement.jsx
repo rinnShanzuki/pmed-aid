@@ -2,50 +2,10 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
-import { Search, Plus, Printer, X, FileSignature, Eye, QrCode, ArrowLeft, Send, Stethoscope, Clock, User, Copy, Check, ExternalLink } from 'lucide-react';
+import { Search, Plus, Printer, X, FileSignature, Eye, QrCode, ArrowLeft, Send, Stethoscope, Clock, User, Copy, Check } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
 import { validateMedicationItem } from '../../utils/validation';
-
-const PRESCRIPTION_CSS = `
-/* --- Screen preview wrapper --- */
-.rx-doc-wrapper { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; background: #eef1f5; min-height: 100vh; font-family: "Segoe UI", Roboto, -apple-system, sans-serif; }
-.rx-doc-status { padding: 40px; text-align: center; color: #445; font-family: "Segoe UI", Roboto, sans-serif; }
-.rx-doc-status--error { color: #b02a2a; }
-.rx-doc-toolbar { width: 100%; max-width: 720px; display: flex; justify-content: flex-end; }
-.rx-doc-print-btn { background: #12213a; color: #fff; border: none; border-radius: 6px; padding: 10px 20px; font-size: 14px; font-weight: 600; cursor: pointer; letter-spacing: 0.02em; }
-.rx-doc-print-btn:hover { background: #1c3358; }
-/* --- The printable page itself (A4-proportioned) --- */
-.rx-doc-page { width: 720px; max-width: 100%; background: #fff; box-shadow: 0 2px 16px rgba(18, 33, 58, 0.12); padding: 48px 56px 40px; color: #17233a; box-sizing: border-box; }
-.rx-doc-header { text-align: center; border-bottom: 2px solid #12213a; padding-bottom: 16px; margin-bottom: 22px; }
-.rx-doc-hospital-name { font-family: Georgia, "Times New Roman", serif; font-size: 24px; font-weight: 700; letter-spacing: 0.02em; color: #12213a; margin-bottom: 4px; }
-.rx-doc-hospital-meta { font-size: 13px; font-weight: 600; color: #0284c7; margin-bottom: 3px; }
-.rx-doc-hospital-address { font-size: 11.5px; color: #5a6478; margin-bottom: 12px; }
-.rx-doc-title-badge-wrapper { text-align: center; width: 100%; display: flex; justify-content: center; margin-top: 8px; }
-.rx-doc-type-badge { display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #12213a; background: #f1f5f9; padding: 5px 20px; border-radius: 9999px; border: 1.5px solid #cbd5e1; }
-.rx-doc-patient-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; margin-bottom: 26px; font-size: 13.5px; }
-.rx-doc-label { display: block; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.06em; color: #8892a3; margin-bottom: 2px; }
-.rx-doc-value { display: block; font-weight: 600; color: #17233a; }
-.rx-doc-section-title { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: #12213a; border-bottom: 1px solid #d7dce5; padding-bottom: 6px; margin: 0 0 12px; }
-.rx-doc-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 30px; }
-.rx-doc-table th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #5a6478; border-bottom: 1px solid #12213a; padding: 6px 8px; }
-.rx-doc-table td { padding: 9px 8px; border-bottom: 1px solid #e7eaf0; vertical-align: top; }
-.rx-doc-med-name { font-weight: 700; }
-/* --- QR block: appears directly below the prescription list --- */
-.rx-doc-qr-section { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 20px; border: 1px dashed #b9c1d0; border-radius: 8px; margin-bottom: 28px; }
-.rx-doc-qr-img { width: 160px; height: 160px; image-rendering: pixelated; }
-.rx-doc-qr-caption { max-width: 360px; font-size: 12px; color: #5a6478; margin-top: 12px; line-height: 1.5; }
-.rx-doc-footer { display: flex; justify-content: flex-end; }
-.rx-doc-signature-line { display: flex; flex-direction: column; align-items: center; border-top: 1px solid #17233a; padding-top: 6px; width: 220px; font-size: 13px; font-weight: 600; }
-.rx-doc-signature-label { font-size: 10.5px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.05em; color: #8892a3; margin-top: 2px; }
-/* --- Print rules: only the document prints, sized to A4 --- */
-@media print {
-  @page { size: A4; margin: 0; }
-  body { background: #fff; margin: 0; padding: 12mm 16mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .rx-doc-toolbar { display: none; }
-  .rx-doc-wrapper { background: #fff; padding: 0; min-height: 0; display: block; }
-  .rx-doc-page { box-shadow: none; width: 100%; padding: 0; margin: 0; }
-}
-`;
+import { openHomeMedicationSheetPrint } from '../../utils/hospitalFormPrints';
 
 export default function PrescriptionManagement() {
   const { on, off } = useRealtimeSync();
@@ -76,6 +36,7 @@ export default function PrescriptionManagement() {
     return params.get('modal') || null;
   }); // 'add' | 'view' | 'handover' | null
   const [encodeStep, setEncodeStep] = useState(1); // 1: Form, 2: Review, 3: QR
+  const [encodedPrescription, setEncodedPrescription] = useState(null);
   const [generatedQR, setGeneratedQR] = useState('');
   const [generatedQRImage, setGeneratedQRImage] = useState('');
   const [viewData, setViewData] = useState(null);
@@ -193,6 +154,7 @@ export default function PrescriptionManagement() {
     setItems([{ medication_name: '', dosage: '', dosage_unit: 'mg', frequency: 1, frequency_unit: 'daily', duration: '', route: 'oral', instructions: '', start_time: '', interval_hours: '24' }]);
     setError('');
     setEncodeStep(1);
+    setEncodedPrescription(null);
     setGeneratedQR('');
     setEncodingPrescriptionId(null);
     setModal('add');
@@ -226,6 +188,7 @@ export default function PrescriptionManagement() {
     }
     setError('');
     setEncodeStep(1);
+    setEncodedPrescription(null);
     setGeneratedQR('');
     setEncodingPrescriptionId(rx.id);
     setModal('add');
@@ -254,7 +217,8 @@ export default function PrescriptionManagement() {
         } else {
           res = await api.post('/prescriptions', { ...form, items: cleanedItems });
         }
-        setGeneratedQR(res.data.qr_code);
+        setEncodedPrescription(res.data.data || null);
+        setGeneratedQR(res.data.qr_code || '');
         setGeneratedQRImage(res.data.qr_image || '');
         setSuccess('Prescription encoded successfully!');
         fetchPrescriptions();
@@ -295,95 +259,20 @@ export default function PrescriptionManagement() {
     setEncodeStep(2);
   }
 
-  async function handlePrintDischarge(rx) {
+  function handlePrintDischarge(rx) {
     try {
-      const { data: qrRes } = await api.get(`/qr-codes/patient/${rx.patient_id}`);
-      const qr = qrRes.data.find(q => String(q.prescription_id) === String(rx.id) && q.type === 'discharge');
-
-      const printWindow = window.open('', '', 'width=800,height=800');
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title></title>
-            <style>${PRESCRIPTION_CSS}</style>
-          </head>
-          <body>
-            <div class="rx-doc-wrapper">
-              <div class="rx-doc-page" id="prescription-print-area">
-                <header class="rx-doc-header">
-                  <div class="rx-doc-hospital-name">RUR Hospital of Bongabong</div>
-                  <div class="rx-doc-hospital-meta">pmed.rvrnn.online</div>
-                  <div class="rx-doc-hospital-address">QF88+FJM, Strong Republic Nautical Hwy, Bongabong, Oriental Mindoro</div>
-                  <div class="rx-doc-title-badge-wrapper">
-                    <div class="rx-doc-type-badge">DISCHARGE SUMMARY &amp; QR</div>
-                  </div>
-                </header>
-
-                <section class="rx-doc-patient-info">
-                  <div>
-                    <span class="rx-doc-label">Patient</span>
-                    <span class="rx-doc-value">${rx.patient?.first_name} ${rx.patient?.last_name}</span>
-                  </div>
-                  <div>
-                    <span class="rx-doc-label">MRN</span>
-                    <span class="rx-doc-value">MRN-${rx.patient_id.toString().padStart(5, '0')}</span>
-                  </div>
-                  <div>
-                    <span class="rx-doc-label">Attending Physician</span>
-                    <span class="rx-doc-value">${rx.doctor?.first_name || 'N/A'} ${rx.doctor?.last_name || ''}</span>
-                  </div>
-                  <div>
-                    <span class="rx-doc-label">Date Issued</span>
-                    <span class="rx-doc-value">
-                      ${new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}
-                    </span>
-                  </div>
-                </section>
-
-                <section class="rx-doc-rx-section">
-                  <h2 class="rx-doc-section-title">Discharge Medications</h2>
-                  ${rx.items && rx.items.length > 0 ? `
-                    <table class="rx-doc-table">
-                      <thead>
-                        <tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Instructions</th></tr>
-                      </thead>
-                      <tbody>
-                        ${rx.items.map(item => `
-                          <tr>
-                            <td class="rx-doc-med-name">${item.medication_name}</td>
-                            <td>${item.dosage}${item.dosage_unit ? ` ${item.dosage_unit}` : ''}</td>
-                            <td>${item.frequency}x ${item.frequency_unit || 'daily'}</td>
-                            <td>${item.instructions || '-'}</td>
-                          </tr>
-                        `).join('')}
-                      </tbody>
-                    </table>
-                  ` : '<p style="text-align: center; color: #5a6478; margin-bottom: 30px;">No medications prescribed.</p>'}
-                </section>
-
-                <section class="rx-doc-qr-section">
-                  ${qr ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`${window.location.origin}/register?code=${qr.code}`)}" class="rx-doc-qr-img" />` : '<p>No QR Code generated</p>'}
-                  <p class="rx-doc-qr-caption">
-                    Scan this code to link your records and view your prescriptions in the patient portal.
-                  </p>
-                  <p style="font-family: monospace; font-size: 10px; margin-top: 5px;">${qr ? qr.code : ''}</p>
-                </section>
-
-                <footer class="rx-doc-footer">
-                  <div class="rx-doc-signature-line">
-                    <span>${rx.doctor?.first_name || 'N/A'} ${rx.doctor?.last_name || ''}</span>
-                    <span class="rx-doc-signature-label">Physician's Signature</span>
-                  </div>
-                </footer>
-              </div>
-            </div>
-          </body>
-        </html>
-      `);
-      printWindow.document.close(); printWindow.focus();
-      setTimeout(() => { printWindow.print(); printWindow.close(); }, 500);
+      const matchedAdmission =
+        rx.admission ||
+        admissions.find((a) => String(a.id) === String(rx.admission_id)) ||
+        null;
+      openHomeMedicationSheetPrint({
+        prescription: rx,
+        admission: matchedAdmission,
+        patient: rx.patient,
+        doctor: rx.doctor,
+      });
     } catch (err) {
-      alert('Failed to print discharge prescription.');
+      alert('Failed to print Home Medication Sheet.');
     }
   }
 
@@ -530,7 +419,7 @@ export default function PrescriptionManagement() {
               {!['cancelled', 'pending_encoding'].includes(viewData.status?.toLowerCase()) && (
                 viewData.type === 'discharge' ? (
                   <button className="action-btn" onClick={() => handlePrintDischarge(viewData)} style={{ background: '#10b981', color: '#fff' }}>
-                    Print Prescription / QR
+                    <Printer size={16} /> Print Prescription
                   </button>
                 ) : !['completed', 'discharged'].includes(viewData.status?.toLowerCase()) ? (
                   <button className="action-btn outline" onClick={() => handlePrintWristband(viewData)} style={{ border: '1px solid var(--input-border, #334155)', background: 'var(--input-bg, #162035)', color: 'var(--text-main, #f8fafc)' }}>
@@ -847,12 +736,12 @@ export default function PrescriptionManagement() {
                 <h3>
                   {encodeStep === 1 ? 'Step 1: Encode Prescription' :
                     encodeStep === 2 ? 'Step 2: Review Prescription' :
-                      'Step 3: Generate QR Code'}
+                      form.type === 'discharge' ? 'Step 3: Home Medication Sheet Ready' : 'Step 3: Generate QR Code'}
                 </h3>
                 <p className="modal-subtitle">
                   {encodeStep === 1 ? 'Add medication schedules and dosage instructions.' :
-                    encodeStep === 2 ? 'Verify all details before generating schedules and QR.' :
-                      'Ready to print or bind with the patient portal.'}
+                    encodeStep === 2 ? (form.type === 'discharge' ? 'Verify take-home medication details before saving.' : 'Verify all details before generating schedules and QR.') :
+                      (form.type === 'discharge' ? 'Ready to print the RUR Hospital Home Medication Sheet.' : 'Ready to print for in-hospital medication administration.')}
                 </p>
               </div>
               <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal"><X size={20} /></button>
@@ -960,17 +849,25 @@ export default function PrescriptionManagement() {
                 )}
 
                 {encodeStep === 3 && (
-                  <div style={{ textAlign: 'center', padding: '16px 0' }}>
-                    <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'rgba(22, 163, 74, 0.16)', color: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', fontSize: '1.8rem' }}>✓</div>
-                    <h3 style={{ margin: '0 0 8px 0' }}>QR Code Generated</h3>
-                    <p style={{ opacity: 0.72, marginBottom: 20 }}>This QR code allows the nurse to scan and confirm medication administration.</p>
-                    {generatedQRImage ? (
-                      <img src={generatedQRImage} alt="Prescription QR" style={{ width: 200, height: 200, background: '#fff', border: '1px solid rgba(148,163,184,0.28)', borderRadius: 12, padding: 8 }} />
-                    ) : (
-                      <div style={{ padding: 32, opacity: 0.65 }}>Generating QR code...</div>
-                    )}
-                    <p style={{ fontWeight: 500, fontSize: '0.8rem', opacity: 0.7, marginTop: 12, wordBreak: 'break-all' }}>{generatedQR}</p>
-                  </div>
+                  form.type === 'discharge' ? (
+                    <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                      <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'rgba(22, 163, 74, 0.16)', color: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', fontSize: '1.8rem' }}>✓</div>
+                      <h3 style={{ margin: '0 0 8px 0' }}>Take-Home Prescription Saved</h3>
+                      <p style={{ opacity: 0.72, marginBottom: 0 }}>Click below to print the official Home Medication Sheet.</p>
+                    </div>
+                  ) : (
+                    <div style={{ textAlign: 'center', padding: '16px 0' }}>
+                      <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'rgba(22, 163, 74, 0.16)', color: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', fontSize: '1.8rem' }}>✓</div>
+                      <h3 style={{ margin: '0 0 8px 0' }}>QR Code Generated</h3>
+                      <p style={{ opacity: 0.72, marginBottom: 20 }}>This QR code allows the nurse to scan and confirm medication administration.</p>
+                      {generatedQRImage ? (
+                        <img src={generatedQRImage} alt="Prescription QR" style={{ width: 200, height: 200, background: '#fff', border: '1px solid rgba(148,163,184,0.28)', borderRadius: 12, padding: 8 }} />
+                      ) : (
+                        <div style={{ padding: 32, opacity: 0.65 }}>Generating QR code...</div>
+                      )}
+                      <p style={{ fontWeight: 500, fontSize: '0.8rem', opacity: 0.7, marginTop: 12, wordBreak: 'break-all' }}>{generatedQR}</p>
+                    </div>
+                  )
                 )}
 
               </div>
@@ -984,7 +881,9 @@ export default function PrescriptionManagement() {
                 {encodeStep === 2 && (
                   <>
                     <button type="button" className="admin-btn-secondary" onClick={() => setEncodeStep(1)}>Back to Edit</button>
-                    <button type="submit" className="admin-btn-primary">Confirm &amp; Generate QR</button>
+                    <button type="submit" className="admin-btn-primary">
+                      {form.type === 'discharge' ? 'Confirm & Save Prescription' : 'Confirm & Generate QR'}
+                    </button>
                   </>
                 )}
                 {encodeStep === 3 && (
@@ -994,88 +893,13 @@ export default function PrescriptionManagement() {
                       if (form.type === 'discharge') {
                         const pat = patients.find(p => String(p.id) === String(form.patient_id));
                         const doc = doctors.find(d => String(d.id) === String(form.doctor_id));
-                        const pw = window.open('', '', 'width=800,height=800');
-                        pw.document.write(`
-                          <html>
-                            <head>
-                              <title></title>
-                              <style>${PRESCRIPTION_CSS}</style>
-                            </head>
-                            <body>
-                              <div class="rx-doc-wrapper">
-                                <div class="rx-doc-page" id="prescription-print-area">
-                                  <header class="rx-doc-header">
-                                    <div class="rx-doc-hospital-name">RUR Hospital of Bongabong</div>
-                                    <div class="rx-doc-hospital-meta">pmed.rvrnn.online</div>
-                                    <div class="rx-doc-hospital-address">QF88+FJM, Strong Republic Nautical Hwy, Bongabong, Oriental Mindoro</div>
-                                    <div class="rx-doc-title-badge-wrapper">
-                                      <div class="rx-doc-type-badge">DISCHARGE SUMMARY &amp; QR</div>
-                                    </div>
-                                  </header>
-
-                                  <section class="rx-doc-patient-info">
-                                    <div>
-                                      <span class="rx-doc-label">Patient</span>
-                                      <span class="rx-doc-value">${pat?.first_name} ${pat?.last_name}</span>
-                                    </div>
-                                    <div>
-                                      <span class="rx-doc-label">MRN</span>
-                                      <span class="rx-doc-value">MRN-${form.patient_id.toString().padStart(5, '0')}</span>
-                                    </div>
-                                    <div>
-                                      <span class="rx-doc-label">Attending Physician</span>
-                                      <span class="rx-doc-value">${doc?.first_name || 'N/A'} ${doc?.last_name || ''}</span>
-                                    </div>
-                                    <div>
-                                      <span class="rx-doc-label">Date Issued</span>
-                                      <span class="rx-doc-value">
-                                        ${new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}
-                                      </span>
-                                    </div>
-                                  </section>
-
-                                  <section class="rx-doc-rx-section">
-                                    <h2 class="rx-doc-section-title">Discharge Medications</h2>
-                                    ${items && items.length > 0 ? `
-                                      <table class="rx-doc-table">
-                                        <thead>
-                                          <tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Instructions</th></tr>
-                                        </thead>
-                                        <tbody>
-                                          ${items.map(item => `
-                                            <tr>
-                                              <td class="rx-doc-med-name">${item.medication_name}</td>
-                                              <td>${item.dosage}${item.dosage_unit ? ` ${item.dosage_unit}` : ''}</td>
-                                              <td>${item.frequency}x ${item.frequency_unit || 'daily'}</td>
-                                              <td>${item.instructions || '-'}</td>
-                                            </tr>
-                                          `).join('')}
-                                        </tbody>
-                                      </table>
-                                    ` : '<p style="text-align: center; color: #5a6478; margin-bottom: 30px;">No medications prescribed.</p>'}
-                                  </section>
-
-                                  <section class="rx-doc-qr-section">
-                                    ${generatedQRImage ? `<img src="${generatedQRImage}" class="rx-doc-qr-img" />` : '<p>No QR Code generated</p>'}
-                                    <p class="rx-doc-qr-caption">
-                                      Scan this code to link your records and view your prescriptions in the patient portal.
-                                    </p>
-                                    <p style="font-family: monospace; font-size: 10px; margin-top: 5px;">${generatedQR}</p>
-                                  </section>
-
-                                  <footer class="rx-doc-footer">
-                                    <div class="rx-doc-signature-line">
-                                      <span>${doc?.first_name || 'N/A'} ${doc?.last_name || ''}</span>
-                                      <span class="rx-doc-signature-label">Physician's Signature</span>
-                                    </div>
-                                  </footer>
-                                </div>
-                              </div>
-                              <script>setTimeout(function(){window.print()},300);</script>
-                            </body>
-                          </html>
-                        `);
-                        pw.document.close();
+                        const adm = admissions.find(a => String(a.id) === String(form.admission_id)) || null;
+                        openHomeMedicationSheetPrint({
+                          prescription: encodedPrescription || { items, notes: form.notes, created_at: new Date().toISOString() },
+                          admission: adm,
+                          patient: pat,
+                          doctor: doc,
+                        });
                       } else {
                         const pw = window.open('', '', 'width=600,height=600');
                         pw.document.write(`
@@ -1091,7 +915,11 @@ export default function PrescriptionManagement() {
                         pw.document.close();
                       }
                     }}>
-                      <QrCode size={16} style={{ marginRight: 6 }} /> Print QR Code
+                      {form.type === 'discharge' ? (
+                        <><Printer size={16} style={{ marginRight: 6 }} /> Print Home Medication Sheet</>
+                      ) : (
+                        <><QrCode size={16} style={{ marginRight: 6 }} /> Print QR Code</>
+                      )}
                     </button>
                   </>
                 )}
@@ -1113,41 +941,42 @@ const modalBox = { background: 'var(--modal-bg, #fff)', color: 'var(--text-main,
 function ViewQrSection({ viewData }) {
   const [qrImage, setQrImage] = useState(null);
   const [qrCode, setQrCode] = useState('');
-  const [qrStatus, setQrStatus] = useState('');
   const [qrAdmission, setQrAdmission] = useState(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  const isAdmitted = viewData?.type === 'in_hospital' || Boolean(viewData?.admission_id) || viewData?.type !== 'outpatient';
+  const isDischargeRx = viewData?.type === 'discharge';
 
   useEffect(() => {
+    if (isDischargeRx) {
+      setLoading(false);
+      return;
+    }
     if (!viewData?.patient_id || !viewData?.id) return;
     (async () => {
       try {
         const { data } = await api.get(`/qr-codes/patient/${viewData.patient_id}`);
-        const qr = data.data.find(q => String(q.prescription_id) === String(viewData.id));
+        const qr = data.data.find(q => String(q.prescription_id) === String(viewData.id) && q.type !== 'discharge');
         if (qr) {
           setQrImage(qr.qr_image);
           setQrCode(qr.code);
-          setQrStatus(qr.status);
           setQrAdmission(qr.admission || qr.prescription?.admission || null);
         }
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
     })();
-  }, [viewData]);
+  }, [viewData, isDischargeRx]);
 
+  if (isDischargeRx) return null;
   if (loading) return <div style={{ textAlign: 'center', padding: 32, color: '#64748b' }}>Loading QR code...</div>;
   if (!qrImage) return null;
 
   const resolvedAdm = viewData?.admission?.room ? viewData.admission : qrAdmission;
   const roomNumber = resolvedAdm?.room?.room_number || null;
   const bedNumber = resolvedAdm?.bed?.bed_number || null;
-  const registrationUrl = `${window.location.origin}/register?code=${qrCode}`;
-  const isBound = qrStatus === 'bound';
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(isAdmitted ? qrCode : registrationUrl);
+    navigator.clipboard.writeText(qrCode);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -1155,22 +984,20 @@ function ViewQrSection({ viewData }) {
   return (
     <div style={{ borderTop: '2px solid var(--divider-color, #1e293b)', paddingTop: 32 }}>
       <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 16 }}>
-        {isAdmitted ? 'Medication Delivery Confirmation QR Code' : 'Patient Portal QR Code & Account Binding'}
+        Medication Delivery Confirmation QR Code
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 32, padding: 24, background: 'var(--search-box-bg, #0f172a)', borderRadius: 12, border: '1px solid var(--divider-color, #1e293b)', flexWrap: 'wrap' }}>
         <div style={{ textAlign: 'center' }}>
           <img src={qrImage} alt="Patient QR Code" style={{ width: 160, height: 160, borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', padding: 6, boxSizing: 'border-box' }} />
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #94a3b8)', marginTop: 6, fontWeight: 500 }}>
-            {isAdmitted ? 'Scan to Confirm Delivery' : (isBound ? 'Account Already Bound' : 'Scan with Phone Camera')}
+            Scan to Confirm Delivery
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 260 }}>
           <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main, #f8fafc)', marginBottom: 6 }}>
-            {isAdmitted
-              ? 'Scan to Confirm Medication Delivery'
-              : (isBound ? 'Patient Portal Account Bound' : 'Scan to Open Registration & Link Account')}
+            Scan to Confirm Medication Delivery
           </div>
-          {isAdmitted && roomNumber && (
+          {roomNumber && (
             <div style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -1188,11 +1015,7 @@ function ViewQrSection({ viewData }) {
             </div>
           )}
           <div style={{ fontSize: '0.86rem', color: 'var(--text-muted, #94a3b8)', lineHeight: 1.5, marginBottom: 14 }}>
-            {isAdmitted
-              ? 'This QR code is used by hospital staff to confirm that the prescribed medication has been successfully delivered and received for this admitted patient.'
-              : (isBound
-                ? 'This QR code is no longer available for new registrations since it has already been bound to the patient\'s portal account. The patient can sign in directly to view their prescriptions and schedules.'
-                : 'Scanning this QR code with any smartphone camera automatically opens the patient portal sign-up form with Google One-Tap or Email registration to link their hospital records.')}
+            This QR code is used by hospital staff to confirm that the prescribed medication has been successfully delivered and received for this admitted patient.
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
             <button
@@ -1201,24 +1024,8 @@ function ViewQrSection({ viewData }) {
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, border: '1px solid var(--input-border, #334155)', background: 'var(--input-bg, #162035)', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main, #f8fafc)', cursor: 'pointer' }}
             >
               {copied ? <Check size={14} color="#16a34a" /> : <Copy size={14} />}
-              {copied ? (isAdmitted ? 'Code Copied!' : 'Link Copied!') : (isAdmitted ? 'Copy QR Code' : 'Copy Portal Link')}
+              {copied ? 'Code Copied!' : 'Copy QR Code'}
             </button>
-            {!isAdmitted && (
-              isBound ? (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, background: 'rgba(34, 197, 94, 0.1)', border: '1px solid rgba(34, 197, 94, 0.25)', color: '#22c55e', fontSize: '0.82rem', fontWeight: 700 }}>
-                  <Check size={14} /> Bound to Account
-                </span>
-              ) : (
-                <a
-                  href={registrationUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 6, background: '#0284c7', color: '#fff', fontSize: '0.82rem', fontWeight: 600, textDecoration: 'none' }}
-                >
-                  <ExternalLink size={14} /> Open Sign-Up Form
-                </a>
-              )
-            )}
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', wordBreak: 'break-all', fontFamily: 'monospace' }}>Code: {qrCode}</div>
         </div>

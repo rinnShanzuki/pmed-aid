@@ -89,7 +89,7 @@ export default function QrCodeManagement() {
             <input placeholder="Search patient..." value={search} onChange={e => setSearch(e.target.value)}
               style={{ padding: '10px 14px 10px 38px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: '0.92rem', width: '100%', minHeight: 42, boxSizing: 'border-box' }} />
           </div>
-          <button className="action-btn primary" onClick={() => { setForm({ patient_id: '', admission_id: '', type: 'discharge' }); setError(''); setModal('generate'); }} style={{ minHeight: 42 }}>
+          <button className="action-btn primary" onClick={() => { setForm({ patient_id: '', admission_id: '', type: 'in_hospital' }); setError(''); setModal('generate'); }} style={{ minHeight: 42 }}>
             <QrCode size={16} /> Generate QR
           </button>
         </div>
@@ -133,7 +133,7 @@ export default function QrCodeManagement() {
             <div className="modal-header">
               <div>
                 <h3>Generate QR Code</h3>
-                <p className="modal-subtitle">Create a patient identification or discharge QR code.</p>
+                <p className="modal-subtitle">Create an in-hospital patient wristband / medication QR code.</p>
               </div>
               <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal"><X size={20} /></button>
             </div>
@@ -152,7 +152,7 @@ export default function QrCodeManagement() {
                   </select></div>
                 <div className="modal-form-group"><label>QR Type</label>
                   <select value={form.type} onChange={e => setForm({...form, type: e.target.value})}>
-                    <option value="discharge">Discharge</option><option value="in_hospital">In Hospital</option>
+                    <option value="in_hospital">In Hospital</option>
                   </select></div>
               </div>
               <div className="modal-footer">
