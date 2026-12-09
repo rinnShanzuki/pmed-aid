@@ -1362,6 +1362,195 @@ body.sidebar-open .nurse-main {
   }
 }
 
+/* ─── Duty Roster Stat Grids (shared across Admin, Info Desk, Doctor & Nurse) ─── */
+.roster-stat-grid,
+.roster-stat-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.roster-stat-card {
+  background: var(--admin-card-bg, #ffffff);
+  border-radius: 12px;
+  padding: 14px 12px;
+  border: 1px solid var(--admin-card-border, #e2e8f0);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+[data-theme="dark"] .roster-stat-card {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+}
+
+.roster-stat-icon {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+}
+
+.roster-stat-content {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.roster-stat-num {
+  font-size: clamp(1.3rem, 1.75vw, 1.8rem);
+  font-weight: 800;
+  color: var(--admin-text, #0f172a);
+  margin: 0 0 2px 0;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.roster-stat-text-val {
+  font-size: clamp(0.92rem, 1.25vw, 1.14rem);
+  font-weight: 800;
+  color: var(--admin-text, #0f172a);
+  margin: 0 0 2px 0;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.roster-stat-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--admin-text-muted, #64748b);
+  margin: 0;
+  line-height: 1.2;
+}
+
+.roster-stat-sub {
+  font-size: 0.7rem;
+  color: var(--admin-text-muted, #94a3b8);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-theme="dark"] .roster-stat-num,
+[data-theme="dark"] .roster-stat-text-val {
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .roster-stat-label {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .roster-stat-sub {
+  color: #94a3b8 !important;
+}
+
+@media (max-width: 768px) {
+  .roster-stat-grid,
+  .roster-stat-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .roster-stat-span-mobile {
+    grid-column: span 2;
+  }
+
+  .roster-stat-card {
+    padding: 10px 9px;
+    gap: 8px;
+  }
+
+  .roster-stat-icon {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+  }
+
+  .roster-stat-num {
+    font-size: 1.25rem;
+  }
+
+  .roster-stat-text-val {
+    font-size: 0.88rem;
+  }
+
+  .roster-stat-label {
+    font-size: 0.68rem;
+  }
+
+  .admin-table-responsive,
+  .admin-table-container {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+  }
+
+  .admin-table-responsive .admin-table,
+  .admin-table-container .admin-table {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 11px 12px;
+    font-size: 0.84rem;
+    white-space: nowrap;
+  }
+
+  .schedule-toolbar-controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .schedule-date-range {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .schedule-date-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+  }
+
+  .schedule-date-field input[type="date"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
+  }
+
+  .schedule-toolbar-controls .btn-add {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 /* ─── 5-Column Monitoring Stats Grid ──────────────────────── */
 .monitoring-stats-grid {
   display: grid;

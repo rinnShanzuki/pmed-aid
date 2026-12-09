@@ -3,9 +3,10 @@ import api from '../../services/api';
 import { usePortalSync } from '../../hooks/usePortalSync';
 import { useAuth } from '../../hooks/useAuth';
 import {
-  CalendarDays, UserCheck, RefreshCw, Plus, Trash2, X,
-  AlertTriangle, CheckCircle2, Clock, Power, Info
+  CalendarDays, Stethoscope, RefreshCw, Plus, Trash2, X,
+  CheckCircle2, Clock, Power, Info, Timer
 } from 'lucide-react';
+import { getManilaShiftCountdown } from '../../utils/nurseRole';
 
 function getTodayYmd() {
   const now = new Date();
@@ -73,6 +74,14 @@ export default function DoctorSchedule() {
   });
 
   const [relieverForm, setRelieverForm] = useState({ reliever_doctor_id: '', notes: '' });
+  const [shiftClock, setShiftClock] = useState(() => getManilaShiftCountdown());
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setShiftClock(getManilaShiftCountdown());
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const fetchAll = useCallback(async (silent = false) => {
     try {
@@ -205,7 +214,6 @@ export default function DoctorSchedule() {
   const onDutyToday = todaySchedules.filter((s) => s.status === 'active');
   const scheduledToday = todaySchedules.filter((s) => s.status !== 'active');
   const myToday = todaySchedules.find((s) => s.doctor_id === user?.id);
-  const hasOnDuty = onDutyToday.length > 0;
   const colSpan = isDoctor ? 6 : 5;
 
   return (
@@ -229,75 +237,81 @@ export default function DoctorSchedule() {
         </div>
       )}
 
-      {/* ── Today's Available Doctors ── */}
-      <div
-        className="id-card"
-        style={{ marginBottom: 20, borderLeft: `4px solid ${hasOnDuty ? '#10b981' : '#f59e0b'}` }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flex: '1 1 min(100%, 300px)', minWidth: 0 }}>
-            <div
-              className="stat-card-icon-box"
-              style={{
-                background: hasOnDuty ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                color: hasOnDuty ? '#10b981' : '#f59e0b',
-              }}
-            >
-              {hasOnDuty ? <UserCheck size={20} /> : <AlertTriangle size={20} />}
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--admin-text-muted, #64748b)' }}>
-                Available Doctors Today ({todayInfo?.date || todayYmd})
-              </div>
-
-              {hasOnDuty ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
-                  {onDutyToday.map((s) => (
-                    <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--admin-text, #0f172a)' }}>{doctorName(s.doctor)}</span>
-                      <span className="badge active">On Duty</span>
-                      <span style={{ fontSize: '0.8rem', color: '#64748b' }}>{shiftLabel(s.shift_type)}</span>
-                      {s.is_reliever && (
-                        <span className="badge warning">Reliever{s.relievedDoctor ? ` (for Dr. ${s.relievedDoctor.last_name})` : ''}</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ fontSize: '0.96rem', fontWeight: 600, color: '#d97706', marginTop: 6 }}>
-                  No doctor has activated duty for today yet.
-                </div>
-              )}
-
-              {scheduledToday.length > 0 && (
-                <div style={{ marginTop: 8, fontSize: '0.8rem', color: '#64748b' }}>
-                  Scheduled today, not yet on duty:{' '}
-                  {scheduledToday.map((s) => doctorName(s.doctor)).join(', ')}
-                </div>
-              )}
+      {/* ── Doctor Shift Stat Cards & Countdown ── */}
+      <div className="roster-stat-grid-3">
+        <div className="roster-stat-card hover-card">
+          <div className="roster-stat-icon" style={{ background: 'rgba(16, 185, 129, 0.14)', color: '#10b981' }}>
+            <Stethoscope size={19} />
+          </div>
+          <div className="roster-stat-content">
+            <div className="roster-stat-num">{onDutyToday.length}</div>
+            <p className="roster-stat-label">Doctors On Shift</p>
+            <div className="roster-stat-sub">
+              {scheduledToday.length > 0 ? `${scheduledToday.length} scheduled today` : 'Active on duty today'}
             </div>
           </div>
+        </div>
 
-          {isDoctor && (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              {myToday?.status === 'active' ? (
-                <button type="button" className="action-btn outline" onClick={() => handleSetStatus(myToday, 'scheduled')} style={{ gap: 6 }}>
-                  <Power size={15} /> End My Duty
-                </button>
-              ) : (
-                <button type="button" className="action-btn primary" onClick={handleActivateToday} style={{ background: '#10b981', gap: 6 }}>
-                  <Power size={15} /> {myToday ? "Activate Today's Duty" : 'Go On Duty Today'}
-                </button>
-              )}
-              {myToday && (
-                <button type="button" className="action-btn outline" onClick={() => openRelieverModal(myToday)} style={{ gap: 6 }}>
-                  <RefreshCw size={15} /> Hand Over to Reliever
-                </button>
-              )}
-            </div>
-          )}
+        <div className="roster-stat-card hover-card">
+          <div className="roster-stat-icon" style={{ background: 'rgba(59, 130, 246, 0.14)', color: '#3b82f6' }}>
+            <Clock size={19} />
+          </div>
+          <div className="roster-stat-content">
+            <div className="roster-stat-text-val">{shiftClock.currentLabel}</div>
+            <p className="roster-stat-label">Current Shift</p>
+            <div className="roster-stat-sub">{shiftClock.currentHours}</div>
+          </div>
+        </div>
+
+        <div className="roster-stat-card hover-card roster-stat-span-mobile">
+          <div className="roster-stat-icon" style={{ background: 'rgba(245, 158, 11, 0.14)', color: '#f59e0b' }}>
+            <Timer size={19} />
+          </div>
+          <div className="roster-stat-content">
+            <div className="roster-stat-text-val">{shiftClock.countdownText}</div>
+            <p className="roster-stat-label">Next Shift In</p>
+            <div className="roster-stat-sub">Until {shiftClock.nextLabel}</div>
+          </div>
         </div>
       </div>
+
+      {/* ── Doctor Duty Actions (Doctor Portal only) ── */}
+      {isDoctor && (
+        <div
+          className="id-card"
+          style={{
+            marginBottom: 20,
+            borderLeft: `4px solid ${myToday?.status === 'active' ? '#10b981' : '#3b82f6'}`,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--admin-text, #0f172a)' }}>
+            {myToday?.status === 'active'
+              ? 'Your shift duty is currently active today.'
+              : 'Activate your duty shift when starting ward or ER coverage.'}
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {myToday?.status === 'active' ? (
+              <button type="button" className="action-btn outline" onClick={() => handleSetStatus(myToday, 'scheduled')} style={{ gap: 6 }}>
+                <Power size={15} /> End My Duty
+              </button>
+            ) : (
+              <button type="button" className="action-btn primary" onClick={handleActivateToday} style={{ background: '#10b981', gap: 6 }}>
+                <Power size={15} /> {myToday ? "Activate Today's Duty" : 'Go On Duty Today'}
+              </button>
+            )}
+            {myToday && (
+              <button type="button" className="action-btn outline" onClick={() => openRelieverModal(myToday)} style={{ gap: 6 }}>
+                <RefreshCw size={15} /> Hand Over to Reliever
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Roster Table Card ── */}
       <div className="admin-table-card">

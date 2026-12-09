@@ -5,12 +5,13 @@ import { useAuth } from '../../hooks/useAuth';
 import {
   NURSE_SHIFTS,
   getManilaShiftNow,
+  getManilaShiftCountdown,
   parseNurseRoles,
 } from '../../utils/nurseRole';
 import NurseRolePicker, { NurseRoleBadges } from '../../components/nurse/NurseRolePicker';
 import {
-  CalendarDays, UserCheck, Plus, Trash2, X,
-  AlertTriangle, CheckCircle2, Clock, Power, Info
+  CalendarDays, Users, ShieldCheck, Activity, Pill, Plus, Trash2, X,
+  CheckCircle2, Clock, Power, Info, Timer
 } from 'lucide-react';
 
 function getTodayYmd() {
@@ -65,6 +66,14 @@ export default function NurseSchedule() {
 
   const [activateShift, setActivateShift] = useState(() => getManilaShiftNow());
   const [activateRoles, setActivateRoles] = useState(initialRoles);
+  const [shiftClock, setShiftClock] = useState(() => getManilaShiftCountdown());
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setShiftClock(getManilaShiftCountdown());
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const [form, setForm] = useState({
     mode: 'week',
@@ -201,10 +210,16 @@ export default function NurseSchedule() {
 
   const todaySchedules = todayInfo?.schedules || [];
   const onDutyToday = todaySchedules.filter((s) => s.status === 'active');
-  const scheduledToday = todaySchedules.filter((s) => s.status !== 'active');
   const myActive = todayInfo?.myActive || onDutyToday.find((s) => s.nurse_id === user?.id) || null;
-  const hasOnDuty = onDutyToday.length > 0;
   const colSpan = isNurse ? 7 : 6;
+
+  const roleCounts = onDutyToday.reduce((acc, s) => {
+    const roles = parseNurseRoles(s.duty_roles?.length ? s.duty_roles : s.duty_role);
+    if (roles.includes('Charge Nurse')) acc.charge += 1;
+    if (roles.includes('Nurse Attendant')) acc.na += 1;
+    if (roles.includes('Medication Nurse')) acc.med += 1;
+    return acc;
+  }, { charge: 0, na: 0, med: 0 });
 
   return (
     <div className="admin-page-container">
@@ -227,111 +242,131 @@ export default function NurseSchedule() {
         </div>
       )}
 
-      {/* ── Today's On-Duty Nurses & Multi-Role Shift Activation ── */}
-      <div
-        className="id-card"
-        style={{ marginBottom: 20, borderLeft: `4px solid ${hasOnDuty ? '#10b981' : '#f59e0b'}` }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flex: '1 1 min(100%, 300px)', minWidth: 0 }}>
-            <div
-              className="stat-card-icon-box"
-              style={{
-                background: hasOnDuty ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                color: hasOnDuty ? '#10b981' : '#f59e0b',
-              }}
-            >
-              {hasOnDuty ? <UserCheck size={20} /> : <AlertTriangle size={20} />}
+      {/* ── Nurse On-Duty KPIs, Role Breakdown & Shift Countdown ── */}
+      <div className="roster-stat-grid">
+        <div className="roster-stat-card hover-card">
+          <div className="roster-stat-icon" style={{ background: 'rgba(16, 185, 129, 0.14)', color: '#10b981' }}>
+            <Users size={19} />
+          </div>
+          <div className="roster-stat-content">
+            <div className="roster-stat-num">{onDutyToday.length}</div>
+            <p className="roster-stat-label">Nurses On Duty</p>
+            <div className="roster-stat-sub">Active this shift</div>
+          </div>
+        </div>
+
+        <div className="roster-stat-card hover-card">
+          <div className="roster-stat-icon" style={{ background: 'rgba(139, 92, 246, 0.14)', color: '#8b5cf6' }}>
+            <ShieldCheck size={19} />
+          </div>
+          <div className="roster-stat-content">
+            <div className="roster-stat-num">{roleCounts.charge}</div>
+            <p className="roster-stat-label">Charge Nurse</p>
+            <div className="roster-stat-sub">Supervisory coverage</div>
+          </div>
+        </div>
+
+        <div className="roster-stat-card hover-card">
+          <div className="roster-stat-icon" style={{ background: 'rgba(20, 184, 166, 0.14)', color: '#14b8a6' }}>
+            <Activity size={19} />
+          </div>
+          <div className="roster-stat-content">
+            <div className="roster-stat-num">{roleCounts.na}</div>
+            <p className="roster-stat-label">Nurse Attendant (NA)</p>
+            <div className="roster-stat-sub">Vitals, I/O &amp; IV fluids</div>
+          </div>
+        </div>
+
+        <div className="roster-stat-card hover-card">
+          <div className="roster-stat-icon" style={{ background: 'rgba(59, 130, 246, 0.14)', color: '#3b82f6' }}>
+            <Pill size={19} />
+          </div>
+          <div className="roster-stat-content">
+            <div className="roster-stat-num">{roleCounts.med}</div>
+            <p className="roster-stat-label">Medication Nurse</p>
+            <div className="roster-stat-sub">MAR &amp; oral doses</div>
+          </div>
+        </div>
+
+        <div className="roster-stat-card hover-card">
+          <div className="roster-stat-icon" style={{ background: 'rgba(99, 102, 241, 0.14)', color: '#6366f1' }}>
+            <Clock size={19} />
+          </div>
+          <div className="roster-stat-content">
+            <div className="roster-stat-text-val">{shiftClock.currentLabel}</div>
+            <p className="roster-stat-label">Current Shift</p>
+            <div className="roster-stat-sub">{shiftClock.currentHours}</div>
+          </div>
+        </div>
+
+        <div className="roster-stat-card hover-card">
+          <div className="roster-stat-icon" style={{ background: 'rgba(245, 158, 11, 0.14)', color: '#f59e0b' }}>
+            <Timer size={19} />
+          </div>
+          <div className="roster-stat-content">
+            <div className="roster-stat-text-val">{shiftClock.countdownText}</div>
+            <p className="roster-stat-label">Next Shift In</p>
+            <div className="roster-stat-sub">Until {shiftClock.nextLabel}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Nurse Shift Duty Activation Card (Nurse Portal only) ── */}
+      {isNurse && (
+        <div
+          className="id-card"
+          style={{ marginBottom: 20, borderLeft: `4px solid ${myActive ? '#10b981' : '#3b82f6'}` }}
+        >
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            width: '100%',
+            boxSizing: 'border-box',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b' }}>
+                {myActive ? `Active: ${(myActive.duty_roles?.length ? myActive.duty_roles : [myActive.duty_role]).join(' + ')}` : 'Activate My Shift Duty (Pick 1 or more roles)'}
+              </span>
+              <select
+                value={activateShift}
+                onChange={(e) => setActivateShift(e.target.value)}
+                style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--admin-card-border, #cbd5e1)', background: 'var(--input-bg, #fff)', fontSize: '0.82rem' }}
+              >
+                {NURSE_SHIFTS.map((sh) => (
+                  <option key={sh.value} value={sh.value}>{sh.shortLabel}</option>
+                ))}
+              </select>
             </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--admin-text-muted, #64748b)' }}>
-                Nurses On Duty Today ({todayInfo?.date || todayYmd})
-              </div>
 
-              {hasOnDuty ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
-                  {onDutyToday.map((s) => (
-                    <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--admin-text, #0f172a)' }}>{nurseName(s.nurse)}</span>
-                      <NurseRoleBadges roles={s.duty_roles} fallback={s.duty_role} />
-                      <span className="badge active">On Duty</span>
-                      <span style={{ fontSize: '0.8rem', color: '#64748b' }}>{shiftLabel(s.shift)}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ fontSize: '0.96rem', fontWeight: 600, color: '#d97706', marginTop: 6 }}>
-                  No nurse has activated duty for today yet.
-                </div>
-              )}
+            <NurseRolePicker value={activateRoles} onChange={setActivateRoles} compact />
 
-              {scheduledToday.length > 0 && (
-                <div style={{ marginTop: 8, fontSize: '0.8rem', color: '#64748b' }}>
-                  Scheduled today, not yet on duty:{' '}
-                  {scheduledToday.map((s) => `${nurseName(s.nurse)} (${(s.duty_roles?.length ? s.duty_roles : [s.duty_role]).join(' + ')}, ${shiftLabel(s.shift)})`).join(' • ')}
-                </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="action-btn primary"
+                onClick={handleActivateDuty}
+                disabled={activating}
+                style={{ background: '#10b981', gap: 6, flex: '1 1 180px', justifyContent: 'center' }}
+              >
+                <Power size={15} />
+                {activating ? 'Updating...' : myActive ? 'Update Active Duty / Roles' : 'Go On Duty Today'}
+              </button>
+              {myActive && (
+                <button
+                  type="button"
+                  className="action-btn outline"
+                  onClick={() => handleSetStatus(myActive, 'scheduled')}
+                  disabled={activating}
+                  style={{ gap: 6, flex: '1 1 110px', justifyContent: 'center' }}
+                >
+                  End Duty
+                </button>
               )}
             </div>
           </div>
-
-          {isNurse && (
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              padding: '12px 14px',
-              borderRadius: 12,
-              background: 'var(--search-box-bg, rgba(148, 163, 184, 0.08))',
-              border: '1px solid var(--admin-card-border, #cbd5e1)',
-              flex: '1 1 min(100%, 300px)',
-              minWidth: 0,
-              maxWidth: '100%',
-              boxSizing: 'border-box',
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b' }}>
-                  {myActive ? `Active: ${(myActive.duty_roles?.length ? myActive.duty_roles : [myActive.duty_role]).join(' + ')}` : 'Activate My Shift Duty (Pick 1 or more roles)'}
-                </span>
-                <select
-                  value={activateShift}
-                  onChange={(e) => setActivateShift(e.target.value)}
-                  style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--admin-card-border, #cbd5e1)', background: 'var(--input-bg, #fff)', fontSize: '0.82rem' }}
-                >
-                  {NURSE_SHIFTS.map((sh) => (
-                    <option key={sh.value} value={sh.value}>{sh.shortLabel}</option>
-                  ))}
-                </select>
-              </div>
-
-              <NurseRolePicker value={activateRoles} onChange={setActivateRoles} compact />
-
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="action-btn primary"
-                  onClick={handleActivateDuty}
-                  disabled={activating}
-                  style={{ background: '#10b981', gap: 6, flex: '1 1 180px', justifyContent: 'center' }}
-                >
-                  <Power size={15} />
-                  {activating ? 'Updating...' : myActive ? 'Update Active Duty / Roles' : 'Go On Duty Today'}
-                </button>
-                {myActive && (
-                  <button
-                    type="button"
-                    className="action-btn outline"
-                    onClick={() => handleSetStatus(myActive, 'scheduled')}
-                    disabled={activating}
-                    style={{ gap: 6, flex: '1 1 110px', justifyContent: 'center' }}
-                  >
-                    End Duty
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
         </div>
-      </div>
+      )}
 
       {/* ── Roster Table Card ── */}
       <div className="admin-table-card">
