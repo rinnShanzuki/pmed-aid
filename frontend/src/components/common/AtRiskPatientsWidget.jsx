@@ -216,59 +216,46 @@ export default function AtRiskPatientsWidget({ portalRole = 'info_desk', limit =
       </div>
 
       {/* Summary KPI strip */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-        gap: 12,
-        marginBottom: 16,
-      }}>
-        <div style={{
-          padding: '12px 14px',
-          borderRadius: 10,
+      <div className="at-risk-kpi-grid">
+        <div className="at-risk-kpi-card" style={{
           background: 'rgba(239, 68, 68, 0.08)',
           border: '1px solid rgba(239, 68, 68, 0.22)',
         }}>
-          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#ef4444', textTransform: 'uppercase' }}>Critical / High Risk</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main, #0f172a)', marginTop: 2 }}>
+          <div className="at-risk-kpi-label" style={{ color: '#ef4444' }}>Critical / High Risk</div>
+          <div className="at-risk-kpi-value">
             {summary.highRiskCount ?? 0}
-            <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted, #64748b)', marginLeft: 6 }}>
+            <span className="at-risk-kpi-sub">
               ({summary.criticalCount ?? 0} critical)
             </span>
           </div>
         </div>
-        <div style={{
-          padding: '12px 14px',
-          borderRadius: 10,
+        <div className="at-risk-kpi-card" style={{
           background: 'rgba(249, 115, 22, 0.08)',
           border: '1px solid rgba(249, 115, 22, 0.22)',
         }}>
-          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#f97316', textTransform: 'uppercase' }}>Moderate Risk</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main, #0f172a)', marginTop: 2 }}>
+          <div className="at-risk-kpi-label" style={{ color: '#f97316' }}>Moderate Risk</div>
+          <div className="at-risk-kpi-value">
             {summary.moderateCount ?? 0}
-            <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted, #64748b)', marginLeft: 6 }}>
+            <span className="at-risk-kpi-sub">
               patients
             </span>
           </div>
         </div>
-        <div style={{
-          padding: '12px 14px',
-          borderRadius: 10,
+        <div className="at-risk-kpi-card" style={{
           background: 'rgba(59, 130, 246, 0.08)',
           border: '1px solid rgba(59, 130, 246, 0.22)',
         }}>
-          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#3b82f6', textTransform: 'uppercase' }}>Mean Non-Adherence Risk</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main, #0f172a)', marginTop: 2 }}>
+          <div className="at-risk-kpi-label" style={{ color: '#3b82f6' }}>Mean Non-Adherence Risk</div>
+          <div className="at-risk-kpi-value">
             {summary.avgNonAdherenceRisk ?? 0}%
           </div>
         </div>
-        <div style={{
-          padding: '12px 14px',
-          borderRadius: 10,
+        <div className="at-risk-kpi-card" style={{
           background: 'rgba(139, 92, 246, 0.08)',
           border: '1px solid rgba(139, 92, 246, 0.22)',
         }}>
-          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#8b5cf6', textTransform: 'uppercase' }}>Mean Readmission Risk</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main, #0f172a)', marginTop: 2 }}>
+          <div className="at-risk-kpi-label" style={{ color: '#8b5cf6' }}>Mean Readmission Risk</div>
+          <div className="at-risk-kpi-value">
             {summary.avgReadmissionRisk ?? 0}%
           </div>
         </div>

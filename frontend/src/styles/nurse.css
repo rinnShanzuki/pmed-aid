@@ -275,7 +275,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .nurse-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 8px !important;
@@ -283,6 +283,15 @@
 
   .nurse-stat-card {
     padding: 10px 8px !important;
+  }
+
+  .nurse-stat-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .nurse-stat-span-mobile {
+    grid-column: span 2;
   }
 }
 
@@ -528,5 +537,16 @@
     display: block;
     flex: 1 1 auto;
     min-width: 0;
+  }
+}
+
+.nurse-stat-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+@media (max-width: 640px) {
+  .nurse-stat-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
   }
 }

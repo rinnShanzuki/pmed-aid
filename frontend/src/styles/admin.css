@@ -1345,8 +1345,8 @@ body.sidebar-open .nurse-main {
   }
 }
 
-/* Very narrow phone portrait */
-@media (max-width: 480px) {
+/* Very narrow phone portrait & small phones */
+@media (max-width: 640px) {
   .stats-grid,
   .id-stats-grid,
   .doc-stat-grid,

@@ -319,39 +319,34 @@ export default function AssignedPatients() {
       )}
 
       {/* ── Top Overview Metric Cards ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 14, marginBottom: 20 }}>
-        <div className="id-card hover-card" style={{ padding: '18px 22px', margin: 0, display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div className="stat-card-icon-box" style={{ background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8' }}>
+      <div className="nurse-stat-grid nurse-stat-grid-3">
+        <div className="nurse-stat-card hover-card" style={{ cursor: 'default' }}>
+          <div className="nurse-stat-icon" style={{ background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8' }}>
             <Users size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>
-              Active Ward Census
-            </div>
-            <div className="stat-card-value" style={{ color: 'var(--admin-text, #0f172a)' }}>{admissions.length}</div>
-            <div style={{ fontSize: '0.76rem', color: 'var(--admin-text-muted, #94a3b8)' }}>Active inpatient stays</div>
+          <div className="nurse-stat-content">
+            <h3>{admissions.length}</h3>
+            <p title="Active Ward Census">Active Ward Census</p>
           </div>
         </div>
 
-        <div className="id-card hover-card" style={{ padding: '18px 22px', margin: 0, display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div className="stat-card-icon-box" style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e' }}>
+        <div className="nurse-stat-card hover-card" style={{ cursor: 'default' }}>
+          <div className="nurse-stat-icon" style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e' }}>
             <BedDouble size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Occupied Rooms</div>
-            <div className="stat-card-value" style={{ color: 'var(--admin-text, #0f172a)' }}>{uniqueRooms}</div>
-            <div style={{ fontSize: '0.76rem', color: 'var(--admin-text-muted, #94a3b8)' }}>Wards with active beds</div>
+          <div className="nurse-stat-content">
+            <h3>{uniqueRooms}</h3>
+            <p title="Occupied Rooms">Occupied Rooms</p>
           </div>
         </div>
 
-        <div className="id-card hover-card" style={{ padding: '18px 22px', margin: 0, display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div className="stat-card-icon-box" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' }}>
+        <div className="nurse-stat-card hover-card nurse-stat-span-mobile" style={{ cursor: 'default' }}>
+          <div className="nurse-stat-icon" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' }}>
             <Ambulance size={20} />
           </div>
-          <div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Pending Calapan Transfer</div>
-            <div className="stat-card-value" style={{ color: 'var(--admin-text, #0f172a)' }}>{pendingTransferCount}</div>
-            <div style={{ fontSize: '0.76rem', color: 'var(--admin-text-muted, #94a3b8)' }}>Awaiting receiving hospital</div>
+          <div className="nurse-stat-content">
+            <h3>{pendingTransferCount}</h3>
+            <p title="Pending Calapan Transfer">Pending Transfers</p>
           </div>
         </div>
       </div>

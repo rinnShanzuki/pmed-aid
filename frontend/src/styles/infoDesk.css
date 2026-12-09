@@ -1116,3 +1116,65 @@
     height: 34px;
   }
 }
+
+/* ─── At-Risk KPI Strip (4 compact boxes on small screens for Doctor & Nurse Dashboards) ─── */
+.at-risk-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.at-risk-kpi-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.at-risk-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.25;
+}
+
+.at-risk-kpi-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-main, #0f172a);
+  margin-top: 2px;
+  line-height: 1.15;
+}
+
+.at-risk-kpi-sub {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+  margin-left: 5px;
+}
+
+@media (max-width: 900px) {
+  .at-risk-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .at-risk-kpi-card {
+    padding: 10px 10px;
+  }
+
+  .at-risk-kpi-label {
+    font-size: 0.64rem;
+  }
+
+  .at-risk-kpi-value {
+    font-size: 1.15rem;
+  }
+
+  .at-risk-kpi-sub {
+    font-size: 0.68rem;
+  }
+}

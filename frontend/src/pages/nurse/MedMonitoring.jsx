@@ -18,7 +18,6 @@ import {
 import { useAuth } from '../../hooks/useAuth';
 import { canUseMedicationScanner } from '../../utils/nurseRole';
 import { usePortalSync } from '../../hooks/usePortalSync';
-import AtRiskPatientsWidget from '../../components/common/AtRiskPatientsWidget';
 
 export default function MedMonitoring() {
   const { user } = useAuth();
@@ -155,130 +154,79 @@ export default function MedMonitoring() {
   return (
     <div style={{ width: '100%', minWidth: 0 }}>
       {/* ── Top Stat Cards ── */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: 16,
-        marginBottom: 24
-      }}>
+      <div className="nurse-stat-grid">
         {/* Overdue Card */}
         <div
           onClick={() => setActiveTab('overdue')}
-          className="id-card hover-card"
+          className="nurse-stat-card hover-card"
           style={{
-            padding: '20px',
-            margin: 0,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-            cursor: 'pointer',
-            borderColor: activeTab === 'overdue' ? '#ef4444' : 'var(--admin-card-border, #e2e8f0)',
-            background: activeTab === 'overdue' ? 'rgba(239, 68, 68, 0.08)' : undefined
+            borderColor: activeTab === 'overdue' ? '#ef4444' : undefined,
+            background: activeTab === 'overdue' ? 'rgba(239, 68, 68, 0.08)' : undefined,
           }}
         >
-          <div className="stat-card-icon-box" style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' }}>
+          <div className="nurse-stat-icon" style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' }}>
             <AlertTriangle size={20} />
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Overdue Doses</div>
-            <div className="stat-card-value" style={{ color: overdueList.length > 0 ? '#ef4444' : 'var(--admin-text, #0f172a)' }}>
-              {overdueList.length}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: overdueList.length > 0 ? '#ef4444' : 'var(--admin-text-muted, #94a3b8)', marginTop: 2 }}>
-              {overdueList.length > 0 ? 'Requires attention' : 'All doses on time'}
-            </div>
+          <div className="nurse-stat-content">
+            <h3 style={{ color: overdueList.length > 0 ? '#ef4444' : undefined }}>{overdueList.length}</h3>
+            <p title="Overdue Doses">Overdue Doses</p>
           </div>
         </div>
 
         {/* Due Soon Card */}
         <div
           onClick={() => setActiveTab('due_soon')}
-          className="id-card hover-card"
+          className="nurse-stat-card hover-card"
           style={{
-            padding: '20px',
-            margin: 0,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-            cursor: 'pointer',
-            borderColor: activeTab === 'due_soon' ? '#f59e0b' : 'var(--admin-card-border, #e2e8f0)',
-            background: activeTab === 'due_soon' ? 'rgba(245, 158, 11, 0.08)' : undefined
+            borderColor: activeTab === 'due_soon' ? '#f59e0b' : undefined,
+            background: activeTab === 'due_soon' ? 'rgba(245, 158, 11, 0.08)' : undefined,
           }}
         >
-          <div className="stat-card-icon-box" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' }}>
+          <div className="nurse-stat-icon" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' }}>
             <Clock size={20} />
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Due in Next Hour</div>
-            <div className="stat-card-value" style={{ color: dueSoonList.length > 0 ? '#f59e0b' : 'var(--admin-text, #0f172a)' }}>
-              {dueSoonList.length}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted, #94a3b8)', marginTop: 2 }}>
-              Upcoming medication round
-            </div>
+          <div className="nurse-stat-content">
+            <h3 style={{ color: dueSoonList.length > 0 ? '#f59e0b' : undefined }}>{dueSoonList.length}</h3>
+            <p title="Due in Next Hour">Due in Next Hour</p>
           </div>
         </div>
 
         {/* Upcoming Doses Card */}
         <div
           onClick={() => setActiveTab('upcoming')}
-          className="id-card hover-card"
+          className="nurse-stat-card hover-card"
           style={{
-            padding: '20px',
-            margin: 0,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-            cursor: 'pointer',
-            borderColor: activeTab === 'upcoming' ? '#38bdf8' : 'var(--admin-card-border, #e2e8f0)',
-            background: activeTab === 'upcoming' ? 'rgba(56, 189, 248, 0.08)' : undefined
+            borderColor: activeTab === 'upcoming' ? '#38bdf8' : undefined,
+            background: activeTab === 'upcoming' ? 'rgba(56, 189, 248, 0.08)' : undefined,
           }}
         >
-          <div className="stat-card-icon-box" style={{ background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8' }}>
+          <div className="nurse-stat-icon" style={{ background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8' }}>
             <Pill size={20} />
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Upcoming Doses</div>
-            <div className="stat-card-value" style={{ color: 'var(--admin-text, #0f172a)' }}>
-              {upcomingList.length}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted, #94a3b8)', marginTop: 2 }}>
-              Nearest dose per patient
-            </div>
+          <div className="nurse-stat-content">
+            <h3>{upcomingList.length}</h3>
+            <p title="Upcoming Doses">Upcoming Doses</p>
           </div>
         </div>
 
         {/* Completed Today Card */}
         <div
           onClick={() => setActiveTab('completed')}
-          className="id-card hover-card"
+          className="nurse-stat-card hover-card"
           style={{
-            padding: '20px',
-            margin: 0,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-            cursor: 'pointer',
-            borderColor: activeTab === 'completed' ? '#22c55e' : 'var(--admin-card-border, #e2e8f0)',
-            background: activeTab === 'completed' ? 'rgba(34, 197, 94, 0.08)' : undefined
+            borderColor: activeTab === 'completed' ? '#22c55e' : undefined,
+            background: activeTab === 'completed' ? 'rgba(34, 197, 94, 0.08)' : undefined,
           }}
         >
-          <div className="stat-card-icon-box" style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e' }}>
+          <div className="nurse-stat-icon" style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e' }}>
             <CheckCircle size={20} />
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Completed Today</div>
-            <div className="stat-card-value" style={{ color: 'var(--admin-text, #0f172a)' }}>
-              {completedTodayList.length}
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted, #94a3b8)', marginTop: 2 }}>
-              Successfully administered
-            </div>
+          <div className="nurse-stat-content">
+            <h3>{completedTodayList.length}</h3>
+            <p title="Completed Today">Completed Today</p>
           </div>
         </div>
       </div>
-
-      <AtRiskPatientsWidget portalRole="nurse" limit={20} />
 
       {/* ── Main Monitoring Card ── */}
       <div className="id-card">
