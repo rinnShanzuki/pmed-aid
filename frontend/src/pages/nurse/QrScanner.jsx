@@ -220,7 +220,7 @@ export default function QrScanner() {
   }
 
   return (
-    <div style={{ maxWidth: 850, margin: '0 auto', padding: '24px 16px' }}>
+    <div className="qr-scanner-page" style={{ maxWidth: 850, margin: '0 auto', padding: '24px 16px' }}>
       {/* Custom Styles */}
       <style>{`
         #qr-reader {
@@ -401,6 +401,83 @@ export default function QrScanner() {
             flex-shrink: 0;
           }
         }
+        @media (max-width: 640px) {
+          .qr-scanner-page {
+            padding: 0 !important;
+          }
+          .qr-scanner-card {
+            padding: 16px 12px 14px !important;
+            border-radius: 16px !important;
+            margin-bottom: 0 !important;
+          }
+          .qr-scanner-header {
+            margin-bottom: 16px !important;
+          }
+          .qr-scanner-icon {
+            width: 44px !important;
+            height: 44px !important;
+            margin: 0 auto 8px !important;
+          }
+          .qr-scanner-icon svg {
+            width: 22px !important;
+            height: 22px !important;
+          }
+          .qr-scanner-title {
+            font-size: 1.3rem !important;
+            margin: 0 0 4px !important;
+          }
+          .qr-scanner-sub {
+            font-size: 0.84rem !important;
+            line-height: 1.35 !important;
+            max-width: 300px !important;
+          }
+          .qr-scanner-box {
+            max-width: 100% !important;
+            margin: 0 auto !important;
+            padding: 6px !important;
+            border-radius: 16px !important;
+          }
+          .qr-scanner-badge {
+            top: -10px !important;
+            padding: 3px 12px !important;
+            font-size: 0.68rem !important;
+          }
+          #qr-reader {
+            border-radius: 12px !important;
+          }
+          #qr-reader__scan_region {
+            min-height: 160px !important;
+            max-height: 205px !important;
+            overflow: hidden !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+          }
+          #qr-reader__scan_region video {
+            max-height: 205px !important;
+            object-fit: cover !important;
+            border-radius: 10px !important;
+          }
+          #qr-reader__dashboard {
+            padding: 6px 4px 2px !important;
+          }
+          #qr-reader__dashboard_section,
+          #qr-reader__dashboard_section_csr {
+            padding: 2px 0 !important;
+            margin: 0 !important;
+          }
+          #qr-reader__dashboard_section_csr > div {
+            margin: 4px 0 !important;
+          }
+          #qr-reader button,
+          #html5-qrcode-button-camera-start,
+          #html5-qrcode-button-camera-stop,
+          #html5-qrcode-button-camera-permission {
+            padding: 7px 14px !important;
+            font-size: 0.78rem !important;
+            margin: 2px !important;
+          }
+        }
       `}</style>
 
       {/* Success Notification */}
@@ -433,21 +510,21 @@ export default function QrScanner() {
         </div>
       )}
 
-      <div className="id-card" style={{ textAlign: 'center', padding: '48px 32px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01)' }}>
+      <div className="id-card qr-scanner-card" style={{ textAlign: 'center', padding: '48px 32px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01)' }}>
 
         {/* Header Section */}
-        <div style={{ marginBottom: 32 }}>
-          <div className="pulse-icon" style={{ width: 88, height: 88, background: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%)', color: '#0284c7', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px' }}>
+        <div className="qr-scanner-header" style={{ marginBottom: 32 }}>
+          <div className="pulse-icon qr-scanner-icon" style={{ width: 88, height: 88, background: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%)', color: '#0284c7', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px' }}>
             <Camera size={44} strokeWidth={2.5} />
           </div>
-          <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--admin-text, #0f172a)', margin: '0 0 12px', letterSpacing: '-0.5px' }}>Scan Patient Wristband</h2>
-          <p style={{ color: 'var(--admin-text-muted, #64748b)', fontSize: '1.05rem', maxWidth: 450, margin: '0 auto' }}>
-            Point your device camera at the patient's wristband QR code to securely verify and view pending medications.
+          <h2 className="qr-scanner-title" style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--admin-text, #0f172a)', margin: '0 0 12px', letterSpacing: '-0.5px' }}>Scan QR Code</h2>
+          <p className="qr-scanner-sub" style={{ color: 'var(--admin-text-muted, #64748b)', fontSize: '1.05rem', maxWidth: 450, margin: '0 auto' }}>
+            Point camera at the patient&apos;s wristband QR code.
           </p>
         </div>
 
         {/* Camera Scanner Box */}
-        <div style={{
+        <div className="qr-scanner-box" style={{
           maxWidth: 500,
           margin: '0 auto 32px',
           borderRadius: 20,
@@ -456,7 +533,7 @@ export default function QrScanner() {
           boxShadow: '0 0 0 1px rgba(226, 232, 240, 1), 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01)',
           position: 'relative'
         }}>
-          <div style={{ position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)', background: scannerActive ? '#3b82f6' : '#10b981', color: 'white', padding: '4px 16px', borderRadius: 20, fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', boxShadow: '0 2px 4px rgba(59,130,246,0.3)', zIndex: 10 }}>
+          <div className="qr-scanner-badge" style={{ position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)', background: scannerActive ? '#3b82f6' : '#10b981', color: 'white', padding: '4px 16px', borderRadius: 20, fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', boxShadow: '0 2px 4px rgba(59,130,246,0.3)', zIndex: 10 }}>
             {scannerActive ? 'Scanner' : 'Camera Off'}
           </div>
           {scannerActive ? (
