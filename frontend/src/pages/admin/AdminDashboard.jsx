@@ -53,7 +53,7 @@ export default function AdminDashboard() {
       value: stats?.totalPatients ?? 0,
       sub: 'Total registered patients',
       icon: <Users size={20} />,
-      bg: '#eff6ff',
+      bg: 'rgba(59, 130, 246, 0.14)',
       color: '#3b82f6',
     },
     {
@@ -61,7 +61,7 @@ export default function AdminDashboard() {
       value: stats?.activePatients ?? 0,
       sub: 'Currently admitted patients',
       icon: <Activity size={20} />,
-      bg: '#fdf4ff',
+      bg: 'rgba(217, 70, 239, 0.14)',
       color: '#d946ef',
     },
     {
@@ -69,7 +69,7 @@ export default function AdminDashboard() {
       value: stats?.totalDoctors ?? 0,
       sub: 'Registered doctors',
       icon: <Stethoscope size={20} />,
-      bg: '#f0fdf4',
+      bg: 'rgba(34, 197, 94, 0.14)',
       color: '#22c55e',
     },
     {
@@ -77,7 +77,7 @@ export default function AdminDashboard() {
       value: stats?.totalNurses ?? 0,
       sub: 'Registered nurses',
       icon: <HeartPulse size={20} />,
-      bg: '#fff7ed',
+      bg: 'rgba(249, 115, 22, 0.14)',
       color: '#f97316',
     },
   ];

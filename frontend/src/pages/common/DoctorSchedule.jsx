@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { usePortalSync } from '../../hooks/usePortalSync';
+import { useAuth } from '../../hooks/useAuth';
 import {
   CalendarDays, UserCheck, RefreshCw, Plus, Trash2, X,
-  AlertTriangle, CheckCircle2, Clock
+  AlertTriangle, CheckCircle2, Clock, Power, Info
 } from 'lucide-react';
 
 function getTodayYmd() {
@@ -21,7 +22,33 @@ function addDaysYmd(ymd, days) {
   return d.toISOString().slice(0, 10);
 }
 
+function doctorName(doc) {
+  if (!doc) return '—';
+  return `${doc.first_name?.startsWith('Dr.') ? '' : 'Dr. '}${doc.first_name || ''} ${doc.last_name || ''}`.trim();
+}
+
+function shiftLabel(shift) {
+  if (shift === '24_hour') return '24-Hour (ER & Ward)';
+  if (shift === 'day') return 'Day Duty';
+  if (shift === 'night') return 'Night Duty';
+  return shift;
+}
+
+function StatusBadge({ schedule }) {
+  if (schedule.status === 'active') return <span className="badge active">On Duty</span>;
+  if (schedule.status === 'relieved') return <span className="badge warning">Relieved</span>;
+  return <span className="badge pending">Scheduled</span>;
+}
+
+/**
+ * Doctor Duty Roster.
+ * - Admin / Info Desk / Nurse: read-only view of which doctors are available.
+ * - Doctor: sets and activates their OWN duty schedule here (Doctor portal).
+ */
 export default function DoctorSchedule() {
+  const { user } = useAuth();
+  const isDoctor = user?.role === 'doctor';
+
   const [schedules, setSchedules] = useState([]);
   const [todayInfo, setTodayInfo] = useState(null);
   const [doctors, setDoctors] = useState([]);
@@ -41,39 +68,30 @@ export default function DoctorSchedule() {
     schedule_date: todayYmd,
     start_date: todayYmd,
     end_date: addDaysYmd(todayYmd, 6),
-    doctor_id: '',
     shift_type: '24_hour',
     notes: '',
   });
 
-  const [relieverForm, setRelieverForm] = useState({
-    reliever_doctor_id: '',
-    notes: '',
-  });
+  const [relieverForm, setRelieverForm] = useState({ reliever_doctor_id: '', notes: '' });
 
   const fetchAll = useCallback(async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const [schedRes, todayRes, docRes] = await Promise.all([
+      const requests = [
         api.get('/doctor-schedules', { params: { start_date: rangeStart, end_date: rangeEnd } }),
         api.get('/doctor-schedules/today'),
-        api.get('/users', { params: { role: 'doctor', is_active: 'true' } }),
-      ]);
-      setSchedules(schedRes.data?.data || []);
+      ];
+      if (isDoctor) requests.push(api.get('/doctor-schedules/doctors'));
+      const [schedRes, todayRes, docRes] = await Promise.all(requests);
+      setSchedules((schedRes.data?.data || []).filter((s) => s.status !== 'cancelled'));
       setTodayInfo(todayRes.data?.data || null);
-
-      const allDocs = docRes.data?.data || [];
-      const activeInpatientDocs = allDocs.filter((d) => {
-        const dept = (d.department || '').toLowerCase();
-        return !(dept.includes('opd') && !dept.includes('admin'));
-      });
-      setDoctors(activeInpatientDocs.length > 0 ? activeInpatientDocs : allDocs);
+      if (docRes) setDoctors(docRes.data?.data || []);
     } catch (err) {
       console.error('Failed to load doctor schedules:', err);
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [rangeStart, rangeEnd]);
+  }, [rangeStart, rangeEnd, isDoctor]);
 
   useEffect(() => {
     fetchAll();
@@ -83,13 +101,17 @@ export default function DoctorSchedule() {
     fetchAll(true);
   });
 
+  function flash(msg) {
+    setSuccess(msg);
+    setTimeout(() => setSuccess(''), 3500);
+  }
+
   function openAddModal(presetDate = todayYmd, mode = 'week') {
     setForm({
       mode,
       schedule_date: presetDate,
       start_date: presetDate,
       end_date: addDaysYmd(presetDate, 6),
-      doctor_id: doctors[0]?.id || '',
       shift_type: '24_hour',
       notes: '',
     });
@@ -99,7 +121,7 @@ export default function DoctorSchedule() {
 
   function openRelieverModal(sched) {
     setSelectedSchedule(sched);
-    const otherDoc = doctors.find((d) => String(d.id) !== String(sched.doctor_id));
+    const otherDoc = doctors.find((d) => String(d.id) !== String(user?.id));
     setRelieverForm({
       reliever_doctor_id: otherDoc?.id || '',
       notes: `Reliever assigned for ${sched.schedule_date}`,
@@ -110,37 +132,41 @@ export default function DoctorSchedule() {
 
   async function handleSaveSchedule(e) {
     e.preventDefault();
-    if (!form.doctor_id) {
-      setError('Please select a duty doctor.');
-      return;
-    }
     setSubmitting(true);
     setError('');
     try {
       const payload =
         form.mode === 'week'
-          ? {
-              start_date: form.start_date,
-              end_date: form.end_date,
-              doctor_id: form.doctor_id,
-              shift_type: form.shift_type,
-              notes: form.notes || null,
-            }
-          : {
-              schedule_date: form.schedule_date,
-              doctor_id: form.doctor_id,
-              shift_type: form.shift_type,
-              notes: form.notes || null,
-            };
+          ? { start_date: form.start_date, end_date: form.end_date, shift_type: form.shift_type, notes: form.notes || null }
+          : { schedule_date: form.schedule_date, shift_type: form.shift_type, notes: form.notes || null };
       await api.post('/doctor-schedules', payload);
-      setSuccess('Admission doctor duty schedule saved.');
+      flash('Your duty schedule has been saved. Activate it on the day you start duty.');
       setModal(null);
       fetchAll(true);
-      setTimeout(() => setSuccess(''), 3500);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save schedule.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleActivateToday() {
+    try {
+      const res = await api.post('/doctor-schedules/activate-today', {});
+      flash(res.data?.message || 'You are now on duty for today.');
+      fetchAll(true);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to activate duty.');
+    }
+  }
+
+  async function handleSetStatus(sched, status) {
+    try {
+      const res = await api.put(`/doctor-schedules/${sched.id}/status`, { status });
+      flash(res.data?.message || 'Duty status updated.');
+      fetchAll(true);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update duty status.');
     }
   }
 
@@ -154,10 +180,9 @@ export default function DoctorSchedule() {
     setError('');
     try {
       await api.put(`/doctor-schedules/${selectedSchedule.id}/reliever`, relieverForm);
-      setSuccess(`Reliever doctor assigned for ${selectedSchedule.schedule_date}.`);
+      flash(`Duty on ${selectedSchedule.schedule_date} handed over to the reliever doctor.`);
       setModal(null);
       fetchAll(true);
-      setTimeout(() => setSuccess(''), 3500);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to assign reliever.');
     } finally {
@@ -169,16 +194,19 @@ export default function DoctorSchedule() {
     if (!window.confirm('Remove this duty schedule entry?')) return;
     try {
       await api.delete(`/doctor-schedules/${id}`);
-      setSuccess('Schedule entry removed.');
+      flash('Schedule entry removed.');
       fetchAll(true);
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to delete schedule entry.');
     }
   }
 
-  const todayPrimary = todayInfo?.primaryDoctor;
-  const todaySchedObj = todayInfo?.schedules?.[0];
+  const todaySchedules = todayInfo?.schedules || [];
+  const onDutyToday = todaySchedules.filter((s) => s.status === 'active');
+  const scheduledToday = todaySchedules.filter((s) => s.status !== 'active');
+  const myToday = todaySchedules.find((s) => s.doctor_id === user?.id);
+  const hasOnDuty = onDutyToday.length > 0;
+  const colSpan = isDoctor ? 6 : 5;
 
   return (
     <div className="admin-page-container">
@@ -187,82 +215,87 @@ export default function DoctorSchedule() {
           <CheckCircle2 size={18} /> {success}
         </div>
       )}
+      {error && !modal && (
+        <div style={{ padding: '12px 16px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#dc2626', borderRadius: 10, marginBottom: 18, fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
+          {error}
+          <button type="button" onClick={() => setError('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}><X size={16} /></button>
+        </div>
+      )}
 
-      {/* ── Today's Active Duty Doctor Banner ── */}
+      {!isDoctor && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', marginBottom: 16, borderRadius: 10, background: 'rgba(59, 130, 246, 0.08)', border: '1px solid rgba(59, 130, 246, 0.2)', color: '#2563eb', fontSize: '0.84rem' }}>
+          <Info size={16} />
+          View only. Doctors set and activate their own duty schedule from the Doctor Portal; this roster shows who is available.
+        </div>
+      )}
+
+      {/* ── Today's Available Doctors ── */}
       <div
         className="id-card"
-        style={{
-          marginBottom: 20,
-          borderLeft: `4px solid ${todayPrimary ? '#10b981' : '#f59e0b'}`,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 16,
-        }}
+        style={{ marginBottom: 20, borderLeft: `4px solid ${hasOnDuty ? '#10b981' : '#f59e0b'}` }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 12,
-              background: todayPrimary ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.14)',
-              color: todayPrimary ? '#10b981' : '#f59e0b',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            {todayPrimary ? <UserCheck size={24} /> : <AlertTriangle size={24} />}
-          </div>
-          <div>
-            <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--admin-text-muted, #64748b)' }}>
-              Today&apos;s Admission &amp; Ward Duty Doctor ({todayInfo?.date || todayYmd})
-            </div>
-            {todayPrimary ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-                <span style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--admin-text, #0f172a)' }}>
-                  {todayPrimary.first_name?.startsWith('Dr.') ? '' : 'Dr. '}
-                  {todayPrimary.first_name} {todayPrimary.last_name}
-                </span>
-                <span className="badge active">
-                  {todaySchedObj?.shift_type === '24_hour' ? '24-Hour ER & Ward Duty' : todaySchedObj?.shift_type}
-                </span>
-                {todaySchedObj?.is_reliever && (
-                  <span className="badge warning">
-                    Reliever {todaySchedObj.relievedDoctor ? `(for Dr. ${todaySchedObj.relievedDoctor.last_name})` : ''}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div style={{ fontSize: '0.96rem', fontWeight: 600, color: '#d97706', marginTop: 4 }}>
-                No admission doctor scheduled for today yet. Set today&apos;s duty doctor below.
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {todaySchedObj && (
-            <button
-              type="button"
-              className="action-btn outline"
-              onClick={() => openRelieverModal(todaySchedObj)}
-              style={{ gap: 6 }}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flex: '1 1 320px' }}>
+            <div
+              className="stat-card-icon-box"
+              style={{
+                background: hasOnDuty ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                color: hasOnDuty ? '#10b981' : '#f59e0b',
+              }}
             >
-              <RefreshCw size={15} /> Swap / Assign Reliever
-            </button>
+              {hasOnDuty ? <UserCheck size={20} /> : <AlertTriangle size={20} />}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--admin-text-muted, #64748b)' }}>
+                Available Doctors Today ({todayInfo?.date || todayYmd})
+              </div>
+
+              {hasOnDuty ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
+                  {onDutyToday.map((s) => (
+                    <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--admin-text, #0f172a)' }}>{doctorName(s.doctor)}</span>
+                      <span className="badge active">On Duty</span>
+                      <span style={{ fontSize: '0.8rem', color: '#64748b' }}>{shiftLabel(s.shift_type)}</span>
+                      {s.is_reliever && (
+                        <span className="badge warning">Reliever{s.relievedDoctor ? ` (for Dr. ${s.relievedDoctor.last_name})` : ''}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div style={{ fontSize: '0.96rem', fontWeight: 600, color: '#d97706', marginTop: 6 }}>
+                  No doctor has activated duty for today yet.
+                </div>
+              )}
+
+              {scheduledToday.length > 0 && (
+                <div style={{ marginTop: 8, fontSize: '0.8rem', color: '#64748b' }}>
+                  Scheduled today, not yet on duty:{' '}
+                  {scheduledToday.map((s) => doctorName(s.doctor)).join(', ')}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {isDoctor && (
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {myToday?.status === 'active' ? (
+                <button type="button" className="action-btn outline" onClick={() => handleSetStatus(myToday, 'scheduled')} style={{ gap: 6 }}>
+                  <Power size={15} /> End My Duty
+                </button>
+              ) : (
+                <button type="button" className="action-btn primary" onClick={handleActivateToday} style={{ background: '#10b981', gap: 6 }}>
+                  <Power size={15} /> {myToday ? "Activate Today's Duty" : 'Go On Duty Today'}
+                </button>
+              )}
+              {myToday && (
+                <button type="button" className="action-btn outline" onClick={() => openRelieverModal(myToday)} style={{ gap: 6 }}>
+                  <RefreshCw size={15} /> Hand Over to Reliever
+                </button>
+              )}
+            </div>
           )}
-          <button
-            type="button"
-            className="action-btn primary"
-            onClick={() => openAddModal(todayYmd, todayPrimary ? 'week' : 'single')}
-            style={{ background: '#2563eb', gap: 6 }}
-          >
-            <Plus size={16} /> {todayPrimary ? 'Schedule Rotation' : "Set Today's Doctor"}
-          </button>
         </div>
       </div>
 
@@ -271,27 +304,19 @@ export default function DoctorSchedule() {
         <div className="admin-table-controls" style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <CalendarDays size={18} color="#3b82f6" />
-            <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Duty Roster Schedule</h3>
+            <h3 style={{ margin: 0, fontSize: '1.05rem' }}>{isDoctor ? 'Duty Roster (My Schedule & Colleagues)' : 'Doctor Duty Roster'}</h3>
           </div>
 
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <label style={{ fontSize: '0.82rem', color: '#64748b' }}>From:</label>
-            <input
-              type="date"
-              value={rangeStart}
-              onChange={(e) => setRangeStart(e.target.value)}
-              className="table-select"
-            />
+            <input type="date" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} className="table-select" />
             <label style={{ fontSize: '0.82rem', color: '#64748b' }}>To:</label>
-            <input
-              type="date"
-              value={rangeEnd}
-              onChange={(e) => setRangeEnd(e.target.value)}
-              className="table-select"
-            />
-            <button type="button" className="btn-add" onClick={() => openAddModal(todayYmd, 'week')}>
-              <Plus size={16} /> Assign Duty
-            </button>
+            <input type="date" value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} className="table-select" />
+            {isDoctor && (
+              <button type="button" className="btn-add" onClick={() => openAddModal(todayYmd, 'week')}>
+                <Plus size={16} /> Plan My Schedule
+              </button>
+            )}
           </div>
         </div>
 
@@ -300,81 +325,84 @@ export default function DoctorSchedule() {
             <thead>
               <tr>
                 <th>Date</th>
-                <th>Assigned Doctor</th>
+                <th>Doctor</th>
                 <th>Shift Coverage</th>
-                <th>Duty Status</th>
+                <th>Status</th>
                 <th>Notes</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                {isDoctor && <th style={{ textAlign: 'right' }}>Actions</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan="6" style={{ textAlign: 'center', padding: 36 }}>Loading duty schedule...</td></tr>
+                <tr><td colSpan={colSpan} style={{ textAlign: 'center', padding: 36 }}>Loading duty roster...</td></tr>
               ) : schedules.length === 0 ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
-                    No duty doctor schedules found in this date range. Click &quot;Assign Duty&quot; to set up a 1-week or daily roster.
+                  <td colSpan={colSpan} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
+                    {isDoctor
+                      ? 'No duty schedules in this date range. Click "Plan My Schedule" to add your duty days.'
+                      : 'No doctor duty schedules found in this date range.'}
                   </td>
                 </tr>
               ) : (
                 schedules.map((s) => {
                   const isToday = s.schedule_date === todayYmd;
+                  const isMine = s.doctor_id === user?.id;
                   return (
                     <tr key={s.id} style={isToday ? { background: 'rgba(16, 185, 129, 0.06)' } : undefined}>
                       <td>
                         <div style={{ fontWeight: 700, color: 'var(--admin-text, #0f172a)' }}>
                           {new Date(`${s.schedule_date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                         </div>
-                        {isToday && (
-                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#10b981' }}>● TODAY</span>
-                        )}
+                        {isToday && <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#10b981' }}>● TODAY</span>}
                       </td>
                       <td>
                         <div style={{ fontWeight: 600 }}>
-                          {s.doctor?.first_name?.startsWith('Dr.') ? '' : 'Dr. '}
-                          {s.doctor?.first_name} {s.doctor?.last_name}
+                          {doctorName(s.doctor)}
+                          {isMine && isDoctor && <span style={{ marginLeft: 6, fontSize: '0.7rem', color: '#2563eb', fontWeight: 700 }}>(You)</span>}
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
-                          {s.doctor?.department || 'ER / Inpatient Ward'}
-                        </div>
+                        <div style={{ fontSize: '0.76rem', color: '#64748b' }}>{s.doctor?.department || 'ER / Inpatient Ward'}</div>
                       </td>
                       <td>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.84rem' }}>
-                          <Clock size={14} color="#3b82f6" />
-                          {s.shift_type === '24_hour' ? '24-Hour (ER & Ward)' : s.shift_type}
+                          <Clock size={14} color="#3b82f6" /> {shiftLabel(s.shift_type)}
                         </span>
                       </td>
                       <td>
-                        {s.is_reliever ? (
-                          <span className="badge warning">
-                            Reliever {s.relievedDoctor ? `(for Dr. ${s.relievedDoctor.last_name})` : ''}
-                          </span>
-                        ) : (
-                          <span className="badge active">Primary Duty</span>
-                        )}
-                      </td>
-                      <td style={{ fontSize: '0.84rem', color: '#64748b' }}>{s.notes || '—'}</td>
-                      <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: 8 }}>
-                          <button
-                            type="button"
-                            className="action-btn outline"
-                            style={{ fontSize: '0.76rem', padding: '4px 10px' }}
-                            onClick={() => openRelieverModal(s)}
-                            title="Assign Reliever Doctor"
-                          >
-                            <RefreshCw size={13} /> Reliever
-                          </button>
-                          <button
-                            type="button"
-                            className="admin-action-btn delete"
-                            onClick={() => handleDelete(s.id)}
-                            title="Delete Schedule"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <StatusBadge schedule={s} />
+                          {s.is_reliever && (
+                            <span className="badge warning">Reliever{s.relievedDoctor ? ` (for Dr. ${s.relievedDoctor.last_name})` : ''}</span>
+                          )}
                         </div>
                       </td>
+                      <td style={{ fontSize: '0.84rem', color: '#64748b' }}>{s.notes || '—'}</td>
+                      {isDoctor && (
+                        <td style={{ textAlign: 'right' }}>
+                          {isMine ? (
+                            <div style={{ display: 'inline-flex', gap: 8 }}>
+                              {isToday && (
+                                s.status === 'active' ? (
+                                  <button type="button" className="action-btn outline" style={{ fontSize: '0.76rem', padding: '4px 10px' }} onClick={() => handleSetStatus(s, 'scheduled')}>
+                                    <Power size={13} /> End Duty
+                                  </button>
+                                ) : (
+                                  <button type="button" className="action-btn primary" style={{ fontSize: '0.76rem', padding: '4px 10px', background: '#10b981' }} onClick={() => handleSetStatus(s, 'active')}>
+                                    <Power size={13} /> Activate
+                                  </button>
+                                )
+                              )}
+                              <button type="button" className="action-btn outline" style={{ fontSize: '0.76rem', padding: '4px 10px' }} onClick={() => openRelieverModal(s)} title="Hand over to a reliever doctor">
+                                <RefreshCw size={13} /> Reliever
+                              </button>
+                              <button type="button" className="admin-action-btn delete" onClick={() => handleDelete(s.id)} title="Remove my schedule">
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          ) : (
+                            <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>—</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -384,63 +412,44 @@ export default function DoctorSchedule() {
         </div>
       </div>
 
-      {/* ── Assign Duty Modal ── */}
-      {modal === 'add' && (
+      {/* ── Plan My Schedule Modal (doctor only) ── */}
+      {isDoctor && modal === 'add' && (
         <div className="modal-overlay" onClick={() => setModal(null)}>
           <div className="modal pmed-form-modal" style={{ maxWidth: 500 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h3>Schedule Admission Duty Doctor</h3>
-                <p className="modal-subtitle">Set a single day or 1-week (24-hour) GP rotation covering ER &amp; Ward.</p>
+                <h3>Plan My Duty Schedule</h3>
+                <p className="modal-subtitle">Choose the days you are available. Activate your duty on the day you start.</p>
               </div>
-              <button type="button" className="modal-close" onClick={() => setModal(null)}>
-                <X size={20} />
-              </button>
+              <button type="button" className="modal-close" onClick={() => setModal(null)}><X size={20} /></button>
             </div>
             <form className="modal-form" onSubmit={handleSaveSchedule}>
               <div className="modal-body">
                 {error && <div className="modal-alert-error">{error}</div>}
 
                 <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-                  <button
-                    type="button"
-                    onClick={() => setForm({ ...form, mode: 'week' })}
-                    style={{
-                      flex: 1,
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      border: `1px solid ${form.mode === 'week' ? '#3b82f6' : 'var(--admin-card-border, #cbd5e1)'}`,
-                      background: form.mode === 'week' ? 'rgba(59, 130, 246, 0.12)' : 'transparent',
-                      color: form.mode === 'week' ? '#3b82f6' : 'var(--admin-text-muted, #64748b)',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    1-Week / Date Range
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setForm({ ...form, mode: 'single' })}
-                    style={{
-                      flex: 1,
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      border: `1px solid ${form.mode === 'single' ? '#3b82f6' : 'var(--admin-card-border, #cbd5e1)'}`,
-                      background: form.mode === 'single' ? 'rgba(59, 130, 246, 0.12)' : 'transparent',
-                      color: form.mode === 'single' ? '#3b82f6' : 'var(--admin-text-muted, #64748b)',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Single Day
-                  </button>
+                  {[{ id: 'week', label: '1-Week / Date Range' }, { id: 'single', label: 'Single Day' }].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setForm({ ...form, mode: m.id })}
+                      style={{
+                        flex: 1, padding: '8px 12px', borderRadius: 8, cursor: 'pointer', fontWeight: 600,
+                        border: `1px solid ${form.mode === m.id ? '#3b82f6' : 'var(--admin-card-border, #cbd5e1)'}`,
+                        background: form.mode === m.id ? 'rgba(59, 130, 246, 0.12)' : 'transparent',
+                        color: form.mode === m.id ? '#3b82f6' : 'var(--admin-text-muted, #64748b)',
+                      }}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
                 </div>
 
                 {form.mode === 'week' ? (
                   <div className="modal-form-row">
                     <div className="modal-form-group">
                       <label>Start Date *</label>
-                      <input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} required />
+                      <input type="date" value={form.start_date} min={todayYmd} onChange={(e) => setForm({ ...form, start_date: e.target.value })} required />
                     </div>
                     <div className="modal-form-group">
                       <label>End Date *</label>
@@ -450,22 +459,9 @@ export default function DoctorSchedule() {
                 ) : (
                   <div className="modal-form-group">
                     <label>Duty Date *</label>
-                    <input type="date" value={form.schedule_date} onChange={(e) => setForm({ ...form, schedule_date: e.target.value })} required />
+                    <input type="date" value={form.schedule_date} min={todayYmd} onChange={(e) => setForm({ ...form, schedule_date: e.target.value })} required />
                   </div>
                 )}
-
-                <div className="modal-form-group">
-                  <label>Duty Admission Doctor *</label>
-                  <select value={form.doctor_id} onChange={(e) => setForm({ ...form, doctor_id: e.target.value })} required>
-                    <option value="">Select doctor</option>
-                    {doctors.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.first_name?.startsWith('Dr.') ? '' : 'Dr. '}
-                        {d.first_name} {d.last_name} ({d.department || 'Inpatient / ER'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
 
                 <div className="modal-form-group">
                   <label>Shift Coverage</label>
@@ -478,39 +474,28 @@ export default function DoctorSchedule() {
 
                 <div className="modal-form-group">
                   <label>Notes (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Week 1 GP Duty Rotation"
-                    value={form.notes}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  />
+                  <input type="text" placeholder="e.g. Week 1 GP Duty Rotation" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
                 </div>
               </div>
               <div className="modal-footer">
                 <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>Cancel</button>
-                <button type="submit" className="admin-btn-primary" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Save Schedule'}
-                </button>
+                <button type="submit" className="admin-btn-primary" disabled={submitting}>{submitting ? 'Saving...' : 'Save Schedule'}</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* ── Assign Reliever Modal ── */}
-      {modal === 'reliever' && selectedSchedule && (
+      {/* ── Hand Over to Reliever Modal (doctor only) ── */}
+      {isDoctor && modal === 'reliever' && selectedSchedule && (
         <div className="modal-overlay" onClick={() => setModal(null)}>
           <div className="modal pmed-form-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h3>Assign Reliever Doctor</h3>
-                <p className="modal-subtitle">
-                  Replacing Dr. {selectedSchedule.doctor?.first_name} {selectedSchedule.doctor?.last_name} on {selectedSchedule.schedule_date}
-                </p>
+                <h3>Hand Over Duty to Reliever</h3>
+                <p className="modal-subtitle">Your duty on {selectedSchedule.schedule_date} will be covered by the selected doctor.</p>
               </div>
-              <button type="button" className="modal-close" onClick={() => setModal(null)}>
-                <X size={20} />
-              </button>
+              <button type="button" className="modal-close" onClick={() => setModal(null)}><X size={20} /></button>
             </div>
             <form className="modal-form" onSubmit={handleAssignReliever}>
               <div className="modal-body">
@@ -523,29 +508,19 @@ export default function DoctorSchedule() {
                     required
                   >
                     <option value="">Select reliever doctor</option>
-                    {doctors.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.first_name?.startsWith('Dr.') ? '' : 'Dr. '}
-                        {d.first_name} {d.last_name}
-                      </option>
+                    {doctors.filter((d) => String(d.id) !== String(user?.id)).map((d) => (
+                      <option key={d.id} value={d.id}>{doctorName(d)}</option>
                     ))}
                   </select>
                 </div>
                 <div className="modal-form-group">
                   <label>Reason / Endorsement Note</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Covering duty for Dr. Gonzales"
-                    value={relieverForm.notes}
-                    onChange={(e) => setRelieverForm({ ...relieverForm, notes: e.target.value })}
-                  />
+                  <input type="text" placeholder="e.g. Covering duty while I am on leave" value={relieverForm.notes} onChange={(e) => setRelieverForm({ ...relieverForm, notes: e.target.value })} />
                 </div>
               </div>
               <div className="modal-footer">
                 <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>Cancel</button>
-                <button type="submit" className="admin-btn-primary" disabled={submitting}>
-                  {submitting ? 'Updating...' : 'Confirm Reliever'}
-                </button>
+                <button type="submit" className="admin-btn-primary" disabled={submitting}>{submitting ? 'Updating...' : 'Confirm Hand Over'}</button>
               </div>
             </form>
           </div>

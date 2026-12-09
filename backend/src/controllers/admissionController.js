@@ -2,6 +2,7 @@ const { Admission, Patient, Room, Bed, User, QrCode, AuditLog, Prescription, Con
 const { Op, validationResult } = (() => ({ Op: require('sequelize').Op, validationResult: require('express-validator').validationResult }))();
 const { notifyInfoDesk } = require('../utils/notificationHelper');
 const { syncRoomOccupancy } = require('../utils/roomSync');
+const { resolveTodayDoctor } = require('./doctorScheduleController');
 const { getIo } = require('../socket');
 const { invalidateRiskCache } = require('../ml/riskScorer');
 
@@ -11,13 +12,22 @@ exports.create = async (req, res, next) => {
     if (!errors.isEmpty()) return res.status(400).json({ success: false, errors: errors.array() });
 
     const { 
-      patient_id, room_id, bed_id, attending_doctor_id, assigned_nurse_id, notes, consultation_id, 
+      patient_id, room_id, bed_id, assigned_nurse_id, notes, consultation_id, 
       treatment_plan, progress_notes, nurse_notes, final_diagnosis, condition_at_discharge, 
       discharge_summary, discharge_assessment, follow_up_date, follow_up_instructions,
       occupation, place_of_birth, religion, nationality, next_of_kin, relationship, emergency_contact_address,
       category_of_patient, admission_entry_type, watcher_count, oxygen_required, consent_signed, philhealth_nbb,
       refusal_reason, status: requestedStatus
     } = req.body;
+
+    let attending_doctor_id = req.body.attending_doctor_id;
+    if (!attending_doctor_id) {
+      const todayDoc = await resolveTodayDoctor();
+      if (!todayDoc) {
+        return res.status(400).json({ success: false, message: 'No attending physician is scheduled or on duty for today.' });
+      }
+      attending_doctor_id = todayDoc.id;
+    }
 
     const admissionStatus = ['observation', 'admitted', 'refused'].includes(requestedStatus) ? requestedStatus : 'admitted';
 
@@ -94,22 +104,39 @@ exports.create = async (req, res, next) => {
         }
       }
 
-      // Link any prescriptions created during this consultation to the new admission
+      // Link any prescriptions, QR codes, and schedules created during this consultation to the new admission
+      const consultationRxs = await Prescription.findAll({
+        where: { consultation_id },
+        attributes: ['id'],
+      });
       await Prescription.update(
         { admission_id: admission.id },
         { where: { consultation_id } }
       );
+      await QrCode.update(
+        { admission_id: admission.id },
+        { where: { consultation_id } }
+      );
+      if (consultationRxs.length > 0) {
+        const rxIds = consultationRxs.map((r) => r.id);
+        await MedicationSchedule.update(
+          { admission_id: admission.id },
+          { where: { prescription_id: { [Op.in]: rxIds }, admission_id: null } }
+        );
+      }
 
-      // Create the initial Inpatient Ward consultation for the assigned attending doctor
+      // Option 2 Flow: Create the initial Inpatient Ward consultation after admission approval
+      // so the next consultation opened by the doctor starts with History & Physical Exam + ROS + Orders.
       await Consultation.create({
         patient_id,
         doctor_id: attending_doctor_id,
         admission_id: admission.id,
         referring_doctor_id: consultation ? consultation.doctor_id : null,
-        consultation_type: 'inpatient_followup',
+        consultation_type: 'inpatient_initial',
+        chief_complaint: consultation?.chief_complaint || null,
+        vital_signs: consultation?.vital_signs || null,
         admitting_diagnosis: consultation?.diagnosis || null,
-        status: 'waiting',
-        notes: 'Patient admitted. Awaiting initial inpatient ward consultation.'
+        notes: consultation?.doctor_notes || 'Patient admitted. Complete History & Physical Examination, Review of System, and Admission Orders.'
       });
     } else {
       // Direct Admission (no prior consultation)
@@ -154,13 +181,61 @@ exports.create = async (req, res, next) => {
       ...(category_of_patient && { category_of_patient }),
     }, { where: { id: patient_id } });
 
-    // Auto-generate in-hospital QR code for admitted patients
+    const patRecord = await Patient.findByPk(patient_id, { attributes: ['id', 'first_name', 'last_name', 'user_id'] });
+    const hospitalRxCount = await Prescription.count({
+      where: { admission_id: admission.id, type: 'in_hospital' },
+    });
+    const hasHospitalRx = hospitalRxCount > 0;
+
+    // Auto-generate or bind single in-hospital QR code for admitted patients (avoid duplicates)
     if (admissionStatus === 'admitted') {
-      await QrCode.create({ patient_id, admission_id: admission.id, type: 'in_hospital' });
+      const existingHospitalQr = await QrCode.findOne({
+        where: {
+          patient_id,
+          type: 'in_hospital',
+          status: { [Op.ne]: 'inactive' },
+          [Op.or]: [
+            { admission_id: admission.id },
+            { admission_id: null },
+          ],
+        },
+        order: [['created_at', 'DESC']],
+      });
+
+      const boundAttrs = hasHospitalRx
+        ? {
+            status: 'bound',
+            bound_at: new Date(),
+            ...(patRecord?.user_id ? { bound_user_id: patRecord.user_id } : {}),
+          }
+        : {};
+
+      if (existingHospitalQr) {
+        await existingHospitalQr.update({
+          admission_id: admission.id,
+          ...(!existingHospitalQr.prescription_id && unlinkedHospitalRx[0]?.id
+            ? { prescription_id: unlinkedHospitalRx[0].id }
+            : {}),
+          ...boundAttrs,
+        });
+      } else {
+        await QrCode.create({
+          patient_id,
+          admission_id: admission.id,
+          prescription_id: unlinkedHospitalRx[0]?.id || null,
+          type: 'in_hospital',
+          ...(hasHospitalRx
+            ? {
+                status: 'bound',
+                bound_at: new Date(),
+                bound_user_id: patRecord?.user_id || null,
+              }
+            : { status: 'active' }),
+        });
+      }
     }
 
     if (oxygen_required && resolvedRoom) {
-      const patRecord = await Patient.findByPk(patient_id, { attributes: ['first_name', 'last_name'] });
       await notifyInfoDesk({
         type: 'alert',
         title: 'Oxygen Preparation Required',
@@ -219,10 +294,12 @@ exports.getAll = async (req, res, next) => {
     if (req.query.attending_doctor_id) where.attending_doctor_id = req.query.attending_doctor_id;
     if (req.query.assigned_nurse_id) where.assigned_nurse_id = req.query.assigned_nurse_id;
     if (req.query.patient_id) where.patient_id = req.query.patient_id;
-    if (req.user && req.user.role === 'nurse' && req.query.all_ward !== 'true') {
-      where.assigned_nurse_id = req.user.id;
+    if (req.user && req.user.role === 'nurse' && req.query.all_ward !== 'true' && !req.query.assigned_nurse_id) {
+      where.assigned_nurse_id = { [Op.or]: [req.user.id, null] };
     }
-    if (req.user && req.user.role === 'doctor') where.attending_doctor_id = req.user.id;
+    if (req.user && req.user.role === 'doctor' && !req.query.patient_id) {
+      where.attending_doctor_id = req.user.id;
+    }
 
     const admissions = await Admission.findAll({
       where,
@@ -231,7 +308,7 @@ exports.getAll = async (req, res, next) => {
         { model: Room, as: 'room' },
         { model: Bed, as: 'bed' },
         { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name'] },
-        { model: User, as: 'assignedNurse', attributes: ['id', 'first_name', 'last_name'] },
+        { model: User, as: 'assignedNurse', attributes: ['id', 'first_name', 'last_name', 'staff_position'] },
         { model: User, as: 'admittedBy', attributes: ['id', 'first_name', 'last_name'] },
         { model: User, as: 'dischargeRequestedBy', attributes: ['id', 'first_name', 'last_name'] },
       ],
@@ -249,7 +326,7 @@ exports.getById = async (req, res, next) => {
         { model: Room, as: 'room' },
         { model: Bed, as: 'bed' },
         { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name'] },
-        { model: User, as: 'assignedNurse', attributes: ['id', 'first_name', 'last_name'] },
+        { model: User, as: 'assignedNurse', attributes: ['id', 'first_name', 'last_name', 'staff_position'] },
         { model: User, as: 'admittedBy', attributes: ['id', 'first_name', 'last_name'] },
         { model: User, as: 'dischargeRequestedBy', attributes: ['id', 'first_name', 'last_name'] },
         {
@@ -309,6 +386,83 @@ exports.requestDischarge = async (req, res, next) => {
     });
 
     res.json({ success: true, message: 'Discharge request sent to information desk.', data: admission });
+  } catch (error) { next(error); }
+};
+
+exports.getNursingStaff = async (req, res, next) => {
+  try {
+    const nurses = await User.findAll({
+      where: { role: 'nurse', is_active: true },
+      attributes: ['id', 'first_name', 'last_name', 'email', 'staff_position'],
+      order: [['first_name', 'ASC'], ['last_name', 'ASC']],
+    });
+    res.json({ success: true, data: nurses });
+  } catch (error) { next(error); }
+};
+
+exports.assignNurse = async (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Validation failed.', errors: errors.array() });
+  }
+
+  try {
+    const admission = await Admission.findByPk(req.params.id, {
+      include: [{ model: Patient, as: 'patient', attributes: ['id', 'first_name', 'last_name'] }],
+    });
+    if (!admission) return res.status(404).json({ success: false, message: 'Admission not found.' });
+    if (!['admitted', 'pending_transfer', 'observation'].includes(admission.status)) {
+      return res.status(400).json({ success: false, message: 'Cannot assign nurse to a completed or refused admission.' });
+    }
+
+    const rawNurseId = req.body.assigned_nurse_id;
+    let nurse = null;
+    if (rawNurseId) {
+      nurse = await User.findOne({ where: { id: rawNurseId, role: 'nurse', is_active: true } });
+      if (!nurse) return res.status(404).json({ success: false, message: 'Active nurse account not found.' });
+    }
+
+    await admission.update({ assigned_nurse_id: nurse ? nurse.id : null });
+
+    await AuditLog.create({
+      user_id: req.user.id,
+      action: 'nurse_assigned',
+      entity_type: 'admission',
+      entity_id: admission.id,
+      details: {
+        patient_id: admission.patient_id,
+        assigned_nurse_id: nurse ? nurse.id : null,
+        assigned_nurse_name: nurse ? `${nurse.first_name} ${nurse.last_name}` : null,
+      },
+      ip_address: req.ip,
+    });
+
+    try {
+      const io = getIo();
+      if (io) {
+        io.emit('admission:updated', {
+          admission_id: admission.id,
+          assigned_nurse_id: nurse ? nurse.id : null,
+          timestamp: new Date(),
+        });
+      }
+    } catch (_) {}
+
+    const full = await Admission.findByPk(admission.id, {
+      include: [
+        { model: Patient, as: 'patient' },
+        { model: Room, as: 'room' },
+        { model: Bed, as: 'bed' },
+        { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name'] },
+        { model: User, as: 'assignedNurse', attributes: ['id', 'first_name', 'last_name', 'staff_position'] },
+      ],
+    });
+
+    res.json({
+      success: true,
+      message: nurse ? `Assigned ${nurse.first_name} ${nurse.last_name} to patient.` : 'Nurse assignment cleared.',
+      data: full,
+    });
   } catch (error) { next(error); }
 };
 

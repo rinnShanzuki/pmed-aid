@@ -33,7 +33,7 @@ export default function DoctorDashboard() {
     try {
       const [dashRes, consultRes, patientsRes, rxRes, adhRes] = await Promise.allSettled([
         api.get('/doctor/dashboard-stats'),
-        api.get('/consultations'),
+        api.get('/consultations', { params: { due_only: 'true' } }),
         api.get('/patients'),
         api.get('/prescriptions'),
         api.get('/analytics/adherence')

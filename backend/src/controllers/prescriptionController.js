@@ -1,4 +1,5 @@
-const { Prescription, PrescriptionItem, MedicationSchedule, Patient, User, AuditLog, QrCode, Admission } = require('../models');
+const { Op } = require('sequelize');
+const { Prescription, PrescriptionItem, MedicationSchedule, Patient, User, AuditLog, QrCode, Admission, Room, Bed } = require('../models');
 const { generateSchedulesForItems } = require('../utils/scheduleGenerator');
 const { generateQRDataURL } = require('../utils/qrGenerator');
 const { validationResult } = require('express-validator');
@@ -95,7 +96,7 @@ exports.create = async (req, res, next) => {
       }
     }
 
-    const patient = await Patient.findByPk(patient_id, { attributes: ['first_name', 'last_name'] });
+    const patient = await Patient.findByPk(patient_id, { attributes: ['first_name', 'last_name', 'user_id'] });
     await notifyInfoDesk({
       type: 'alert',
       title: type === 'discharge' ? 'Take-home prescription ready' : 'Prescription ready for QR processing',
@@ -118,13 +119,60 @@ exports.create = async (req, res, next) => {
       include: [{ model: PrescriptionItem, as: 'items' }],
     });
 
-    const qrCode = await QrCode.create({
-      patient_id,
-      admission_id: admission_id || null,
-      consultation_id: consultation_id || null,
-      prescription_id: prescription.id,
-      type: type || 'in_hospital',
-    });
+    const rxType = type || 'in_hospital';
+    let effectiveAdmissionId = admission_id || null;
+    if (!effectiveAdmissionId && rxType === 'in_hospital') {
+      const activeAdm = await Admission.findOne({
+        where: { patient_id, status: { [Op.in]: ['admitted', 'pending_transfer'] } },
+        attributes: ['id'],
+        order: [['admission_date', 'DESC']],
+      });
+      if (activeAdm) {
+        effectiveAdmissionId = activeAdm.id;
+        await prescription.update({ admission_id: effectiveAdmissionId });
+      }
+    }
+
+    let qrCode = null;
+    if (rxType === 'in_hospital' && effectiveAdmissionId) {
+      const existingHospitalQr = await QrCode.findOne({
+        where: {
+          patient_id,
+          type: 'in_hospital',
+          status: { [Op.ne]: 'inactive' },
+          admission_id: effectiveAdmissionId,
+        },
+        order: [['created_at', 'DESC']],
+      });
+
+      if (existingHospitalQr) {
+        await existingHospitalQr.update({
+          prescription_id: existingHospitalQr.prescription_id || prescription.id,
+          status: 'bound',
+          bound_at: existingHospitalQr.bound_at || new Date(),
+          bound_user_id: existingHospitalQr.bound_user_id || patient?.user_id || null,
+        });
+        qrCode = existingHospitalQr;
+      }
+    }
+
+    if (!qrCode) {
+      const isAdmittedHospitalRx = rxType === 'in_hospital' && Boolean(effectiveAdmissionId);
+      qrCode = await QrCode.create({
+        patient_id,
+        admission_id: effectiveAdmissionId,
+        consultation_id: consultation_id || null,
+        prescription_id: prescription.id,
+        type: rxType,
+        ...(isAdmittedHospitalRx
+          ? {
+              status: 'bound',
+              bound_at: new Date(),
+              bound_user_id: patient?.user_id || null,
+            }
+          : {}),
+      });
+    }
 
     const qrImage = await generateQRDataURL(qrCode.code);
 
@@ -169,7 +217,15 @@ exports.getAll = async (req, res, next) => {
         { model: PrescriptionItem, as: 'items' },
         { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name'] },
         { model: Patient, as: 'patient', attributes: ['id', 'first_name', 'last_name'] },
-        { model: Admission, as: 'admission', attributes: ['id', 'status'] },
+        {
+          model: Admission,
+          as: 'admission',
+          attributes: ['id', 'status', 'room_id', 'bed_id'],
+          include: [
+            { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+            { model: Bed, as: 'bed', attributes: ['id', 'bed_number'] },
+          ],
+        },
       ],
       order: [['created_at', 'DESC']],
     });
@@ -184,7 +240,14 @@ exports.getById = async (req, res, next) => {
         { model: PrescriptionItem, as: 'items' },
         { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name'] },
         { model: Patient, as: 'patient' },
-        { model: Admission, as: 'admission' },
+        {
+          model: Admission,
+          as: 'admission',
+          include: [
+            { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+            { model: Bed, as: 'bed', attributes: ['id', 'bed_number'] },
+          ],
+        },
       ],
     });
     if (!prescription) return res.status(404).json({ success: false, message: 'Prescription not found.' });

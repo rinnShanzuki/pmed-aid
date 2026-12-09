@@ -21,6 +21,7 @@ const qrController = require('../controllers/qrController');
 const assistantController = require('../controllers/assistantController');
 const transferController = require('../controllers/transferController');
 const doctorScheduleController = require('../controllers/doctorScheduleController');
+const nurseScheduleController = require('../controllers/nurseScheduleController');
 const nursingActivityController = require('../controllers/nursingActivityController');
 
 // Routes
@@ -29,6 +30,7 @@ const consultationsRoutes = require('./consultations');
 // Middleware & Validators
 const auth = require('../middlewares/auth');
 const roleGuard = require('../middlewares/roleGuard');
+const { requireChargeNurseForNurses } = require('../middlewares/chargeNurseGuard');
 const {
   registerValidator, staffUserCreateValidator, staffUserUpdateValidator,
   publicRegisterValidator, loginValidator, googleAuthValidator, qrBindValidator,
@@ -36,7 +38,9 @@ const {
   medicationValidator, medicationUpdateValidator, restockValidator, dispenseValidator,
   settingsValidator, admissionValidator,
   roomTransferValidator, externalTransferValidator,
-  doctorScheduleValidator, doctorRelieverValidator, nursingActivityValidator,
+  doctorScheduleValidator, doctorScheduleStatusValidator, doctorRelieverValidator, nursingActivityValidator,
+  nurseScheduleValidator, nurseScheduleActivateValidator, nurseScheduleStatusValidator,
+  nurseAssignmentValidator, shiftSignOffValidator,
   prescriptionValidator, prescriptionItemsValidator, prescriptionItemValidator,
   qrGenerateValidator, qrScanValidator, assistantChatValidator,
   idParam, patientIdParam,
@@ -83,9 +87,9 @@ router.get('/admin/audit-logs', auth, roleGuard(['admin']), adminController.getA
 // ============================================================
 router.get('/medications', auth, medicationController.getAll);
 router.get('/medications/:id', auth, idParam, medicationController.getById);
-router.post('/medications', auth, roleGuard(['admin', 'info_desk', 'doctor', 'pharmacy']), medicationValidator, medicationController.create);
-router.put('/medications/:id', auth, roleGuard(['admin', 'info_desk', 'doctor', 'pharmacy']), idParam, medicationUpdateValidator, medicationController.update);
-router.delete('/medications/:id', auth, roleGuard(['admin']), idParam, medicationController.delete);
+router.post('/medications', auth, roleGuard(['pharmacy']), medicationValidator, medicationController.create);
+router.put('/medications/:id', auth, roleGuard(['pharmacy']), idParam, medicationUpdateValidator, medicationController.update);
+router.delete('/medications/:id', auth, roleGuard(['pharmacy']), idParam, medicationController.delete);
 
 // ============================================================
 // BILLING  —  /api/billing & /api/bills  (admin & info_desk)
@@ -136,34 +140,51 @@ router.delete('/rooms/beds/:bedId', auth, roleGuard(['admin']), roomController.d
 // ============================================================
 // ADMISSIONS & TRANSFERS  —  /api/admissions & /api/external-transfers
 // ============================================================
+router.get('/admissions/nursing-staff', auth, roleGuard(['nurse', 'doctor', 'info_desk', 'admin']), admissionController.getNursingStaff);
 router.post('/admissions', auth, roleGuard(['info_desk', 'admin', 'doctor', 'nurse']), admissionValidator, admissionController.create);
 router.get('/admissions', auth, roleGuard(['info_desk', 'doctor', 'nurse', 'admin']), admissionController.getAll);
 router.get('/admissions/:id', auth, roleGuard(['info_desk', 'doctor', 'nurse', 'admin']), idParam, admissionController.getById);
 router.put('/admissions/:id', auth, roleGuard(['info_desk', 'doctor', 'admin']), idParam, admissionController.update);
+router.put('/admissions/:id/assign-nurse', auth, roleGuard(['nurse', 'info_desk', 'admin']), requireChargeNurseForNurses('assign ward nurses to patients'), idParam, nurseAssignmentValidator, admissionController.assignNurse);
 router.post('/admissions/:id/request-discharge', auth, roleGuard(['doctor', 'admin']), idParam, admissionController.requestDischarge);
 router.post('/admissions/:id/handover', auth, roleGuard(['doctor', 'admin']), idParam, admissionController.handoverPrescription);
 router.post('/admissions/:id/discharge', auth, roleGuard(['info_desk', 'doctor', 'admin']), idParam, admissionController.discharge);
 
-// Internal Room/Bed Transfers
-router.post('/admissions/:id/transfer-room', auth, roleGuard(['nurse', 'doctor', 'info_desk', 'admin']), idParam, roomTransferValidator, transferController.transferRoom);
+// Internal Room/Bed Transfers (Charge Nurse / Doctor / Info Desk / Admin)
+router.post('/admissions/:id/transfer-room', auth, roleGuard(['nurse', 'doctor', 'info_desk', 'admin']), requireChargeNurseForNurses('authorize internal room or bed transfers'), idParam, roomTransferValidator, transferController.transferRoom);
 router.get('/admissions/:id/room-transfers', auth, roleGuard(['nurse', 'doctor', 'info_desk', 'admin']), idParam, transferController.getRoomTransfers);
 router.get('/transfers/rooms', auth, roleGuard(['nurse', 'doctor', 'info_desk', 'admin']), transferController.getRoomTransfers);
 
-// External Transfers / Referrals (e.g. Calapan)
-router.post('/admissions/:id/external-transfer', auth, roleGuard(['doctor', 'nurse', 'info_desk', 'admin']), idParam, externalTransferValidator, transferController.requestExternalTransfer);
+// External Transfers / Referrals (Charge Nurse / Doctor / Info Desk / Admin)
+router.post('/admissions/:id/external-transfer', auth, roleGuard(['doctor', 'nurse', 'info_desk', 'admin']), requireChargeNurseForNurses('initiate external hospital transfers'), idParam, externalTransferValidator, transferController.requestExternalTransfer);
 router.get('/admissions/:id/external-transfers', auth, roleGuard(['doctor', 'nurse', 'info_desk', 'admin']), idParam, transferController.getExternalTransfers);
 router.get('/external-transfers', auth, roleGuard(['doctor', 'nurse', 'info_desk', 'admin']), transferController.getExternalTransfers);
-router.post('/external-transfers/:transferId/confirm', auth, roleGuard(['doctor', 'nurse', 'info_desk', 'admin']), transferController.confirmExternalTransfer);
-router.post('/external-transfers/:transferId/cancel', auth, roleGuard(['doctor', 'nurse', 'info_desk', 'admin']), transferController.cancelExternalTransfer);
+router.post('/external-transfers/:transferId/confirm', auth, roleGuard(['doctor', 'nurse', 'info_desk', 'admin']), requireChargeNurseForNurses('confirm external hospital transfers'), transferController.confirmExternalTransfer);
+router.post('/external-transfers/:transferId/cancel', auth, roleGuard(['doctor', 'nurse', 'info_desk', 'admin']), requireChargeNurseForNurses('cancel external hospital transfers'), transferController.cancelExternalTransfer);
 
 // ============================================================
 // DAILY DOCTOR SCHEDULES  —  /api/doctor-schedules
 // ============================================================
 router.get('/doctor-schedules', auth, roleGuard(['admin', 'info_desk', 'doctor', 'nurse']), doctorScheduleController.getAll);
 router.get('/doctor-schedules/today', auth, roleGuard(['admin', 'info_desk', 'doctor', 'nurse']), doctorScheduleController.getToday);
-router.post('/doctor-schedules', auth, roleGuard(['admin', 'info_desk', 'doctor']), doctorScheduleValidator, doctorScheduleController.upsert);
-router.put('/doctor-schedules/:id/reliever', auth, roleGuard(['admin', 'info_desk', 'doctor']), idParam, doctorRelieverValidator, doctorScheduleController.assignReliever);
-router.delete('/doctor-schedules/:id', auth, roleGuard(['admin', 'info_desk', 'doctor']), idParam, doctorScheduleController.remove);
+router.get('/doctor-schedules/doctors', auth, roleGuard(['admin', 'info_desk', 'doctor', 'nurse']), doctorScheduleController.getDoctors);
+// Duty schedule is set and activated by each doctor in the Doctor portal. Admin / Info Desk are view-only.
+router.post('/doctor-schedules', auth, roleGuard(['doctor']), doctorScheduleValidator, doctorScheduleController.upsert);
+router.post('/doctor-schedules/activate-today', auth, roleGuard(['doctor']), doctorScheduleController.activateToday);
+router.put('/doctor-schedules/:id/status', auth, roleGuard(['doctor']), idParam, doctorScheduleStatusValidator, doctorScheduleController.updateStatus);
+router.put('/doctor-schedules/:id/reliever', auth, roleGuard(['doctor']), idParam, doctorRelieverValidator, doctorScheduleController.assignReliever);
+router.delete('/doctor-schedules/:id', auth, roleGuard(['doctor']), idParam, doctorScheduleController.remove);
+
+// ============================================================
+// DAILY NURSE SCHEDULES & SHIFT DUTY ACTIVATION  —  /api/nurse-schedules
+// ============================================================
+router.get('/nurse-schedules', auth, roleGuard(['admin', 'info_desk', 'doctor', 'nurse']), nurseScheduleController.getAll);
+router.get('/nurse-schedules/today', auth, roleGuard(['admin', 'info_desk', 'doctor', 'nurse']), nurseScheduleController.getToday);
+// Nurses set and activate their own shift + role (Medication Nurse | Nurse Attendant | Charge Nurse).
+router.post('/nurse-schedules', auth, roleGuard(['nurse']), nurseScheduleValidator, nurseScheduleController.upsert);
+router.post('/nurse-schedules/activate-today', auth, roleGuard(['nurse']), nurseScheduleActivateValidator, nurseScheduleController.activateToday);
+router.put('/nurse-schedules/:id/status', auth, roleGuard(['nurse']), idParam, nurseScheduleStatusValidator, nurseScheduleController.updateStatus);
+router.delete('/nurse-schedules/:id', auth, roleGuard(['nurse']), idParam, nurseScheduleController.remove);
 
 // ============================================================
 // NURSING ACTIVITIES & SHIFT ENDORSEMENT  —  /api/nursing-activities
@@ -171,6 +192,7 @@ router.delete('/doctor-schedules/:id', auth, roleGuard(['admin', 'info_desk', 'd
 router.get('/nursing-activities', auth, roleGuard(['nurse', 'doctor', 'info_desk', 'admin']), nursingActivityController.getAll);
 router.post('/nursing-activities', auth, roleGuard(['nurse', 'doctor', 'admin']), nursingActivityValidator, nursingActivityController.create);
 router.get('/nursing-activities/shift-endorsement', auth, roleGuard(['nurse', 'doctor', 'info_desk', 'admin']), nursingActivityController.getShiftEndorsement);
+router.post('/nursing-activities/shift-endorsement/sign-off', auth, roleGuard(['nurse', 'doctor', 'admin']), requireChargeNurseForNurses('sign off the ward shift endorsement'), shiftSignOffValidator, nursingActivityController.signOffShiftEndorsement);
 
 // ============================================================
 // PRESCRIPTIONS  —  /api/prescriptions
@@ -236,8 +258,8 @@ const pharmacyController = require('../controllers/pharmacyController');
 // ============================================================
 router.get('/pharmacy/inventory', auth, roleGuard(['pharmacy', 'admin']), pharmacyController.getInventory);
 router.get('/pharmacy/pending-pickups', auth, roleGuard(['pharmacy', 'admin']), pharmacyController.getPendingPickups);
-router.post('/pharmacy/dispense', auth, roleGuard(['pharmacy', 'admin']), dispenseValidator, pharmacyController.dispenseMedication);
-router.post('/pharmacy/restock/:id', auth, roleGuard(['pharmacy', 'admin']), idParam, restockValidator, pharmacyController.restockMedication);
+router.post('/pharmacy/dispense', auth, roleGuard(['pharmacy']), dispenseValidator, pharmacyController.dispenseMedication);
+router.post('/pharmacy/restock/:id', auth, roleGuard(['pharmacy']), idParam, restockValidator, pharmacyController.restockMedication);
 
 // ============================================================
 // PATIENT AI ASSISTANT  —  /api/patient/assistant

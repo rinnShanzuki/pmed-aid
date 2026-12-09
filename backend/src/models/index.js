@@ -14,6 +14,7 @@ const Admission = require('./Admission');
 const RoomTransfer = require('./RoomTransfer');
 const ExternalTransfer = require('./ExternalTransfer');
 const DoctorSchedule = require('./DoctorSchedule');
+const NurseSchedule = require('./NurseSchedule');
 const NursingActivity = require('./NursingActivity');
 const Consultation = require('./Consultation');
 const Prescription = require('./Prescription');
@@ -76,6 +77,11 @@ User.hasMany(DoctorSchedule, { foreignKey: 'doctor_id', as: 'doctorSchedules', o
 DoctorSchedule.belongsTo(User, { foreignKey: 'doctor_id', as: 'doctor' });
 DoctorSchedule.belongsTo(User, { foreignKey: 'relieved_doctor_id', as: 'relievedDoctor' });
 DoctorSchedule.belongsTo(User, { foreignKey: 'created_by', as: 'createdBy' });
+
+// NurseSchedule associations
+User.hasMany(NurseSchedule, { foreignKey: 'nurse_id', as: 'nurseSchedules', onDelete: 'CASCADE' });
+NurseSchedule.belongsTo(User, { foreignKey: 'nurse_id', as: 'nurse' });
+NurseSchedule.belongsTo(User, { foreignKey: 'created_by', as: 'createdBy' });
 
 // NursingActivity associations
 Admission.hasMany(NursingActivity, { foreignKey: 'admission_id', as: 'nursingActivities', onDelete: 'CASCADE' });
@@ -231,6 +237,7 @@ module.exports = {
   RoomTransfer,
   ExternalTransfer,
   DoctorSchedule,
+  NurseSchedule,
   NursingActivity,
   Consultation,
   Prescription,

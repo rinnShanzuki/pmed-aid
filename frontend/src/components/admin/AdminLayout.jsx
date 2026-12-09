@@ -19,6 +19,7 @@ const navItems = [
   { to: '/admin/patients', icon: Users, label: 'Patient Records' },
   { to: '/admin/rooms', icon: Bed, label: 'Rooms & Beds' },
   { to: '/admin/doctor-schedule', icon: CalendarDays, label: 'Doctor Duty Roster' },
+  { to: '/admin/nurse-schedule', icon: CalendarDays, label: 'Nurse Duty Roster' },
   { to: '/admin/admissions', icon: ClipboardList, label: 'Admissions & Clinical Ledger' },
   { to: '/admin/inventory', icon: Pill, label: 'Pharmacy Inventory' },
 
@@ -63,6 +64,8 @@ export default function AdminLayout() {
   }, [isSidebarOpen]);
 
   const getPageTitle = () => {
+    if (location.pathname.match(/^\/admin\/patients\/\d+\/consultations\/\d+/)) return 'Consultation Clinical Charting';
+    if (location.pathname.match(/^\/admin\/patients\/\d+/)) return 'Detailed Patient Record';
     const current = navItems.find(item => {
       if (!item.to) return false;
       return item.end ? location.pathname === item.to : location.pathname.startsWith(item.to);

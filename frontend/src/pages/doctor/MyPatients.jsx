@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
-import { Search, Eye, User } from 'lucide-react';
+import { Search, Eye } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
 
 export default function MyPatients() {
@@ -35,9 +35,9 @@ export default function MyPatients() {
         <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 160 }}>
           <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
           <input placeholder="Search patients..." value={search} onChange={e => setSearch(e.target.value)}
-            style={{ padding: '10px 14px 10px 38px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: '0.92rem', width: '100%', minHeight: 42, boxSizing: 'border-box' }} />
+            style={{ padding: '10px 14px 10px 38px', border: '1px solid var(--admin-card-border, #e2e8f0)', borderRadius: 8, fontSize: '0.92rem', width: '100%', minHeight: 42, boxSizing: 'border-box', background: 'var(--search-box-bg, #f8fafc)', color: 'var(--admin-text, #1e293b)' }} />
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.88rem', color: '#64748b', cursor: 'pointer' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.88rem', color: 'var(--admin-text-muted, #64748b)', cursor: 'pointer' }}>
           <input
             type="checkbox"
             checked={includeInactive}
@@ -49,25 +49,41 @@ export default function MyPatients() {
       </div>
       <div className="id-table-container">
         <table className="id-table">
-          <thead><tr><th>Name</th><th>DOB</th><th>Gender</th><th>Contact</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>DOB</th><th>Gender</th><th>Contact</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan="5" style={{ textAlign: 'center', padding: 32 }}>Loading...</td></tr>
+              <tr><td colSpan="6" style={{ textAlign: 'center', padding: 32 }}>Loading...</td></tr>
             ) : patients.length === 0 ? (
-              <tr><td colSpan="5" style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>No patients found.</td></tr>
-            ) : paginatedPatients.map(p => (
-              <tr key={p.id}>
-                <td><strong>{p.first_name} {p.last_name}</strong></td>
-                <td style={{ fontSize: '0.85rem', color: '#64748b' }}>{p.date_of_birth ? new Date(p.date_of_birth).toLocaleDateString() : '—'}</td>
-                <td style={{ textTransform: 'capitalize' }}>{p.gender || '—'}</td>
-                <td>{p.contact_number || '—'}</td>
-                <td>
-                  <button className="action-btn outline" onClick={() => navigate(`/doctor/patients/${p.id}`)}>
-                    <Eye size={14} /> View Record
-                  </button>
-                </td>
-              </tr>
-            ))}
+              <tr><td colSpan="6" style={{ textAlign: 'center', padding: 32, color: 'var(--admin-text-muted, #94a3b8)' }}>No patients found.</td></tr>
+            ) : paginatedPatients.map(p => {
+              const statusLabel = p.patient_type === 'admitted' ? 'Admitted'
+                : p.patient_type === 'pending_admission' ? 'Pending Admission'
+                : p.patient_type === 'outpatient' ? 'Outpatient'
+                : p.patient_type === 'discharged' ? 'Discharged'
+                : 'Registered';
+              const statusTone = p.patient_type === 'admitted' ? 'active'
+                : p.patient_type === 'pending_admission' ? 'pending'
+                : 'completed';
+              return (
+                <tr key={p.id}>
+                  <td>
+                    <strong>{p.first_name} {p.last_name}</strong>
+                  </td>
+                  <td style={{ fontSize: '0.85rem', color: 'var(--admin-text-muted, #64748b)' }}>{p.date_of_birth ? new Date(p.date_of_birth).toLocaleDateString() : '—'}</td>
+                  <td style={{ textTransform: 'capitalize' }}>{p.gender || '—'}</td>
+                  <td>{p.contact_number || '—'}</td>
+                  <td>
+                    <span className={`badge ${statusTone}`}>{statusLabel}</span>
+                    {p.status === 'inactive' && <span className="badge danger" style={{ marginLeft: 6 }}>Archived</span>}
+                  </td>
+                  <td>
+                    <button className="action-btn outline" onClick={() => navigate(`/doctor/patients/${p.id}`)}>
+                      <Eye size={14} /> View Record
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

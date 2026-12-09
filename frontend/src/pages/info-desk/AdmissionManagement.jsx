@@ -60,6 +60,53 @@ const PATIENT_CATEGORIES = [
   'PWD',
   'Pedia'
 ];
+const PATIENT_FORM_DRAFT_KEY = 'pmed_er_patient_form_draft_v1';
+
+const EMPTY_PATIENT_FORM = {
+  first_name: '',
+  last_name: '',
+  age: '',
+  gender: 'male',
+  category_of_patient: 'PhilHealth',
+  address: '',
+  contact_number: '',
+  occupation: '',
+  date_of_birth: '',
+  place_of_birth: '',
+  civil_status: 'single',
+  religion: 'Roman Catholic',
+  nationality: 'Filipino',
+  next_of_kin: '',
+  relationship: 'Spouse',
+  emergency_contact_address: '',
+};
+
+function hasPatientDraftContent(form) {
+  if (!form) return false;
+  return Boolean(
+    form.first_name?.trim() ||
+    form.last_name?.trim() ||
+    form.date_of_birth ||
+    form.contact_number?.trim() ||
+    form.address?.trim() ||
+    form.occupation?.trim() ||
+    form.place_of_birth?.trim() ||
+    form.next_of_kin?.trim() ||
+    form.emergency_contact_address?.trim()
+  );
+}
+
+function readStoredPatientDraft() {
+  try {
+    const raw = localStorage.getItem(PATIENT_FORM_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.patientForm || !hasPatientDraftContent(parsed.patientForm)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 export default function AdmissionManagement() {
   const { on, off } = useRealtimeSync();
@@ -104,25 +151,36 @@ export default function AdmissionManagement() {
   const [dischargeData, setDischargeData] = useState(null);
   const [transferModal, setTransferModal] = useState({ mode: null, admission: null });
 
-  // Direct Admission / Demographic Form State
-  const [patientForm, setPatientForm] = useState({
-    first_name: '',
-    last_name: '',
-    age: '',
-    gender: 'male',
-    category_of_patient: 'PhilHealth',
-    address: '',
-    contact_number: '',
-    occupation: '',
-    date_of_birth: '',
-    place_of_birth: '',
-    civil_status: 'single',
-    religion: 'Roman Catholic',
-    nationality: 'Filipino',
-    next_of_kin: '',
-    relationship: 'Spouse',
-    emergency_contact_address: ''
-  });
+  // Direct Admission / ER Intake Form State
+  const [patientForm, setPatientForm] = useState(EMPTY_PATIENT_FORM);
+  const [savedDraft, setSavedDraft] = useState(() => readStoredPatientDraft());
+
+  // Persist Patient Admission Form draft whenever edited so accidental Back/Close never loses typed fields
+  useEffect(() => {
+    if (modal !== 'direct-patient-form') return;
+    if (!hasPatientDraftContent(patientForm)) return;
+    const draftPayload = {
+      selectedPatient,
+      patientForm,
+      updatedAt: Date.now(),
+    };
+    try {
+      localStorage.setItem(PATIENT_FORM_DRAFT_KEY, JSON.stringify(draftPayload));
+      setSavedDraft(draftPayload);
+    } catch {
+      /* ignore storage quota */
+    }
+  }, [modal, patientForm, selectedPatient]);
+
+  function clearPatientDraft() {
+    try {
+      localStorage.removeItem(PATIENT_FORM_DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+    setSavedDraft(null);
+    setPatientForm(EMPTY_PATIENT_FORM);
+  }
 
   // Room & Care Assignment Form State
   const [admissionForm, setAdmissionForm] = useState({
@@ -266,32 +324,38 @@ export default function AdmissionManagement() {
   // ── DIRECT ADMISSION MODAL FLOW ──
   function openDirectAdmission() {
     setPatientSearch('');
-    setSelectedPatient(null);
+    setSavedDraft(readStoredPatientDraft());
     setError('');
     setModal('direct-search');
   }
 
+  function resumePatientDraft() {
+    const draft = savedDraft || readStoredPatientDraft();
+    if (!draft) return;
+    setSelectedPatient(draft.selectedPatient || { isNew: true });
+    setPatientForm({ ...EMPTY_PATIENT_FORM, ...draft.patientForm });
+    setError('');
+    setModal('direct-patient-form');
+  }
+
   function startNewPatientAdmission() {
+    const draft = savedDraft || readStoredPatientDraft();
+    // Preserve draft if the user accidentally went back from a new-patient form
+    if (draft?.selectedPatient?.isNew && hasPatientDraftContent(draft.patientForm)) {
+      setSelectedPatient({ isNew: true });
+      setPatientForm({ ...EMPTY_PATIENT_FORM, ...draft.patientForm });
+      setError('');
+      setModal('direct-patient-form');
+      return;
+    }
+
     const parts = patientSearch.trim().split(/\s+/);
     const firstName = parts[0] || '';
     const lastName = parts.slice(1).join(' ') || '';
     setPatientForm({
+      ...EMPTY_PATIENT_FORM,
       first_name: firstName,
       last_name: lastName,
-      age: '',
-      gender: 'male',
-      category_of_patient: 'PhilHealth',
-      address: '',
-      contact_number: '',
-      occupation: '',
-      date_of_birth: '',
-      place_of_birth: '',
-      civil_status: 'single',
-      religion: 'Roman Catholic',
-      nationality: 'Filipino',
-      next_of_kin: '',
-      relationship: 'Spouse',
-      emergency_contact_address: ''
     });
     setSelectedPatient({ isNew: true });
     setError('');
@@ -299,8 +363,19 @@ export default function AdmissionManagement() {
   }
 
   function selectSearchedPatientForAdmission(patient) {
+    const draft = savedDraft || readStoredPatientDraft();
+    // Preserve draft edits if re-selecting the same patient after accidental Back/Close
+    if (draft?.selectedPatient?.id && String(draft.selectedPatient.id) === String(patient.id)) {
+      setSelectedPatient(patient);
+      setPatientForm({ ...EMPTY_PATIENT_FORM, ...draft.patientForm });
+      setError('');
+      setModal('direct-patient-form');
+      return;
+    }
+
     setSelectedPatient(patient);
     setPatientForm({
+      ...EMPTY_PATIENT_FORM,
       first_name: patient.first_name || '',
       last_name: patient.last_name || '',
       age: patient.age || '',
@@ -316,7 +391,7 @@ export default function AdmissionManagement() {
       nationality: patient.nationality || 'Filipino',
       next_of_kin: patient.next_of_kin || '',
       relationship: patient.relationship || 'Spouse',
-      emergency_contact_address: patient.emergency_contact_address || ''
+      emergency_contact_address: patient.emergency_contact_address || '',
     });
     setError('');
     setModal('direct-patient-form');
@@ -356,10 +431,10 @@ export default function AdmissionManagement() {
       room_id,
       bed_id,
       attending_doctor_id: defaultDoc ? defaultDoc.id : '',
-      assigned_nurse_id: nurses[0]?.id || '',
+      assigned_nurse_id: null,
       status: 'admitted',
       admission_entry_type: 'er_standard',
-      watcher_count: numAge !== null && (numAge <= 18 || numAge >= 60) ? 2 : 1,
+      watcher_count: 1,
       oxygen_required: false,
       consent_signed: true,
       philhealth_nbb: category === 'PhilHealth',
@@ -381,7 +456,7 @@ export default function AdmissionManagement() {
     }));
   }
 
-  function proceedToRoomAssignment() {
+  async function handleProceedToEr() {
     const errMsg =
       validatePersonName(patientForm.first_name, 'First name') ||
       validatePersonName(patientForm.last_name, 'Last name') ||
@@ -393,12 +468,66 @@ export default function AdmissionManagement() {
       setError(errMsg);
       return;
     }
+
+    const scheduledDoc = todayDoctorInfo?.primaryDoctor;
+    if (!scheduledDoc?.id) {
+      setError('No attending physician is scheduled or on duty for today yet. Ask the duty doctor to activate their schedule in the Doctor Portal.');
+      return;
+    }
+
     setError('');
-    setAdmissionForm(buildInitialAdmissionForm({
-      age: patientForm.age,
-      category: patientForm.category_of_patient,
-    }));
-    setModal('direct-assign-room');
+    setIsSubmitting(true);
+    try {
+      let patientId = selectedPatient?.id;
+      const pData = {
+        first_name: patientForm.first_name,
+        last_name: patientForm.last_name,
+        date_of_birth: patientForm.date_of_birth,
+        gender: patientForm.gender,
+        age: patientForm.age ? parseInt(patientForm.age, 10) : null,
+        category_of_patient: patientForm.category_of_patient,
+        address: patientForm.address,
+        contact_number: patientForm.contact_number,
+        occupation: patientForm.occupation,
+        place_of_birth: patientForm.place_of_birth,
+        civil_status: patientForm.civil_status,
+        religion: patientForm.religion,
+        nationality: patientForm.nationality,
+        next_of_kin: patientForm.next_of_kin,
+        relationship: patientForm.relationship,
+        emergency_contact_address: patientForm.emergency_contact_address,
+        patient_type: 'pending_admission',
+      };
+
+      if (selectedPatient?.isNew || !patientId) {
+        const createRes = await api.post('/patients', { ...pData, status: 'active' });
+        patientId = createRes.data.data.id;
+      } else {
+        await api.put(`/patients/${patientId}`, pData);
+      }
+
+      await api.post('/consultations', {
+        patient_id: patientId,
+        doctor_id: scheduledDoc.id,
+        consultation_type: 'inpatient_initial',
+        department: 'ER',
+      });
+
+      const docTitle = `${scheduledDoc.first_name?.startsWith('Dr.') ? '' : 'Dr. '}${scheduledDoc.first_name} ${scheduledDoc.last_name}`.trim();
+      setSuccess(`Patient proceeded to ER and queued under ${docTitle} (Today's Scheduled Physician).`);
+      clearPatientDraft();
+      setModal(null);
+      setSelectedPatient(null);
+      setActiveTab('rounds');
+      navigate('/info-desk/admissions?tab=rounds', { replace: true });
+      fetchData('rounds');
+      fetchDropdowns();
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (err) {
+      setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to queue patient to ER.');
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   async function handleSubmitDirectAdmission(e) {
@@ -497,8 +626,8 @@ export default function AdmissionManagement() {
         admissionForm.status === 'observation'
           ? 'Patient placed under ER observation.'
           : admissionForm.status === 'refused'
-          ? 'Refusal for admission recorded.'
-          : 'Patient directly admitted successfully!'
+            ? 'Refusal for admission recorded.'
+            : 'Patient directly admitted successfully!'
       );
       setModal(null);
       setSelectedPatient(null);
@@ -538,12 +667,17 @@ export default function AdmissionManagement() {
       emergency_contact_address: p.emergency_contact_address || ''
     });
 
-    setAdmissionForm(buildInitialAdmissionForm({
-      age: p.age,
-      category: PATIENT_CATEGORIES.includes(p.category_of_patient) ? p.category_of_patient : 'PhilHealth',
-      notes: consultation.notes || '',
-      diagnosis: consultation.diagnosis || '',
-    }));
+    const scheduledDoc = todayDoctorInfo?.primaryDoctor;
+    const assignedDoctorId = consultation.doctor_id || scheduledDoc?.id || '';
+    setAdmissionForm({
+      ...buildInitialAdmissionForm({
+        age: p.age,
+        category: PATIENT_CATEGORIES.includes(p.category_of_patient) ? p.category_of_patient : 'PhilHealth',
+        notes: consultation.notes || '',
+        diagnosis: consultation.diagnosis || '',
+      }),
+      attending_doctor_id: assignedDoctorId,
+    });
 
     setError('');
     setModal('pending-assign-room');
@@ -837,7 +971,7 @@ export default function AdmissionManagement() {
           onClick={() => navigate('/info-desk/doctor-schedule')}
           style={{ fontSize: '0.8rem', padding: '6px 12px' }}
         >
-          <CalendarDays size={14} /> Manage Duty Roster
+          <CalendarDays size={14} /> View Duty Roster
         </button>
       </div>
 
@@ -876,7 +1010,7 @@ export default function AdmissionManagement() {
               </select>
 
               <button className="action-btn primary" onClick={openDirectAdmission} style={{ background: '#2563eb' }}>
-                <Plus size={16} /> Direct Admission
+                <Plus size={16} /> Register to ER
               </button>
             </div>
           </div>
@@ -918,10 +1052,10 @@ export default function AdmissionManagement() {
               {activeTab === 'pending_admissions'
                 ? 'Patients awaiting room assignment will appear here.'
                 : activeTab === 'admitted'
-                ? 'Currently admitted patients occupying hospital beds will be listed here.'
-                : activeTab === 'rounds'
-                ? 'Subsequent doctor consultation rounds for admitted patients will be queued here.'
-                : 'Patients who have completed confinement and been discharged will appear here.'}
+                  ? 'Currently admitted patients occupying hospital beds will be listed here.'
+                  : activeTab === 'rounds'
+                    ? 'Subsequent doctor consultation rounds for admitted patients will be queued here.'
+                    : 'Patients who have completed confinement and been discharged will appear here.'}
             </p>
           </div>
         ) : (
@@ -1071,8 +1205,8 @@ export default function AdmissionManagement() {
                           {item.status === 'pending_transfer'
                             ? `Pending Transfer${item.transfer_destination ? ` (${item.transfer_destination})` : ''}`
                             : item.discharge_requested
-                            ? 'Awaiting Discharge'
-                            : 'Admitted'}
+                              ? 'Awaiting Discharge'
+                              : 'Admitted'}
                         </span>
                       )}
                       {activeTab === 'rounds' && (
@@ -1182,14 +1316,56 @@ export default function AdmissionManagement() {
           <div className="modal pmed-form-modal" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h3>Direct Inpatient Admission</h3>
-                <p className="modal-subtitle">Search for a patient or create a new one.</p>
+                <h3>ER Patient Intake</h3>
+                <p className="modal-subtitle">Search for an existing patient or register a new patient to proceed to ER.</p>
               </div>
               <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
                 <X size={20} />
               </button>
             </div>
             <div className="modal-body">
+              {savedDraft && (
+                <div
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    background: 'rgba(59, 130, 246, 0.1)',
+                    border: '1px solid rgba(59, 130, 246, 0.3)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ fontSize: '0.84rem' }}>
+                    <div style={{ fontWeight: 700, color: '#38bdf8' }}>Unsaved Patient Form Draft</div>
+                    <div style={{ opacity: 0.85, marginTop: 2 }}>
+                      {savedDraft.patientForm?.first_name} {savedDraft.patientForm?.last_name}
+                      {savedDraft.patientForm?.category_of_patient ? ` • ${savedDraft.patientForm.category_of_patient}` : ''}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="admin-btn-secondary"
+                      onClick={clearPatientDraft}
+                      style={{ padding: '6px 10px', minHeight: 34, fontSize: '0.78rem' }}
+                    >
+                      Discard
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn-primary"
+                      onClick={resumePatientDraft}
+                      style={{ padding: '6px 12px', minHeight: 34, fontSize: '0.78rem' }}
+                    >
+                      Resume Draft
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="modal-search-input-wrap">
                 <Search size={16} className="modal-search-icon" />
                 <input
@@ -1254,7 +1430,7 @@ export default function AdmissionManagement() {
             <div className="modal-header">
               <div>
                 <h3>Patient Admission Form</h3>
-                <p className="modal-subtitle">Fill in the patient's admission information below.</p>
+                <p className="modal-subtitle">Fill in the patient&apos;s information to proceed to ER.</p>
               </div>
               <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
                 <X size={20} />
@@ -1264,11 +1440,44 @@ export default function AdmissionManagement() {
               className="modal-form"
               onSubmit={(e) => {
                 e.preventDefault();
-                proceedToRoomAssignment();
+                handleProceedToEr();
               }}
             >
               <div className="modal-body">
                 {error && <div className="modal-alert-error">{error}</div>}
+
+                {/* Read-only Scheduled ER Attending Physician Banner */}
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: 10,
+                    background: todayDoctorInfo?.primaryDoctor ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.12)',
+                    border: `1px solid ${todayDoctorInfo?.primaryDoctor ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.35)'}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                    fontSize: '0.84rem',
+                  }}
+                >
+                  <div>
+                    <span style={{ color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Scheduled Attending Physician Today: </span>
+                    {todayDoctorInfo?.primaryDoctor ? (
+                      <strong style={{ color: '#10b981' }}>
+                        {todayDoctorInfo.primaryDoctor.first_name?.startsWith('Dr.') ? '' : 'Dr. '}
+                        {todayDoctorInfo.primaryDoctor.first_name} {todayDoctorInfo.primaryDoctor.last_name}
+                      </strong>
+                    ) : (
+                      <strong style={{ color: '#f59e0b' }}>No doctor scheduled/on duty today</strong>
+                    )}
+                  </div>
+                  {todayDoctorInfo?.primaryDoctor && (
+                    <span className="badge active" style={{ fontSize: '0.72rem' }}>
+                      {todayDoctorInfo.schedules?.[0]?.status === 'active' ? 'On Duty' : 'Scheduled'}
+                    </span>
+                  )}
+                </div>
 
                 <div className="modal-section-title">Personal Information</div>
                 <div className="modal-form-row">
@@ -1382,13 +1591,26 @@ export default function AdmissionManagement() {
                   </div>
                 </div>
               </div>
-              <div className="modal-footer">
-                <button type="button" className="admin-btn-secondary" onClick={() => setModal('direct-search')}>
-                  Back
+              <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
+                <button
+                  type="button"
+                  className="admin-btn-secondary"
+                  onClick={() => {
+                    clearPatientDraft();
+                    setError('');
+                  }}
+                  title="Reset all typed fields"
+                >
+                  Clear Form
                 </button>
-                <button type="submit" className="admin-btn-primary">
-                  Continue to Room &amp; Doctor Assignment
-                </button>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button type="button" className="admin-btn-secondary" onClick={() => setModal('direct-search')}>
+                    Back
+                  </button>
+                  <button type="submit" className="admin-btn-primary" disabled={isSubmitting}>
+                    {isSubmitting ? 'Proceeding to ER...' : 'Proceed to ER'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -1500,57 +1722,33 @@ export default function AdmissionManagement() {
             )}
 
             <div className="modal-form-group">
-              <label>
-                Attending / Admission Doctor *
-                {todayDocId && (
-                  <span style={{ marginLeft: 8, fontSize: '0.75rem', color: '#10b981', fontWeight: 700 }}>
-                    (On Duty Today Auto-Selected)
-                  </span>
-                )}
-              </label>
-              <select
-                value={admissionForm.attending_doctor_id}
-                onChange={(e) => setAdmissionForm({ ...admissionForm, attending_doctor_id: e.target.value })}
-                required
-              >
-                <option value="">Select attending inpatient doctor</option>
-                {inpatientDoctors.map((d) => {
-                  const isToday = String(d.id) === String(todayDocId);
-                  return (
-                    <option key={d.id} value={d.id}>
-                      {d.first_name.startsWith('Dr.') ? '' : 'Dr. '}{d.first_name} {d.last_name}
-                      {isToday ? ' ★ [ON DUTY TODAY]' : ` (${d.department || 'ER / Inpatient Ward'})`}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            <div className="modal-form-row">
-              <div className="modal-form-group">
-                <label>Assigned Charge / Ward Nurse</label>
-                <select
-                  value={admissionForm.assigned_nurse_id}
-                  onChange={(e) => setAdmissionForm({ ...admissionForm, assigned_nurse_id: e.target.value })}
-                >
-                  <option value="">Select nurse (Optional)</option>
-                  {nurses.map((n) => (
-                    <option key={n.id} value={n.id}>
-                      {n.first_name} {n.last_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="modal-form-group">
-                <label>Watchers (Bantay)</label>
-                <select
-                  value={admissionForm.watcher_count}
-                  onChange={(e) => setAdmissionForm({ ...admissionForm, watcher_count: Number(e.target.value) })}
-                >
-                  <option value={1}>1 Watcher (Standard)</option>
-                  <option value={2}>2 Watchers (Pedia / Geriatric / Bedridden)</option>
-                </select>
-              </div>
+              <label>Attending Physician (Scheduled for Today)</label>
+              {(() => {
+                const docObj = selectedConsultation?.doctor
+                  || inpatientDoctors.find((d) => String(d.id) === String(admissionForm.attending_doctor_id))
+                  || todayDoctorInfo?.primaryDoctor;
+                return (
+                  <div
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: 10,
+                      border: '1px solid var(--admin-card-border, rgba(148, 163, 184, 0.3))',
+                      background: 'var(--search-box-bg, rgba(148, 163, 184, 0.08))',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '0.88rem',
+                    }}
+                  >
+                    <strong>
+                      {docObj
+                        ? `${docObj.first_name?.startsWith('Dr.') ? '' : 'Dr. '}${docObj.first_name} ${docObj.last_name}`
+                        : 'No scheduled doctor assigned'}
+                    </strong>
+                    {docObj && <span className="badge active" style={{ fontSize: '0.72rem' }}>Auto-assigned (Duty Roster)</span>}
+                  </div>
+                );
+              })()}
             </div>
 
             {!isDirectMode && (
@@ -1593,15 +1791,6 @@ export default function AdmissionManagement() {
                 PhilHealth NBB
               </label>
             </div>
-
-            <div className="modal-form-group">
-              <label>Admission Notes</label>
-              <textarea
-                value={admissionForm.notes}
-                onChange={(e) => setAdmissionForm({ ...admissionForm, notes: e.target.value })}
-                placeholder="Admitting directives, initial complaints..."
-              />
-            </div>
           </>
         );
 
@@ -1613,7 +1802,7 @@ export default function AdmissionManagement() {
                   <div className="modal-header">
                     <div>
                       <h3>Direct Admission</h3>
-                      <p className="modal-subtitle">Assign room, bed, duty doctor, and care requirements.</p>
+                      <p className="modal-subtitle">Assign room, bed, attending physician, and admission requirements.</p>
                     </div>
                     <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
                       <X size={20} />
@@ -1653,7 +1842,7 @@ export default function AdmissionManagement() {
                   <div className="modal-header">
                     <div>
                       <h3>Admit Patient</h3>
-                      <p className="modal-subtitle">Doctor requested admission. Assign a room, bed, and care team.</p>
+                      <p className="modal-subtitle">Doctor requested admission. Assign a room, bed, and admission requirements.</p>
                     </div>
                     <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
                       <X size={20} />

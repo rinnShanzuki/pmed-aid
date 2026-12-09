@@ -1734,15 +1734,26 @@ body.sidebar-open .nurse-main {
 }
 
 /* ─── Form Dialog Refinements ─────────────────────────────── */
-.modal:has(.modal-form-group) {
+.modal:has(.modal-form-group),
+.modal.pmed-form-modal {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
   border: 1px solid color-mix(in srgb, var(--admin-accent) 18%, var(--admin-card-border));
   border-radius: 16px;
   overflow: hidden;
 }
 
-.modal:has(.modal-form-group) .modal-header {
+.modal:has(.modal-form-group) .modal-header,
+.modal.pmed-form-modal .modal-header {
+  flex-shrink: 0;
   padding: 20px 24px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--admin-accent) 8%, var(--admin-card-bg)), var(--admin-card-bg) 72%);
+}
+
+.modal:has(.modal-form-group) .modal-footer,
+.modal.pmed-form-modal .modal-footer {
+  flex-shrink: 0;
 }
 
 .modal:has(.modal-form-group) .modal-header h3 {
@@ -1750,15 +1761,31 @@ body.sidebar-open .nurse-main {
   letter-spacing: -0.02em;
 }
 
+.modal:has(.modal-form-group) > .modal-form,
+.modal.pmed-form-modal > .modal-form,
+.modal:has(.modal-form-group) > form,
+.modal.pmed-form-modal > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+.modal:has(.modal-form-group) .modal-body,
+.modal.pmed-form-modal .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .modal:has(.modal-form-group) .modal-body:has(.modal-form-group) {
   display: flex;
   flex-direction: column;
   gap: 16px;
   padding: 24px;
-}
-
-.modal:has(.modal-form-group) > .modal-form {
-  gap: 0;
 }
 
 .modal-form-group {

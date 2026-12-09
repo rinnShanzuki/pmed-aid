@@ -5,6 +5,7 @@ const ROOM_REGEX = /^[A-Za-z0-9][A-Za-z0-9\s\-_./]{0,29}$/;
 const PHONE_CHARS_REGEX = /^[0-9+\-\s()]+$/;
 const VALID_STAFF_ROLES = ['admin', 'info_desk', 'doctor', 'nurse', 'pharmacy'];
 const VALID_DOCTOR_DEPARTMENTS = ['Inpatient / Admission', 'Admission', 'Inpatient'];
+const VALID_NURSE_POSITIONS = ['Charge Nurse', 'Medication Nurse', 'Nurse Attendant', 'Nursing Attendant'];
 
 function validateDobString(value) {
   if (!value) throw new Error('Date of birth is required');
@@ -81,6 +82,18 @@ const registerValidator = [
   body('role').isIn(VALID_STAFF_ROLES).withMessage('Valid role is required'),
 ];
 
+const { parseNurseRoles } = require('../middlewares/chargeNurseGuard');
+
+function validateStaffPositionValue(value) {
+  const parts = String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 0) return true;
+  const parsed = parseNurseRoles(parts);
+  if (parsed.length !== parts.length && parts.some((p) => !VALID_NURSE_POSITIONS.includes(p))) {
+    throw new Error('Nurse position(s) must be Medication Nurse, Nurse Attendant, and/or Charge Nurse');
+  }
+  return true;
+}
+
 const staffUserCreateValidator = [
   body('first_name').trim().matches(NAME_REGEX).withMessage('First name must contain 2–80 letters only'),
   body('last_name').trim().matches(NAME_REGEX).withMessage('Last name must contain 2–80 letters only'),
@@ -103,6 +116,10 @@ const staffUserCreateValidator = [
         throw new Error('Doctor assignment (Inpatient / Admission) is required');
       }
     }
+    return true;
+  }),
+  body('staff_position').optional({ nullable: true, checkFalsy: true }).custom((value, { req }) => {
+    if (req.body.role === 'nurse') return validateStaffPositionValue(value);
     return true;
   }),
   body('is_active').optional().isBoolean().withMessage('is_active must be boolean'),
@@ -131,6 +148,10 @@ const staffUserUpdateValidator = [
         throw new Error('Doctor assignment (Inpatient / Admission) is required');
       }
     }
+    return true;
+  }),
+  body('staff_position').optional({ nullable: true, checkFalsy: true }).custom((value, { req }) => {
+    if (!req.body.role || req.body.role === 'nurse') return validateStaffPositionValue(value);
     return true;
   }),
   body('is_active').optional().isBoolean().withMessage('is_active must be boolean'),
@@ -279,7 +300,7 @@ const admissionValidator = [
     return true;
   }),
   body('bed_id').optional({ nullable: true, checkFalsy: true }).isInt().withMessage('Valid bed ID is required'),
-  body('attending_doctor_id').isInt().withMessage('Valid doctor ID is required'),
+  body('attending_doctor_id').optional({ nullable: true, checkFalsy: true }).isInt().withMessage('Valid doctor ID is required'),
 ];
 
 const roomTransferValidator = [
@@ -295,11 +316,55 @@ const externalTransferValidator = [
 ];
 
 const doctorScheduleValidator = [
-  body('doctor_id').isInt().withMessage('Valid doctor ID is required'),
   body('schedule_date').optional().isISO8601().withMessage('Valid schedule_date (YYYY-MM-DD) is required'),
   body('start_date').optional().isISO8601().withMessage('Valid start_date (YYYY-MM-DD) is required'),
   body('end_date').optional().isISO8601().withMessage('Valid end_date (YYYY-MM-DD) is required'),
   body('shift_type').optional().isIn(['24_hour', 'day', 'night']).withMessage('Valid shift_type is required'),
+];
+
+const doctorScheduleStatusValidator = [
+  body('status').isIn(['active', 'scheduled']).withMessage('Status must be active or scheduled'),
+];
+
+function validateDutyRolesSelection(value, { req }, required = true) {
+  const arr = req.body.duty_roles;
+  const single = req.body.duty_role;
+  if (Array.isArray(arr)) {
+    if (arr.length === 0) throw new Error('Select at least one shift role');
+    if (arr.some((r) => !VALID_NURSE_POSITIONS.includes(r))) {
+      throw new Error('Each shift role must be Medication Nurse, Nurse Attendant, or Charge Nurse');
+    }
+    return true;
+  }
+  if (single) {
+    if (!VALID_NURSE_POSITIONS.includes(single)) {
+      throw new Error('Duty role must be Medication Nurse, Nurse Attendant, or Charge Nurse');
+    }
+    return true;
+  }
+  if (required) {
+    throw new Error('Select at least one shift role (Medication Nurse, Nurse Attendant, or Charge Nurse)');
+  }
+  return true;
+}
+
+const nurseScheduleValidator = [
+  body('schedule_date').optional().isISO8601().withMessage('Valid schedule_date (YYYY-MM-DD) is required'),
+  body('start_date').optional().isISO8601().withMessage('Valid start_date (YYYY-MM-DD) is required'),
+  body('end_date').optional().isISO8601().withMessage('Valid end_date (YYYY-MM-DD) is required'),
+  body('shift').optional().isIn(['morning', 'afternoon', 'night']).withMessage('Shift must be morning, afternoon, or night'),
+  body('duty_roles').custom((val, meta) => validateDutyRolesSelection(val, meta, true)),
+];
+
+const nurseScheduleActivateValidator = [
+  body('shift').optional().isIn(['morning', 'afternoon', 'night']).withMessage('Shift must be morning, afternoon, or night'),
+  body('duty_roles').custom((val, meta) => validateDutyRolesSelection(val, meta, true)),
+  body('notes').optional({ nullable: true }).isString().isLength({ max: 255 }),
+];
+
+const nurseScheduleStatusValidator = [
+  body('status').isIn(['active', 'scheduled']).withMessage('Status must be active or scheduled'),
+  body('duty_roles').optional().custom((val, meta) => validateDutyRolesSelection(val, meta, false)),
 ];
 
 const doctorRelieverValidator = [
@@ -384,6 +449,15 @@ const patientIdParam = [
   param('patientId').isInt().withMessage('Valid patient ID is required'),
 ];
 
+const nurseAssignmentValidator = [
+  body('assigned_nurse_id').optional({ nullable: true, checkFalsy: true }).isInt().withMessage('Valid nurse ID is required'),
+];
+
+const shiftSignOffValidator = [
+  body('shift').optional().isIn(['morning', 'afternoon', 'night']).withMessage('Valid shift is required'),
+  body('notes').optional({ nullable: true }).isString().isLength({ max: 1000 }),
+];
+
 module.exports = {
   registerValidator,
   staffUserCreateValidator,
@@ -405,8 +479,14 @@ module.exports = {
   roomTransferValidator,
   externalTransferValidator,
   doctorScheduleValidator,
+  doctorScheduleStatusValidator,
   doctorRelieverValidator,
+  nurseScheduleValidator,
+  nurseScheduleActivateValidator,
+  nurseScheduleStatusValidator,
   nursingActivityValidator,
+  nurseAssignmentValidator,
+  shiftSignOffValidator,
   prescriptionValidator,
   prescriptionItemsValidator,
   prescriptionItemValidator,

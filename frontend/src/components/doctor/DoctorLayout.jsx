@@ -8,7 +8,8 @@ import {
   LogOut,
   Menu,
   X,
-  ClipboardCheck
+  ClipboardCheck,
+  CalendarDays
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
 import ThemeToggle from '../common/ThemeToggle';
@@ -44,15 +45,24 @@ export default function DoctorLayout() {
     requestLogout();
   };
 
-  const navItems = [
+  const sidebarItems = [
+    { section: 'Main' },
     { path: '/doctor', label: 'Dashboard', icon: LayoutDashboard, exact: true },
+    { path: '/doctor/schedule', label: 'My Duty Schedule', icon: CalendarDays },
+
+    { section: 'Clinical Care' },
     { path: '/doctor/consultations', label: 'Consultations', icon: Stethoscope },
     { path: '/doctor/patients', label: 'My Patients', icon: Activity },
     { path: '/doctor/prescriptions', label: 'Prescriptions', icon: FileSignature },
+
+    { section: 'Ward Overview' },
     { path: '/doctor/endorsement', label: 'Ward Endorsement & Census', icon: ClipboardCheck },
   ];
 
+  const navItems = sidebarItems.filter((item) => !item.section);
+
   const getPageTitle = () => {
+    if (location.pathname.match(/^\/doctor\/patients\/\d+\/consultations\/\d+/)) return 'Consultation Clinical Charting';
     if (location.pathname.match(/^\/doctor\/patients\/\d+/)) return 'Detailed Patient Record';
 
     const current = navItems.find(item =>
@@ -103,7 +113,10 @@ export default function DoctorLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          {navItems.map((item) => {
+          {sidebarItems.map((item, idx) => {
+            if (item.section) {
+              return <div key={`sec-${idx}`} className="sidebar-section-label">{item.section}</div>;
+            }
             const Icon = item.icon;
             return (
               <NavLink

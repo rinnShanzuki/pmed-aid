@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
+import { useAuth } from '../../hooks/useAuth';
 import {
   Pill, Search, Plus, Pencil, PackagePlus, AlertTriangle,
   CheckCircle2, X, AlertCircle, Sparkles, ShoppingCart, RefreshCw,
@@ -35,6 +36,8 @@ const CATEGORIES = [
 ];
 
 export default function PharmacyInventory() {
+  const { user } = useAuth();
+  const canManagePharmacy = user?.role === 'pharmacy';
   const { on, off } = useRealtimeSync();
   const [activeTab, setActiveTab] = useState('inventory'); // 'inventory' | 'pickups'
   const [medications, setMedications] = useState([]);
@@ -361,7 +364,9 @@ export default function PharmacyInventory() {
             Pharmacy Inventory
           </h2>
           <p style={{ margin: '4px 0 0', color: 'var(--admin-text-muted)', fontSize: '0.85rem' }}>
-            Monitor stock levels, catalog medications, and dispense prescriptions.
+            {canManagePharmacy
+              ? 'Monitor stock levels, catalog medications, and dispense prescriptions.'
+              : 'View pharmacy stock levels and monitor pending prescription pickups.'}
           </p>
         </div>
         <button
@@ -529,9 +534,11 @@ export default function PharmacyInventory() {
                 />
               </div>
 
-              <button type="button" className="btn-add" onClick={openAddModal}>
-                <Plus size={16} /> Add Medication
-              </button>
+              {canManagePharmacy && (
+                <button type="button" className="btn-add" onClick={openAddModal}>
+                  <Plus size={16} /> Add Medication
+                </button>
+              )}
             </div>
           </div>
 
@@ -544,17 +551,17 @@ export default function PharmacyInventory() {
                   <th>Therapeutic Category</th>
                   <th>Stock Level</th>
                   <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
+                  {canManagePharmacy && <th style={{ textAlign: 'right' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan="5" style={{ textAlign: 'center', padding: '40px' }}>Loading pharmacy inventory...</td>
+                    <td colSpan={canManagePharmacy ? 5 : 4} style={{ textAlign: 'center', padding: '40px' }}>Loading pharmacy inventory...</td>
                   </tr>
                 ) : paginatedItems.length === 0 ? (
                   <tr>
-                    <td colSpan="5" style={{ textAlign: 'center', padding: '40px', color: 'var(--admin-text-muted)' }}>
+                    <td colSpan={canManagePharmacy ? 5 : 4} style={{ textAlign: 'center', padding: '40px', color: 'var(--admin-text-muted)' }}>
                       No medications found matching your criteria.
                     </td>
                   </tr>
@@ -646,25 +653,27 @@ export default function PharmacyInventory() {
                             {isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'Active'}
                           </span>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', gap: 8 }}>
-                            <button
-                              className="admin-action-btn edit"
-                              style={{ color: '#22c55e', borderColor: 'rgba(34, 197, 94, 0.3)' }}
-                              onClick={() => openRestockModal(med)}
-                              title="Restock Stock Level"
-                            >
-                              <PackagePlus size={15} />
-                            </button>
-                            <button
-                              className="admin-action-btn edit"
-                              onClick={() => openEditModal(med)}
-                              title="Edit Details"
-                            >
-                              <Pencil size={15} />
-                            </button>
-                          </div>
-                        </td>
+                        {canManagePharmacy && (
+                          <td style={{ textAlign: 'right' }}>
+                            <div style={{ display: 'inline-flex', gap: 8 }}>
+                              <button
+                                className="admin-action-btn edit"
+                                style={{ color: '#22c55e', borderColor: 'rgba(34, 197, 94, 0.3)' }}
+                                onClick={() => openRestockModal(med)}
+                                title="Restock Stock Level"
+                              >
+                                <PackagePlus size={15} />
+                              </button>
+                              <button
+                                className="admin-action-btn edit"
+                                onClick={() => openEditModal(med)}
+                                title="Edit Details"
+                              >
+                                <Pencil size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })
@@ -755,7 +764,7 @@ export default function PharmacyInventory() {
                         <th>Frequency</th>
                         <th>Duration</th>
                         <th>Route</th>
-                        <th style={{ textAlign: 'right' }}>Action</th>
+                        <th style={{ textAlign: 'right' }}>{canManagePharmacy ? 'Action' : 'Status'}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -777,7 +786,7 @@ export default function PharmacyInventory() {
                               }}>
                                 <CheckCircle2 size={13} /> Dispensed
                               </span>
-                            ) : (
+                            ) : canManagePharmacy ? (
                               <button
                                 className="btn-add"
                                 style={{ fontSize: '0.8rem', padding: '6px 14px', background: 'var(--admin-accent, #38bdf8)' }}
@@ -785,6 +794,14 @@ export default function PharmacyInventory() {
                               >
                                 <Minus size={14} /> Dispense
                               </button>
+                            ) : (
+                              <span style={{
+                                display: 'inline-flex', alignItems: 'center', gap: 5,
+                                background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', padding: '4px 10px',
+                                borderRadius: 9999, fontSize: '0.78rem', fontWeight: 700
+                              }}>
+                                Pending Pickup
+                              </span>
                             )}
                           </td>
                         </tr>
@@ -799,7 +816,7 @@ export default function PharmacyInventory() {
       )}
 
       {/* ── Add / Edit Medication Modal ── */}
-      {(modal === 'add' || modal === 'edit') && (
+      {canManagePharmacy && (modal === 'add' || modal === 'edit') && (
         <div className="modal-overlay" onClick={() => setModal(null)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 520 }}>
             <div className="modal-header">
@@ -900,7 +917,7 @@ export default function PharmacyInventory() {
       )}
 
       {/* ── Quick Restock Modal ── */}
-      {modal === 'restock' && selectedMed && (
+      {canManagePharmacy && modal === 'restock' && selectedMed && (
         <div className="modal-overlay" onClick={() => setModal(null)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 420 }}>
             <div className="modal-header">
@@ -970,7 +987,7 @@ export default function PharmacyInventory() {
       )}
 
       {/* ── Dispense Medication Modal ── */}
-      {dispenseModal && (
+      {canManagePharmacy && dispenseModal && (
         <div className="modal-overlay" onClick={() => setDispenseModal(null)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 460 }}>
             <div className="modal-header">

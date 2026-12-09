@@ -12,7 +12,7 @@ router.post(
   roleGuard(['admin', 'info_desk', 'doctor']),
   [
     body('patient_id').isInt().withMessage('Patient ID is required'),
-    body('doctor_id').isInt().withMessage('Doctor ID is required'),
+    body('doctor_id').optional({ nullable: true, checkFalsy: true }).isInt().withMessage('Valid Doctor ID is required'),
   ],
   consultationController.create
 );

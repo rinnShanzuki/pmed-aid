@@ -390,9 +390,18 @@ export default function PrescriptionManagement() {
   async function handlePrintWristband(rx) {
     try {
       const { data: qrRes } = await api.get(`/qr-codes/patient/${rx.patient_id}`);
-      let qr = qrRes.data.find(q => String(q.prescription_id) === String(rx.id) && q.type === 'in_hospital');
+      let qr = qrRes.data.find(q => String(q.prescription_id) === String(rx.id) && q.type === 'in_hospital')
+        || qrRes.data.find(q => q.type === 'in_hospital' && String(q.admission_id || '') === String(rx.admission_id || ''));
 
-      const printWindow = window.open('', '', 'width=400,height=300');
+      const matchedAdmission =
+        (rx.admission?.room ? rx.admission : null) ||
+        (qr?.admission?.room ? qr.admission : null) ||
+        (qr?.prescription?.admission?.room ? qr.prescription.admission : null) ||
+        admissions.find(a => String(a.id) === String(rx.admission_id) || String(a.patient_id) === String(rx.patient_id));
+      const roomLabel = matchedAdmission?.room?.room_number || 'N/A';
+      const bedLabel = matchedAdmission?.bed?.bed_number || '';
+
+      const printWindow = window.open('', '', 'width=400,height=320');
       printWindow.document.write(`
         <html>
           <head>
@@ -400,15 +409,16 @@ export default function PrescriptionManagement() {
             <style>
               body { font-family: sans-serif; padding: 20px; margin: 0; text-align: center; }
               .wristband { border: 2px dashed #ccc; padding: 20px; display: inline-block; }
-              .qr-img { width: 150px; height: 150px; }
-              h2 { margin: 10px 0 5px; font-size: 1.2rem; }
+              .qr-img { width: 150px; height: 150px; margin-top: 8px; }
+              h2 { margin: 8px 0 4px; font-size: 1.2rem; }
+              .room-bed { margin: 0 0 6px; font-size: 0.92rem; font-weight: 600; color: #334155; }
               p { margin: 0; font-size: 0.9rem; color: #555; }
             </style>
           </head>
           <body>
             <div class="wristband">
               <h2>${rx.patient?.first_name} ${rx.patient?.last_name}</h2>
-              <p>Room: ${rx.admission?.room?.room_number || 'N/A'}</p>
+              <p class="room-bed">Room: ${roomLabel}${bedLabel ? ` &bull; Bed: ${bedLabel}` : ''}</p>
               ${qr ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${qr.code}" class="qr-img" />
               <p style="font-size: 0.7rem; margin-top: 5px;">${qr.code}</p>` : '<p>No QR Code generated</p>'}
             </div>
@@ -543,30 +553,6 @@ export default function PrescriptionManagement() {
                 <div style={{ fontSize: '1.1rem', color: 'var(--text-main, #f8fafc)', fontWeight: 600 }}>{viewData.doctor?.first_name} {viewData.doctor?.last_name}</div>
                 <div style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.9rem', marginTop: 4 }}>Status: {viewData.status === 'active' ? 'Active' : viewData.status} | Type: {viewData.type?.replace('_', ' ')}</div>
               </div>
-              {viewData.type !== 'outpatient' && viewData.admission_id && (
-                <div>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted, #94a3b8)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 8 }}>Assigned Nurse</div>
-                  <select
-                    className="id-input"
-                    style={{ width: '100%', padding: '6px 12px', fontSize: '0.95rem' }}
-                    value={viewData.admission?.assigned_nurse_id || ''}
-                    disabled={['completed', 'cancelled', 'discharged'].includes(viewData.status?.toLowerCase())}
-                    onChange={(e) => {
-                      const newNurseId = e.target.value;
-                      setViewData({ ...viewData, admission: { ...viewData.admission, assigned_nurse_id: newNurseId } });
-                      handleAssignNurse(newNurseId);
-                    }}
-                  >
-                    <option value="">-- Unassigned --</option>
-                    {nurses.map(n => (
-                      <option key={n.id} value={n.id}>{n.first_name} {n.last_name}</option>
-                    ))}
-                  </select>
-                  {!['completed', 'cancelled', 'discharged'].includes(viewData.status?.toLowerCase()) && (
-                    <div style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.8rem', marginTop: 4 }}>Assign before printing QR</div>
-                  )}
-                </div>
-              )}
             </div>
 
             <div style={{ borderTop: '2px solid var(--divider-color, #1e293b)', paddingTop: 32, marginBottom: 32 }}>
@@ -1128,6 +1114,7 @@ function ViewQrSection({ viewData }) {
   const [qrImage, setQrImage] = useState(null);
   const [qrCode, setQrCode] = useState('');
   const [qrStatus, setQrStatus] = useState('');
+  const [qrAdmission, setQrAdmission] = useState(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
@@ -1143,6 +1130,7 @@ function ViewQrSection({ viewData }) {
           setQrImage(qr.qr_image);
           setQrCode(qr.code);
           setQrStatus(qr.status);
+          setQrAdmission(qr.admission || qr.prescription?.admission || null);
         }
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
@@ -1152,6 +1140,9 @@ function ViewQrSection({ viewData }) {
   if (loading) return <div style={{ textAlign: 'center', padding: 32, color: '#64748b' }}>Loading QR code...</div>;
   if (!qrImage) return null;
 
+  const resolvedAdm = viewData?.admission?.room ? viewData.admission : qrAdmission;
+  const roomNumber = resolvedAdm?.room?.room_number || null;
+  const bedNumber = resolvedAdm?.bed?.bed_number || null;
   const registrationUrl = `${window.location.origin}/register?code=${qrCode}`;
   const isBound = qrStatus === 'bound';
 
@@ -1179,6 +1170,23 @@ function ViewQrSection({ viewData }) {
               ? 'Scan to Confirm Medication Delivery'
               : (isBound ? 'Patient Portal Account Bound' : 'Scan to Open Registration & Link Account')}
           </div>
+          {isAdmitted && roomNumber && (
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '4px 10px',
+              borderRadius: 6,
+              background: 'rgba(56, 189, 248, 0.14)',
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              color: '#38bdf8',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              marginBottom: 8,
+            }}>
+              Room: {roomNumber}{bedNumber ? ` • Bed: ${bedNumber}` : ''}
+            </div>
+          )}
           <div style={{ fontSize: '0.86rem', color: 'var(--text-muted, #94a3b8)', lineHeight: 1.5, marginBottom: 14 }}>
             {isAdmitted
               ? 'This QR code is used by hospital staff to confirm that the prescribed medication has been successfully delivered and received for this admitted patient.'

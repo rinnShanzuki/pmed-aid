@@ -1,10 +1,12 @@
-const { MedicationSchedule, MedicationLog, PrescriptionItem, Patient, User, AuditLog } = require('../models');
+const { MedicationSchedule, MedicationLog, PrescriptionItem, Patient, User, AuditLog, Admission, NursingActivity } = require('../models');
 const { Op } = require('sequelize');
 const { notifyInfoDesk, createNotification } = require('../utils/notificationHelper');
 const { getManilaDayBoundsFromYmd } = require('../utils/timezone');
 const { getManilaShift, classifyMedicationActivity } = require('../utils/shiftHelper');
 const { getIo } = require('../socket');
 const { invalidateRiskCache } = require('../ml/riskScorer');
+const { parseNurseRoles } = require('../middlewares/chargeNurseGuard');
+const { checkAndQueuePrescriptionCompletionFollowup } = require('../utils/followupHelper');
 
 function emitScheduleSync(schedule) {
   invalidateRiskCache();
@@ -48,7 +50,7 @@ exports.getAll = async (req, res, next) => {
       const { Admission, Room, Bed } = require('../models');
       const nurseWhere = req.query.all_ward === 'true'
         ? { status: { [Op.in]: ['admitted', 'pending_transfer'] } }
-        : { assigned_nurse_id: req.user.id, status: { [Op.in]: ['admitted', 'pending_transfer'] } };
+        : { assigned_nurse_id: { [Op.or]: [req.user.id, null] }, status: { [Op.in]: ['admitted', 'pending_transfer'] } };
 
       nurseAdmissions = await Admission.findAll({
         where: nurseWhere,
@@ -130,6 +132,13 @@ exports.administer = async (req, res, next) => {
 
     const newStatus = req.body.status || 'administered'; // could be 'refused' or 'pending'
 
+    if (newStatus !== 'pending' && req.user?.role === 'nurse' && !parseNurseRoles(req.user.staff_position).includes('Medication Nurse')) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only an on-duty Medication Nurse can scan or administer scheduled doses.',
+      });
+    }
+
     const administered_by = req.body.administered_by || req.user.id;
 
     if (newStatus === 'pending') {
@@ -163,7 +172,7 @@ exports.administer = async (req, res, next) => {
     const administered_at = req.body.administered_at ? new Date(req.body.administered_at) : new Date();
 
     const itemRecord = await PrescriptionItem.findByPk(schedule.prescription_item_id, {
-      attributes: ['medication_name', 'route'],
+      attributes: ['medication_name', 'dosage', 'route'],
     });
     const activityType = req.body.activity_type || classifyMedicationActivity(itemRecord);
     const shift = req.body.shift || getManilaShift(administered_at);
@@ -185,6 +194,53 @@ exports.administer = async (req, res, next) => {
       performed_by: req.user.id,
       notes: req.body.notes,
     });
+
+    // Mirror administered prescribed doses into NursingActivity so they appear in Patient Activity Logs
+    if (newStatus === 'administered') {
+      let resolvedAdmissionId = schedule.admission_id;
+      if (!resolvedAdmissionId) {
+        const activeAdm = await Admission.findOne({
+          where: { patient_id: schedule.patient_id, status: { [Op.in]: ['admitted', 'pending_transfer'] } },
+          order: [['admission_date', 'DESC']],
+        });
+        resolvedAdmissionId = activeAdm?.id || null;
+      }
+
+      if (resolvedAdmissionId) {
+        const routeLower = String(itemRecord?.route || '').trim().toLowerCase();
+        const nursingActivityType = (
+          activityType === 'antibiotic_injection'
+          || activityType === 'iv_medication'
+          || activityType === 'im_sc_injection'
+          || ['iv', 'im', 'sc'].includes(routeLower)
+        )
+          ? 'antibiotic_injection'
+          : 'oral_medication';
+        const medLabel = [itemRecord?.medication_name, itemRecord?.dosage].filter(Boolean).join(' ') || 'Prescribed Medication';
+
+        await NursingActivity.create({
+          admission_id: resolvedAdmissionId,
+          patient_id: schedule.patient_id,
+          performed_by: administered_by,
+          staff_role_context: req.user?.role === 'nurse' ? 'medication_nurse' : 'other',
+          shift,
+          activity_type: nursingActivityType,
+          title: medLabel,
+          details: {
+            medication: medLabel,
+            route_or_site: itemRecord?.route ? String(itemRecord.route).replace('_', ' ').toUpperCase() : 'ORAL',
+            verified_via: req.body.qr_scan_reference || 'QR Scan',
+          },
+          notes: req.body.notes || 'Administered via QR scan',
+          performed_at: administered_at,
+        });
+
+        try {
+          const io = getIo();
+          if (io) io.emit('nursing_activity:created', { admission_id: resolvedAdmissionId, timestamp: administered_at });
+        } catch (_) {}
+      }
+    }
 
     await AuditLog.create({
       user_id: req.user.id,
@@ -210,6 +266,13 @@ exports.administer = async (req, res, next) => {
       related_prescription_id: schedule.prescription_id,
       related_admission_id: schedule.admission_id,
     });
+
+    if (newStatus === 'administered') {
+      await checkAndQueuePrescriptionCompletionFollowup(schedule, {
+        performedById: req.user.id,
+        ipAddress: req.ip,
+      });
+    }
 
     emitScheduleSync(schedule);
     res.json({ success: true, message: 'Dose administered.', data: schedule });

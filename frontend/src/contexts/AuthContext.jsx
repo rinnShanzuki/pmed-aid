@@ -108,6 +108,7 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider value={{
       user,
       loading,
+      refreshUser: fetchCurrentUser,
       login,
       googleAuth,
       qrBind,

@@ -2,24 +2,34 @@ import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { usePortalSync } from '../../hooks/usePortalSync';
 import { useAuth } from '../../hooks/useAuth';
+import { isChargeNurseUser, getDefaultNurseActivityContext } from '../../utils/nurseRole';
 import {
   ClipboardCheck, Users, Clock, RefreshCw, Droplets, Activity,
-  Pill, ArrowRightLeft, Ambulance, CheckCircle2
+  Pill, ArrowRightLeft, Ambulance, CheckCircle2, ShieldCheck, FileText, X
 } from 'lucide-react';
 
 const SHIFT_LABELS = {
-  morning: 'Morning Shift (7:00 AM – 3:00 PM)',
-  afternoon: 'Afternoon Shift (3:00 PM – 11:00 PM)',
-  night: 'Night Shift (11:00 PM – 7:00 AM)',
+  morning: 'Morning Shift (7-3 • 7:00 AM – 3:00 PM)',
+  afternoon: 'Afternoon Shift (3-11 • 3:00 PM – 11:00 PM)',
+  night: 'Night Shift (11-7 • 11:00 PM – 7:00 AM)',
 };
 
 export default function ShiftEndorsement() {
   const { user } = useAuth();
+  const canSignOff = isChargeNurseUser(user) || user?.role === 'doctor';
+  const canWriteNotes = user?.role === 'nurse' || user?.role === 'admin' || user?.role === 'doctor';
   const [data, setData] = useState(null);
   const [shiftFilter, setShiftFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [signingOff, setSigningOff] = useState(false);
+  const [endorsementNotes, setEndorsementNotes] = useState('');
+  const [notesModalPatient, setNotesModalPatient] = useState(null);
+  const [darForm, setDarForm] = useState({ dar_data: '', dar_assessment: '', dar_result: '', notes: '' });
+  const [savingNote, setSavingNote] = useState(false);
+  const [modalError, setModalError] = useState('');
   const [success, setSuccess] = useState('');
+  const [error, setError] = useState('');
 
   const fetchEndorsement = useCallback(async (isRefresh = false) => {
     try {
@@ -42,17 +52,19 @@ export default function ShiftEndorsement() {
   }, [fetchEndorsement]);
 
   usePortalSync(
-    ['admission:created', 'admission:discharged', 'admission:room_transferred', 'admission:external_transferred', 'nursing_activity:created', 'schedule:updated'],
+    ['admission:created', 'admission:discharged', 'admission:updated', 'admission:room_transferred', 'admission:external_transferred', 'nursing_activity:created', 'schedule:updated'],
     () => fetchEndorsement(true)
   );
 
   async function handleAcknowledgePatient(p) {
+    setError('');
     try {
       await api.post('/nursing-activities', {
         admission_id: p.admissionId,
         patient_id: p.patient?.id,
         activity_type: 'shift_endorsement',
         staff_role_context: user?.role === 'doctor' ? 'doctor' : 'charge_nurse',
+        shift: shiftFilter || data?.shift,
         title: `Shift Endorsement Confirmed (${SHIFT_LABELS[data?.shift] || data?.shift})`,
         notes: `Tally & chart confirmed by ${user?.first_name} ${user?.last_name}`,
       });
@@ -60,7 +72,86 @@ export default function ShiftEndorsement() {
       fetchEndorsement(true);
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      console.error(err);
+      setError(err.response?.data?.message || 'Failed to acknowledge endorsement.');
+    }
+  }
+
+  async function handleBatchSignOff() {
+    setSigningOff(true);
+    setError('');
+    try {
+      const res = await api.post('/nursing-activities/shift-endorsement/sign-off', {
+        shift: shiftFilter || data?.shift,
+        notes: endorsementNotes.trim() || undefined,
+      });
+      setSuccess(res.data?.message || 'Ward shift endorsement signed off.');
+      setEndorsementNotes('');
+      fetchEndorsement(true);
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to sign off shift endorsement.');
+    } finally {
+      setSigningOff(false);
+    }
+  }
+
+  function openNurseNotesModal(p) {
+    setNotesModalPatient(p);
+    setDarForm({ dar_data: '', dar_assessment: '', dar_result: '', notes: '' });
+    setModalError('');
+  }
+
+  async function handleSubmitNurseNote({ alsoEndorse = false } = {}) {
+    if (!notesModalPatient) return;
+    if (!darForm.dar_data.trim() && !darForm.dar_assessment.trim() && !darForm.dar_result.trim() && !darForm.notes.trim()) {
+      setModalError('Please enter at least one DAR field (Data, Assessment/Action, Result) or remarks.');
+      return;
+    }
+
+    setSavingNote(true);
+    setModalError('');
+    try {
+      const targetShift = shiftFilter || data?.shift;
+      const roleCtx = getDefaultNurseActivityContext(user);
+      await api.post('/nursing-activities', {
+        admission_id: notesModalPatient.admissionId,
+        patient_id: notesModalPatient.patient?.id,
+        activity_type: 'dar_note',
+        staff_role_context: roleCtx,
+        shift: targetShift,
+        title: `Nurse's Note (DAR • ${targetShift})`,
+        details: {
+          data: darForm.dar_data.trim(),
+          assessment: darForm.dar_assessment.trim(),
+          result: darForm.dar_result.trim(),
+        },
+        notes: darForm.notes.trim() || null,
+      });
+
+      if (alsoEndorse && canSignOff) {
+        await api.post('/nursing-activities', {
+          admission_id: notesModalPatient.admissionId,
+          patient_id: notesModalPatient.patient?.id,
+          activity_type: 'shift_endorsement',
+          staff_role_context: user?.role === 'doctor' ? 'doctor' : 'charge_nurse',
+          shift: targetShift,
+          title: `Shift Endorsement Confirmed (${SHIFT_LABELS[targetShift] || targetShift})`,
+          notes: `Endorsed to next shift with Nurse's Note by ${user?.first_name} ${user?.last_name}`,
+        });
+      }
+
+      setSuccess(
+        alsoEndorse
+          ? `Nurse's Note saved and ${notesModalPatient.patient?.first_name} ${notesModalPatient.patient?.last_name} endorsed to next shift.`
+          : `Nurse's Note (DAR) recorded for ${notesModalPatient.patient?.first_name} ${notesModalPatient.patient?.last_name}.`
+      );
+      setNotesModalPatient(null);
+      fetchEndorsement(true);
+      setTimeout(() => setSuccess(''), 3500);
+    } catch (err) {
+      setModalError(err.response?.data?.message || 'Failed to save Nurse Note.');
+    } finally {
+      setSavingNote(false);
     }
   }
 
@@ -72,6 +163,11 @@ export default function ShiftEndorsement() {
       {success && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', background: '#dcfce7', color: '#166534', borderRadius: 8, marginBottom: 16, fontWeight: 600 }}>
           <CheckCircle2 size={18} /> {success}
+        </div>
+      )}
+      {error && (
+        <div style={{ padding: '12px 16px', background: '#fee2e2', color: '#991b1b', borderRadius: 8, marginBottom: 16, fontWeight: 600 }}>
+          {error}
         </div>
       )}
 
@@ -107,9 +203,9 @@ export default function ShiftEndorsement() {
               style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--admin-card-border, #cbd5e1)', background: 'var(--input-bg, #fff)', fontSize: '0.86rem' }}
             >
               <option value="">Current Shift (Auto)</option>
-              <option value="morning">Morning (7AM–3PM)</option>
-              <option value="afternoon">Afternoon (3PM–11PM)</option>
-              <option value="night">Night (11PM–7AM)</option>
+              <option value="morning">Morning (7-3 • 7AM–3PM)</option>
+              <option value="afternoon">Afternoon (3-11 • 3PM–11PM)</option>
+              <option value="night">Night (11-7 • 11PM–7AM)</option>
             </select>
 
             <button
@@ -124,6 +220,44 @@ export default function ShiftEndorsement() {
             </button>
           </div>
         </div>
+
+        {canSignOff && patients.length > 0 && (
+          <div style={{
+            marginTop: 14,
+            paddingTop: 14,
+            borderTop: '1px dashed var(--admin-card-border, #cbd5e1)',
+            display: 'flex',
+            gap: 10,
+            alignItems: 'center',
+            flexWrap: 'wrap',
+          }}>
+            <ShieldCheck size={16} color="#7c3aed" />
+            <input
+              type="text"
+              value={endorsementNotes}
+              onChange={(e) => setEndorsementNotes(e.target.value)}
+              placeholder="Optional Charge Nurse shift endorsement summary / incoming reminders..."
+              style={{
+                flex: '1 1 260px',
+                padding: '8px 12px',
+                borderRadius: 8,
+                border: '1px solid var(--admin-card-border, #cbd5e1)',
+                background: 'var(--input-bg, #fff)',
+                fontSize: '0.84rem',
+              }}
+            />
+            <button
+              type="button"
+              onClick={handleBatchSignOff}
+              disabled={signingOff}
+              className="action-btn primary"
+              style={{ gap: 6, background: '#7c3aed', fontSize: '0.84rem' }}
+            >
+              <ClipboardCheck size={14} />
+              {signingOff ? 'Signing Off...' : `Sign Off Entire Shift (${patients.length})`}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── Patient Endorsement Cards ── */}
@@ -170,16 +304,33 @@ export default function ShiftEndorsement() {
                     </div>
                   </div>
 
-                  {['nurse', 'doctor', 'admin'].includes(user?.role) && (
-                    <button
-                      type="button"
-                      onClick={() => handleAcknowledgePatient(p)}
-                      className="action-btn outline"
-                      style={{ fontSize: '0.78rem', padding: '6px 12px', gap: 6 }}
-                    >
-                      <ClipboardCheck size={14} /> Acknowledge Tally
-                    </button>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {p.shiftEndorsed && (
+                      <span className="badge active" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <CheckCircle2 size={12} /> Endorsed
+                      </span>
+                    )}
+                    {canWriteNotes && (
+                      <button
+                        type="button"
+                        onClick={() => openNurseNotesModal(p)}
+                        className="action-btn primary"
+                        style={{ fontSize: '0.78rem', padding: '6px 12px', gap: 6, background: '#7c3aed' }}
+                      >
+                        <FileText size={14} /> Nurse&apos;s Notes (DAR)
+                      </button>
+                    )}
+                    {canSignOff && (
+                      <button
+                        type="button"
+                        onClick={() => handleAcknowledgePatient(p)}
+                        className="action-btn outline"
+                        style={{ fontSize: '0.78rem', padding: '6px 12px', gap: 6 }}
+                      >
+                        <ClipboardCheck size={14} /> {p.shiftEndorsed ? 'Re-confirm Tally' : 'Acknowledge Tally'}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* 4-Column Handover Summary Grid */}
@@ -203,8 +354,13 @@ export default function ShiftEndorsement() {
                     </div>
                     {p.latestIv ? (
                       <div style={{ fontSize: '0.82rem' }}>
-                        <strong>{ivDetails.fluid || p.latestIv.title}</strong>
-                        {ivDetails.rate ? ` (${ivDetails.rate}` : ''}{ivDetails.target_hours ? ` • ${ivDetails.target_hours}h)` : ivDetails.rate ? ')' : ''}
+                        <strong>
+                          {ivDetails.bottle_no ? `Bot. #${ivDetails.bottle_no} • ` : ''}
+                          {ivDetails.fluid || p.latestIv.title}
+                        </strong>
+                        {ivDetails.volume ? ` (${ivDetails.volume})` : ''}
+                        {ivDetails.rate ? ` • ${ivDetails.rate}` : ''}
+                        {ivDetails.target_hours ? ` • ${ivDetails.target_hours}h` : ''}
                         <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: 2 }}>
                           By {p.latestIv.performedBy?.first_name} {p.latestIv.performedBy?.last_name} ({new Date(p.latestIv.performed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
                         </div>
@@ -238,23 +394,34 @@ export default function ShiftEndorsement() {
                     )}
                   </div>
 
-                  {/* 4. Latest DAR Note / Transfers */}
+                  {/* 4. Nurse's Notes (DAR) & Transfers */}
                   <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--search-box-bg, #f8fafc)', border: '1px solid var(--admin-card-border, #e2e8f0)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: '#8b5cf6', marginBottom: 6 }}>
-                      <ArrowRightLeft size={13} /> DAR Note &amp; Room Moves
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', color: '#8b5cf6' }}>
+                        <FileText size={13} /> Nurse&apos;s Notes (DAR)
+                      </div>
+                      {(p.darNotes?.length > 0) && (
+                        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#8b5cf6' }}>{p.darNotes.length}</span>
+                      )}
                     </div>
                     {p.latestDar ? (
-                      <div style={{ fontSize: '0.8rem' }}>
-                        {darDetails.assessment || darDetails.data || p.latestDar.notes || p.latestDar.title}
-                        <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                          By {p.latestDar.performedBy?.first_name} {p.latestDar.performedBy?.last_name}
+                      <div style={{ fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {darDetails.data && <div><strong>D:</strong> {darDetails.data}</div>}
+                        {darDetails.assessment && <div><strong>A:</strong> {darDetails.assessment}</div>}
+                        {darDetails.result && <div><strong>R:</strong> {darDetails.result}</div>}
+                        {!darDetails.data && !darDetails.assessment && !darDetails.result && (
+                          <div>{p.latestDar.notes || p.latestDar.title}</div>
+                        )}
+                        <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 2 }}>
+                          By {p.latestDar.performedBy?.first_name} {p.latestDar.performedBy?.last_name} ({p.latestDar.shift?.toUpperCase()})
                         </div>
                       </div>
                     ) : (
-                      <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>No DAR notes yet</div>
+                      <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>No Nurse&apos;s Notes recorded yet</div>
                     )}
                     {p.recentRoomTransfers?.length > 0 && (
                       <div style={{ fontSize: '0.74rem', color: '#0284c7', marginTop: 4, fontWeight: 600 }}>
+                        <ArrowRightLeft size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />
                         Moved: {p.recentRoomTransfers[0].fromRoom?.room_number} → {p.recentRoomTransfers[0].toRoom?.room_number}
                       </div>
                     )}
@@ -284,6 +451,141 @@ export default function ShiftEndorsement() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* ── Nurse's Notes (DAR Format) — Shift Endorsement Modal ── */}
+      {notesModalPatient && (
+        <div className="modal-overlay" onClick={() => setNotesModalPatient(null)}>
+          <div className="modal pmed-form-modal" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <FileText size={18} color="#8b5cf6" /> Nurses Notes (DAR Format)
+                </h3>
+                <p className="modal-subtitle">
+                  {notesModalPatient.patient?.first_name} {notesModalPatient.patient?.last_name}
+                  {notesModalPatient.patient?.age ? ` • ${notesModalPatient.patient.age} yrs` : ''}
+                  {notesModalPatient.patient?.gender ? ` (${notesModalPatient.patient.gender})` : ''}
+                  {' '}• {notesModalPatient.room?.room_number || 'Ward'}{notesModalPatient.bed ? ` (${notesModalPatient.bed.bed_number})` : ''}
+                  {' '}• {SHIFT_LABELS[shiftFilter || activeShift] || activeShift}
+                </p>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setNotesModalPatient(null)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              {modalError && <div className="modal-alert-error">{modalError}</div>}
+
+              <div className="modal-subcard" style={{ marginBottom: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: '0.78rem', color: 'var(--admin-text-muted, #64748b)', marginBottom: 12 }}>
+                  <span>Attending Physician: <strong style={{ color: 'var(--admin-text)' }}>Dr. {notesModalPatient.doctor?.first_name} {notesModalPatient.doctor?.last_name}</strong></span>
+                  <span>Logged by: <strong style={{ color: 'var(--admin-text)' }}>{user?.first_name} {user?.last_name}</strong></span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div className="modal-form-group">
+                    <label>D — Data (Subjective &amp; Objective Endorsement Data)</label>
+                    <textarea
+                      rows={2}
+                      value={darForm.dar_data}
+                      onChange={(e) => setDarForm({ ...darForm, dar_data: e.target.value })}
+                      placeholder="Patient status, complaints, vital signs summary, IV / diet intake..."
+                    />
+                  </div>
+                  <div className="modal-form-group">
+                    <label>A — Assessment / Action (Nursing Interventions Taken)</label>
+                    <textarea
+                      rows={2}
+                      value={darForm.dar_assessment}
+                      onChange={(e) => setDarForm({ ...darForm, dar_assessment: e.target.value })}
+                      placeholder="Interventions, medications/orders carried out, referrals or precautions..."
+                    />
+                  </div>
+                  <div className="modal-form-group">
+                    <label>R — Result / Response (Outcome &amp; Endorsement Reminders)</label>
+                    <textarea
+                      rows={2}
+                      value={darForm.dar_result}
+                      onChange={(e) => setDarForm({ ...darForm, dar_result: e.target.value })}
+                      placeholder="Patient response, pending labs, tasks for incoming shift..."
+                    />
+                  </div>
+                  <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                    <label>Additional Endorsement Remarks (Optional)</label>
+                    <input
+                      value={darForm.notes}
+                      onChange={(e) => setDarForm({ ...darForm, notes: e.target.value })}
+                      placeholder="Extra reminders for incoming shift nurse..."
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', marginBottom: 8 }}>
+                Previous Shift Nurse&apos;s Notes ({(notesModalPatient.darNotes || (notesModalPatient.latestDar ? [notesModalPatient.latestDar] : [])).length})
+              </div>
+              {(() => {
+                const list = notesModalPatient.darNotes || (notesModalPatient.latestDar ? [notesModalPatient.latestDar] : []);
+                if (list.length === 0) {
+                  return (
+                    <div style={{ padding: 14, textAlign: 'center', fontSize: '0.84rem', color: '#94a3b8', background: 'var(--search-box-bg)', borderRadius: 8 }}>
+                      No previous Nurse&apos;s Notes recorded for this patient yet.
+                    </div>
+                  );
+                }
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {list.map((note) => {
+                      const d = note.details || {};
+                      return (
+                        <div key={note.id} style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--search-box-bg)', border: '1px solid var(--admin-card-border)', fontSize: '0.82rem' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                            <strong style={{ color: '#8b5cf6' }}>Shift: {note.shift?.toUpperCase()} &bull; {new Date(note.performed_at).toLocaleString()}</strong>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#2563eb' }}>
+                              By {note.performedBy?.first_name} {note.performedBy?.last_name}
+                            </span>
+                          </div>
+                          {d.data && <div><strong>D:</strong> {d.data}</div>}
+                          {d.assessment && <div><strong>A:</strong> {d.assessment}</div>}
+                          {d.result && <div><strong>R:</strong> {d.result}</div>}
+                          {note.notes && <div style={{ color: '#64748b', fontStyle: 'italic', marginTop: 2 }}>{note.notes}</div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="modal-footer" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button type="button" className="admin-btn-secondary" onClick={() => setNotesModalPatient(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingNote}
+                onClick={() => handleSubmitNurseNote({ alsoEndorse: false })}
+                className="action-btn outline"
+                style={{ padding: '9px 14px', fontSize: '0.84rem' }}
+              >
+                {savingNote ? 'Saving...' : "Save Nurse's Note"}
+              </button>
+              {canSignOff && (
+                <button
+                  type="button"
+                  disabled={savingNote}
+                  onClick={() => handleSubmitNurseNote({ alsoEndorse: true })}
+                  className="admin-btn-primary"
+                  style={{ background: '#7c3aed' }}
+                >
+                  {savingNote ? 'Saving...' : 'Save Note & Endorse to Next Shift'}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

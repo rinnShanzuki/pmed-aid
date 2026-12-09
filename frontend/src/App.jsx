@@ -11,6 +11,7 @@ import Unauthorized from './pages/Unauthorized';
 // Admin
 import AdminLayout from './components/admin/AdminLayout';
 import DoctorSchedule from './pages/common/DoctorSchedule';
+import NurseSchedule from './pages/common/NurseSchedule';
 import ShiftEndorsement from './pages/common/ShiftEndorsement';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
@@ -43,6 +44,7 @@ import DoctorLayout from './components/doctor/DoctorLayout';
 import DoctorDashboard from './pages/doctor/DoctorDashboard';
 import MyPatients from './pages/doctor/MyPatients';
 import PatientRecordDoctor from './pages/doctor/PatientRecord';
+import ConsultationChartingDoctor from './pages/doctor/ConsultationCharting';
 import Consultations from './pages/doctor/Consultations';
 import Prescriptions from './pages/doctor/Prescriptions';
 import MedicationPlans from './pages/doctor/MedicationPlans';
@@ -51,6 +53,7 @@ import MedicationPlans from './pages/doctor/MedicationPlans';
 import NurseLayout from './components/nurse/NurseLayout';
 import NurseDashboard from './pages/nurse/NurseDashboard';
 import AssignedPatients from './pages/nurse/AssignedPatients';
+import PatientActivityLogs from './pages/nurse/PatientActivityLogs';
 import MedAdministration from './pages/nurse/MedAdministration';
 import QrScanner from './pages/nurse/QrScanner';
 import MedMonitoring from './pages/nurse/MedMonitoring';
@@ -174,8 +177,10 @@ export default function App() {
               <Route path="users" element={<UserManagement />} />
               <Route path="patients" element={<PatientManagement />} />
               <Route path="patients/:id" element={<PatientRecordAdmin />} />
+              <Route path="patients/:id/consultations/:consultationId" element={<ConsultationChartingDoctor />} />
               <Route path="rooms" element={<RoomManagement />} />
               <Route path="doctor-schedule" element={<DoctorSchedule />} />
+              <Route path="nurse-schedule" element={<NurseSchedule />} />
               <Route path="admissions" element={<ClinicalLedger />} />
               <Route path="inventory" element={<PharmacyInventory />} />
               <Route path="qr-codes" element={<QrManagement />} />
@@ -193,13 +198,15 @@ export default function App() {
               <Route index element={<InfoDeskDashboard />} />
               <Route path="registration" element={<PatientRegistration />} />
               <Route path="admissions" element={<AdmissionManagement />} />
+              <Route path="rooms" element={<RoomManagement />} />
               <Route path="doctor-schedule" element={<DoctorSchedule />} />
+              <Route path="nurse-schedule" element={<NurseSchedule />} />
               <Route path="monitoring" element={<PatientMonitoring />} />
-              <Route path="endorsement" element={<ShiftEndorsement />} />
               <Route path="reports" element={<ReportsAnalytics />} />
               <Route path="prescriptions" element={<PrescriptionManagement />} />
               <Route path="qr-codes" element={<QrCodeManagement />} />
               <Route path="patients/:id" element={<PatientRecord />} />
+              <Route path="patients/:id/consultations/:consultationId" element={<ConsultationChartingDoctor />} />
               {/* <Route path="billing"      element={<BillingExpenses />} /> */}
             </Route>
 
@@ -221,7 +228,9 @@ export default function App() {
               <Route index element={<DoctorDashboard />} />
               <Route path="patients" element={<MyPatients />} />
               <Route path="patients/:id" element={<PatientRecordDoctor />} />
+              <Route path="patients/:id/consultations/:consultationId" element={<ConsultationChartingDoctor />} />
               <Route path="consultations" element={<Consultations />} />
+              <Route path="schedule" element={<DoctorSchedule />} />
               <Route path="prescriptions" element={<Prescriptions />} />
               <Route path="medication-plans" element={<MedicationPlans />} />
               <Route path="endorsement" element={<ShiftEndorsement />} />
@@ -235,10 +244,12 @@ export default function App() {
             }>
               <Route index element={<NurseDashboard />} />
               <Route path="patients" element={<AssignedPatients />} />
+              <Route path="patients/:admissionId/logs" element={<PatientActivityLogs />} />
               <Route path="administration" element={<MedAdministration />} />
               <Route path="scanner" element={<QrScanner />} />
               <Route path="monitoring" element={<MedMonitoring />} />
               <Route path="endorsement" element={<ShiftEndorsement />} />
+              <Route path="schedule" element={<NurseSchedule />} />
               <Route path="alerts" element={<AlertCenter />} />
             </Route>
 

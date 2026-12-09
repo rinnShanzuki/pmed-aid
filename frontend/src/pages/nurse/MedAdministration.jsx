@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { Pill, CheckCircle, Clock, XCircle, Search, QrCode } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { Html5QrcodeScanner } from 'html5-qrcode';
+import { canUseMedicationScanner } from '../../utils/nurseRole';
+import { Html5QrcodeScanner, Html5QrcodeScanType } from 'html5-qrcode';
 
 export default function MedAdministration() {
   const { user } = useAuth();
+  const canScan = canUseMedicationScanner(user);
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('pending'); // pending, completed, missed
@@ -23,7 +25,11 @@ export default function MedAdministration() {
     if (scanModal) {
       setScanError('');
       setScanSuccess('');
-      const scanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: { width: 250, height: 250 } }, false);
+      const scanner = new Html5QrcodeScanner("reader", {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+        supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_CAMERA],
+      }, false);
 
       let isProcessing = false;
       scanner.render(
@@ -123,7 +129,7 @@ export default function MedAdministration() {
                   <th>Medication</th>
                   <th>Route</th>
                   <th>Status</th>
-                  {filter === 'pending' && <th style={{ textAlign: 'right' }}>Actions</th>}
+                  {filter === 'pending' && canScan && <th style={{ textAlign: 'right' }}>Actions</th>}
                   {filter === 'completed' && <th>Administered By</th>}
                 </tr>
               </thead>
@@ -148,7 +154,7 @@ export default function MedAdministration() {
                         {s.status}
                       </span>
                     </td>
-                    {filter === 'pending' && (
+                    {filter === 'pending' && canScan && (
                       <td style={{ textAlign: 'right' }}>
                         <button className="btn-primary" onClick={() => setScanModal(s)} style={{ padding: '6px 12px', fontSize: '0.85rem', background: '#0ea5e9', borderColor: '#0284c7' }}>
                           <QrCode size={14} style={{ marginRight: 4 }} /> Scan Patient ID
@@ -170,7 +176,7 @@ export default function MedAdministration() {
         </div>
       </div>
 
-      {scanModal && (
+      {canScan && scanModal && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15,23,42,0.8)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setScanModal(null)}>
           <div style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 500, overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }} onClick={e => e.stopPropagation()}>
             <div style={{ padding: '20px 24px', borderBottom: '1px solid #e2e8f0' }}>

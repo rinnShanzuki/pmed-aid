@@ -11,6 +11,10 @@ async function ensureSchemaColumns() {
     { table: 'prescriptions', column: 'dispensed_at', ddl: 'DATETIME NULL' },
     { table: 'prescription_items', column: 'dispensed', ddl: 'TINYINT(1) NOT NULL DEFAULT 0' },
     { table: 'prescription_items', column: 'dispensed_at', ddl: 'DATETIME NULL' },
+    { table: 'nurse_schedules', column: 'duty_roles', ddl: 'JSON NULL' },
+    { table: 'consultations', column: 'history_physical_exam', ddl: 'JSON NULL' },
+    { table: 'consultations', column: 'review_of_system', ddl: 'JSON NULL' },
+    { table: 'consultations', column: 'doctor_orders', ddl: 'JSON NULL' },
   ];
 
   let addedAny = false;

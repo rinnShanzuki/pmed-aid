@@ -1,5 +1,6 @@
 const { User } = require('../models');
 const { validationResult } = require('express-validator');
+const { formatNurseRoles } = require('../middlewares/chargeNurseGuard');
 const { Op } = require('sequelize');
 
 exports.getAll = async (req, res, next) => {
@@ -42,11 +43,14 @@ exports.createUser = async (req, res, next) => {
     const department = role === 'doctor'
       ? String(req.body.department || '').trim()
       : (req.body.department ? String(req.body.department).trim() : 'General');
+    const staff_position = role === 'nurse' && req.body.staff_position
+      ? formatNurseRoles(req.body.staff_position)
+      : null;
 
     const existing = await User.findOne({ where: { email } });
     if (existing) return res.status(400).json({ success: false, message: 'Email already in use.' });
 
-    const user = await User.create({ first_name, last_name, email, password, role, department, is_active });
+    const user = await User.create({ first_name, last_name, email, password, role, department, staff_position, is_active });
 
     const { notifyAdmin } = require('../utils/notificationHelper');
     await notifyAdmin({
@@ -82,6 +86,14 @@ exports.update = async (req, res, next) => {
       updates.email = normalizedEmail;
     }
     if (req.body.role !== undefined) updates.role = req.body.role;
+    const nextRole = req.body.role || user.role;
+    if (req.body.staff_position !== undefined) {
+      updates.staff_position = nextRole === 'nurse' && req.body.staff_position
+        ? formatNurseRoles(req.body.staff_position)
+        : null;
+    } else if (req.body.role !== undefined && req.body.role !== 'nurse') {
+      updates.staff_position = null;
+    }
     if (req.body.department !== undefined) {
       updates.department = (req.body.role || user.role) === 'doctor'
         ? String(req.body.department).trim()

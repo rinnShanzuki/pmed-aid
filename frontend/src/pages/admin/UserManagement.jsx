@@ -3,6 +3,7 @@ import api from '../../services/api';
 import { Search, Plus, Pencil, Trash2, X, Users as UsersIcon } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
 import { validateEmail, validatePassword, validatePersonName } from '../../utils/validation';
+import { NurseRoleBadges } from '../../components/nurse/NurseRolePicker';
 
 const ROLE_COLORS = {
   admin: '#7c3aed',
@@ -231,6 +232,11 @@ export default function UserManagement() {
                     {u.role === 'doctor' && normalizeDoctorDepartment(u.department) && (
                       <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 3 }}>
                         Admission / Ward
+                      </div>
+                    )}
+                    {u.role === 'nurse' && (
+                      <div style={{ marginTop: 4 }}>
+                        <NurseRoleBadges roles={u.staff_position} emptyLabel="Off Duty" />
                       </div>
                     )}
                   </td>

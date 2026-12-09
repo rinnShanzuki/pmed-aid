@@ -392,6 +392,47 @@ html[data-theme="dark"] .pmed-form-modal .modal-subcard {
   font-weight: 600;
 }
 
+.form-input,
+.form-textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--admin-card-border, #cbd5e1);
+  background: var(--input-bg, #ffffff);
+  color: var(--admin-text, #0f172a);
+  font-size: 0.88rem;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.form-textarea {
+  min-height: 76px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.form-input:focus,
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--admin-accent, #3b82f6);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent, #3b82f6) 18%, transparent);
+}
+
+.form-input:disabled,
+.form-textarea:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+html[data-theme="dark"] .form-input,
+html[data-theme="dark"] .form-textarea {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :is(form, .modal-form-group, .form-group, .patient-field, .pmed-form-modal) :is(input, select, textarea) {
     transition: none;

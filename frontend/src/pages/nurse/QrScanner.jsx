@@ -1,18 +1,46 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
+import { canUseMedicationScanner, parseNurseRoles } from '../../utils/nurseRole';
 import { Scan, CheckCircle, AlertCircle, Pill, Camera, X, Clock } from 'lucide-react';
-import { Html5QrcodeScanner } from 'html5-qrcode';
+import { Html5QrcodeScanner, Html5QrcodeScanType } from 'html5-qrcode';
 
 export default function QrScanner() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const canScan = canUseMedicationScanner(user);
+  const activeRoles = parseNurseRoles(user?.staff_position);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null); // { patient, schedules }
   const [error, setError] = useState('');
   const [successToast, setSuccessToast] = useState('');
   const [administeringId, setAdministeringId] = useState(null);
+  const [scannerActive, setScannerActive] = useState(true);
 
   const scannerRef = useRef(null);
   const isProcessingRef = useRef(false);
   const resultRef = useRef(null);
+
+  function stopCamera() {
+    // Stop any active MediaStream tracks so the webcam hardware light turns off immediately
+    try {
+      const container = document.getElementById('qr-reader');
+      const videos = container ? container.querySelectorAll('video') : [];
+      videos.forEach((v) => {
+        if (v.srcObject && typeof v.srcObject.getTracks === 'function') {
+          v.srcObject.getTracks().forEach((track) => track.stop());
+          v.srcObject = null;
+        }
+      });
+    } catch (_) { }
+
+    if (scannerRef.current) {
+      const inst = scannerRef.current;
+      scannerRef.current = null;
+      inst.clear().catch(() => { });
+    }
+  }
 
   useEffect(() => {
     resultRef.current = result;
@@ -73,19 +101,16 @@ export default function QrScanner() {
           .sort((a, b) => new Date(a.scheduled_time) - new Date(b.scheduled_time));
       }
 
-      setResult({ patient: data.data.patient, schedules: targetSchedules });
+      setResult({ patient: data.data.patient, schedules: targetSchedules, qrCode: cleanCode });
 
-      // Pause scanner while modal is displayed if camera is currently scanning
-      try {
-        if (scannerRef.current?.getState && scannerRef.current.getState() === 2) {
-          scannerRef.current.pause(true);
-        }
-      } catch (_) { }
+      // Automatically turn camera off once scanning is completed
+      stopCamera();
+      setScannerActive(false);
     } catch (err) {
+      stopCamera();
+      setScannerActive(false);
       setError(err.response?.data?.message || 'Invalid or unassigned QR code.');
-      setTimeout(() => {
-        isProcessingRef.current = false;
-      }, 2000);
+      isProcessingRef.current = false;
     } finally {
       setLoading(false);
     }
@@ -93,24 +118,26 @@ export default function QrScanner() {
 
   function closeModal() {
     setResult(null);
-    try {
-      if (scannerRef.current?.getState && scannerRef.current.getState() === 3) {
-        scannerRef.current.resume();
-      }
-    } catch (_) { }
-    setTimeout(() => {
-      isProcessingRef.current = false;
-    }, 1500);
+    isProcessingRef.current = false;
+  }
+
+  function restartScanner() {
+    setError('');
+    setResult(null);
+    isProcessingRef.current = false;
+    setScannerActive(true);
   }
 
   useEffect(() => {
+    if (!canScan || !scannerActive) return;
     const timer = setTimeout(() => {
       const el = document.getElementById("qr-reader");
       if (!el) return;
 
       const scanner = new Html5QrcodeScanner("qr-reader", {
         fps: 10,
-        qrbox: { width: 250, height: 250 }
+        qrbox: { width: 250, height: 250 },
+        supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_CAMERA],
       }, false);
       scannerRef.current = scanner;
 
@@ -118,6 +145,8 @@ export default function QrScanner() {
         async (decodedText) => {
           if (isProcessingRef.current || resultRef.current) return;
           isProcessingRef.current = true;
+          stopCamera();
+          setScannerActive(false);
           await processQrCode(decodedText);
         },
         () => {
@@ -128,16 +157,17 @@ export default function QrScanner() {
 
     return () => {
       clearTimeout(timer);
-      if (scannerRef.current) {
-        scannerRef.current.clear().catch(() => { });
-      }
+      stopCamera();
     };
-  }, []);
+  }, [canScan, scannerActive]);
 
   async function handleAdminister(id, medName = '') {
     try {
       setAdministeringId(id);
-      await api.post(`/schedules/${id}/administer`, { notes: 'Administered via QR scan' });
+      await api.post(`/schedules/${id}/administer`, {
+        notes: 'Administered via QR scan',
+        qr_scan_reference: result?.qrCode || undefined,
+      });
 
       const patientName = result?.patient ? `${result.patient.first_name} ${result.patient.last_name}` : 'Patient';
       setSuccessToast(`${medName ? `${medName} dose` : 'Dose'} administered successfully for ${patientName}!`);
@@ -154,6 +184,39 @@ export default function QrScanner() {
     } finally {
       setAdministeringId(null);
     }
+  }
+
+  if (!canScan) {
+    const roleText = activeRoles.length > 0 ? activeRoles.join(' + ') : 'Off Duty';
+    return (
+      <div style={{ maxWidth: 640, margin: '32px auto', padding: '0 16px' }}>
+        <div className="id-card" style={{ textAlign: 'center', padding: '40px 28px' }}>
+          <Scan size={40} color="#64748b" style={{ marginBottom: 12 }} />
+          <h3 style={{ margin: '0 0 8px', color: 'var(--admin-text)' }}>QR Scanner Is for Medication Nurse Only</h3>
+          <p style={{ margin: '0 0 20px', color: 'var(--admin-text-muted)', fontSize: '0.9rem' }}>
+            You are currently in <strong>{roleText}</strong> mode. Medication wristband scanning is only open when <strong>Medication Nurse</strong> is selected for your shift in <strong>My Duty Schedule</strong>.
+          </p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => navigate('/nurse/schedule')}
+              style={{ padding: '10px 20px', borderRadius: 8 }}
+            >
+              Go to My Duty Schedule
+            </button>
+            <button
+              type="button"
+              className="action-btn outline"
+              onClick={() => navigate('/nurse/patients')}
+              style={{ padding: '10px 20px', borderRadius: 8 }}
+            >
+              Go to Ward Patients &amp; Activities
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -393,10 +456,31 @@ export default function QrScanner() {
           boxShadow: '0 0 0 1px rgba(226, 232, 240, 1), 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01)',
           position: 'relative'
         }}>
-          <div style={{ position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)', background: '#3b82f6', color: 'white', padding: '4px 16px', borderRadius: 20, fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', boxShadow: '0 2px 4px rgba(59,130,246,0.3)', zIndex: 10 }}>
-            Scanner
+          <div style={{ position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)', background: scannerActive ? '#3b82f6' : '#10b981', color: 'white', padding: '4px 16px', borderRadius: 20, fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', boxShadow: '0 2px 4px rgba(59,130,246,0.3)', zIndex: 10 }}>
+            {scannerActive ? 'Scanner' : 'Camera Off'}
           </div>
-          <div id="qr-reader" style={{ width: '100%', background: '#f8fafc', borderRadius: 16 }}></div>
+          {scannerActive ? (
+            <div id="qr-reader" style={{ width: '100%', background: '#f8fafc', borderRadius: 16 }}></div>
+          ) : (
+            <div style={{ padding: '44px 20px', textAlign: 'center', background: '#f8fafc', borderRadius: 16 }}>
+              <CheckCircle size={36} color="#10b981" style={{ marginBottom: 10 }} />
+              <div style={{ fontWeight: 700, fontSize: '1rem', color: '#0f172a', marginBottom: 6 }}>
+                {loading ? 'Verifying QR Code...' : 'Scanning Complete — Camera Turned Off'}
+              </div>
+              <p style={{ margin: '0 0 18px', fontSize: '0.86rem', color: '#64748b' }}>
+                Camera has been automatically stopped. Click below when ready to scan another wristband.
+              </p>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={restartScanner}
+                disabled={loading}
+                style={{ padding: '10px 20px', borderRadius: 10, display: 'inline-flex', alignItems: 'center', gap: 8 }}
+              >
+                <Camera size={16} /> Scan Another Wristband
+              </button>
+            </div>
+          )}
         </div>
 
 

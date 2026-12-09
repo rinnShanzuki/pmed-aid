@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   UserPlus,
   BedDouble,
+  Bed,
   FileSignature,
   Activity,
   Receipt,
@@ -13,8 +14,7 @@ import {
   Pill,
   ClipboardList,
   BarChart3,
-  CalendarDays,
-  ClipboardCheck
+  CalendarDays
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
 import ThemeToggle from '../common/ThemeToggle';
@@ -54,16 +54,18 @@ export default function InfoDeskLayout() {
     { path: '/info-desk', label: 'Dashboard', icon: LayoutDashboard, exact: true },
     { section: 'Management' },
     { path: '/info-desk/admissions', label: 'Admission Management', icon: BedDouble },
+    { path: '/info-desk/rooms', label: 'Rooms & Beds', icon: Bed },
     { path: '/info-desk/doctor-schedule', label: 'Doctor Duty Roster', icon: CalendarDays },
+    { path: '/info-desk/nurse-schedule', label: 'Nurse Duty Roster', icon: CalendarDays },
     { path: '/info-desk/prescriptions', label: 'Prescription Management', icon: FileSignature },
     { path: '/info-desk/registration', label: 'Patient Records', icon: UserPlus },
     { section: 'Monitoring' },
     { path: '/info-desk/monitoring', label: 'Patient Monitoring', icon: Activity },
-    { path: '/info-desk/endorsement', label: 'Shift Endorsement & Census', icon: ClipboardCheck },
     { path: '/info-desk/reports', label: 'Reports & Analytics', icon: BarChart3 },
   ];
 
   const getPageTitle = () => {
+    if (location.pathname.match(/^\/info-desk\/patients\/\d+\/consultations\/\d+/)) return 'Consultation Clinical Charting';
     if (location.pathname.startsWith('/info-desk/patients')) return 'Detailed Patient Record';
 
     const current = navItems.find(item =>

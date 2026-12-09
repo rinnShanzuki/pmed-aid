@@ -1,6 +1,8 @@
 const { Consultation, Patient, User, QrCode, AuditLog, Prescription, PrescriptionItem, Notification, Admission, Room } = require('../models');
 const { validationResult } = require('express-validator');
 const { notifyInfoDesk } = require('../utils/notificationHelper');
+const { resolveTodayDoctor } = require('./doctorScheduleController');
+const { getManilaDayBounds } = require('../utils/timezone');
 const sequelize = require('../config/db');
 const { Op } = require('sequelize');
 const { getIo } = require('../socket');
@@ -22,6 +24,35 @@ async function enrichConsultations(consultations) {
       });
       plain.prior_opd_consultation = priorOpd ? (priorOpd.toJSON ? priorOpd.toJSON() : priorOpd) : null;
     }
+    if (plain.admission_id && plain.consultation_type === 'inpatient_followup') {
+      const [initialWard, latestCompleted] = await Promise.all([
+        Consultation.findOne({
+          where: {
+            admission_id: plain.admission_id,
+            consultation_type: 'inpatient_initial',
+          },
+          attributes: ['id', 'history_physical_exam', 'review_of_system', 'doctor_orders', 'progress_notes', 'treatment_plan', 'vital_signs', 'chief_complaint', 'created_at', 'updated_at'],
+          order: [['created_at', 'DESC']],
+        }),
+        Consultation.findOne({
+          where: {
+            admission_id: plain.admission_id,
+            id: { [Op.ne]: plain.id },
+            status: 'completed',
+          },
+          attributes: ['id', 'consultation_type', 'doctor_orders', 'progress_notes', 'treatment_plan', 'vital_signs', 'doctor_notes', 'created_at', 'updated_at'],
+          order: [['created_at', 'DESC']],
+        }),
+      ]);
+      const latestOrdersSource = latestCompleted || initialWard;
+      plain.admission_hp = initialWard?.history_physical_exam || null;
+      plain.admission_ros = initialWard?.review_of_system || null;
+      plain.admission_initial_orders = latestOrdersSource?.doctor_orders || null;
+      plain.admission_last_progress_notes = latestOrdersSource?.progress_notes || null;
+      plain.admission_last_treatment_plan = latestOrdersSource?.treatment_plan || null;
+      plain.admission_last_vitals = latestOrdersSource?.vital_signs || null;
+      plain.admission_last_round_date = latestOrdersSource?.updated_at || latestOrdersSource?.created_at || null;
+    }
     enriched.push(plain);
   }
   return enriched;
@@ -29,14 +60,37 @@ async function enrichConsultations(consultations) {
 
 exports.create = async (req, res, next) => {
   try {
-    const { patient_id, doctor_id, notes, department, chief_complaint, vital_signs, scheduled_time } = req.body;
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Validation failed.', errors: errors.array() });
+    }
+
+    const { patient_id, notes, department, chief_complaint, vital_signs, scheduled_time, consultation_type } = req.body;
+    let doctor_id = req.body.doctor_id;
+
+    // Auto-assign whoever the attending physician is scheduled/on-duty for today
+    if (!doctor_id) {
+      const todayDoc = await resolveTodayDoctor();
+      if (!todayDoc) {
+        return res.status(400).json({
+          success: false,
+          message: 'No attending physician is scheduled or on duty for today. Please ask the duty doctor to activate their schedule in the Doctor Portal.',
+        });
+      }
+      doctor_id = todayDoc.id;
+    }
+
+    const resolvedType = ['inpatient_initial', 'inpatient_followup'].includes(consultation_type)
+      ? consultation_type
+      : 'inpatient_initial';
 
     const consultation = await Consultation.create({
       patient_id,
       doctor_id,
       status: 'waiting', // Explicitly set to waiting - NEW CONSULTATIONS START HERE
+      consultation_type: resolvedType,
       notes,
-      department,
+      department: department || 'ER',
       chief_complaint,
       vital_signs,
       scheduled_time
@@ -45,8 +99,8 @@ exports.create = async (req, res, next) => {
     const p = await Patient.findByPk(patient_id);
     await Notification.create({
       user_id: doctor_id,
-      title: 'New Consultation',
-      message: `A new patient (${p.first_name} ${p.last_name}) has been queued for your consultation.`,
+      title: 'New ER / Consultation Patient',
+      message: `${p.first_name} ${p.last_name} has proceeded to ER and is queued for your evaluation.`,
       type: 'alert',
       priority: 'medium',
       related_consultation_id: consultation.id
@@ -104,6 +158,13 @@ exports.getAll = async (req, res, next) => {
 
     if (req.user && req.user.role === 'doctor' && !req.query.patient_id && !req.query.admission_id) {
       where.doctor_id = req.user.id;
+    }
+    if (req.query.due_only === 'true') {
+      const { end: todayEnd } = getManilaDayBounds(new Date(), 0);
+      where[Op.or] = [
+        { scheduled_time: null },
+        { scheduled_time: { [Op.lte]: todayEnd } },
+      ];
     }
 
     const consultations = await Consultation.findAll({
@@ -318,6 +379,9 @@ exports.completeInpatient = async (req, res, next) => {
       doctor_notes,
       vital_signs,
       chief_complaint,
+      history_physical_exam,
+      review_of_system,
+      doctor_orders,
       next_consultation_date,
       handover
     } = req.body;
@@ -332,6 +396,9 @@ exports.completeInpatient = async (req, res, next) => {
       doctor_notes: doctor_notes !== undefined ? doctor_notes : consultation.doctor_notes,
       vital_signs: vital_signs !== undefined ? vital_signs : consultation.vital_signs,
       chief_complaint: chief_complaint !== undefined ? chief_complaint : consultation.chief_complaint,
+      history_physical_exam: history_physical_exam !== undefined ? history_physical_exam : consultation.history_physical_exam,
+      review_of_system: review_of_system !== undefined ? review_of_system : consultation.review_of_system,
+      doctor_orders: doctor_orders !== undefined ? doctor_orders : consultation.doctor_orders,
       next_consultation_date: next_consultation_date || null,
       status: 'completed',
     });
@@ -356,7 +423,11 @@ exports.completeInpatient = async (req, res, next) => {
             referring_doctor_id: consultation.referring_doctor_id || null,
             consultation_type: 'inpatient_followup',
             admitting_diagnosis: resolvedAdmittingDiagnosis,
+            diagnosis: diagnosis || resolvedAdmittingDiagnosis,
             treatment_plan: treatment_plan !== undefined ? treatment_plan : consultation.treatment_plan,
+            progress_notes: progress_notes !== undefined ? progress_notes : consultation.progress_notes,
+            chief_complaint: chief_complaint !== undefined ? chief_complaint : consultation.chief_complaint,
+            vital_signs: vital_signs !== undefined ? vital_signs : consultation.vital_signs,
             scheduled_time: next_consultation_date,
             status: 'waiting',
             notes: `Scheduled ward round on ${new Date(next_consultation_date).toLocaleDateString()}`

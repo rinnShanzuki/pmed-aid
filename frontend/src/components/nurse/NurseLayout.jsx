@@ -8,11 +8,13 @@ import {
   LogOut,
   Menu,
   X,
-  ClipboardCheck
+  ClipboardCheck,
+  CalendarDays
 } from 'lucide-react';
 import NotificationBell from '../common/NotificationBell';
 import ThemeToggle from '../common/ThemeToggle';
 import { useAuth } from '../../hooks/useAuth';
+import { isChargeNurseUser, canUseMedicationScanner, getNursePositionLabel } from '../../utils/nurseRole';
 import '../../styles/admin.css';
 import '../../styles/nurse.css';
 import '../../styles/infoDesk.css';
@@ -48,15 +50,28 @@ export default function NurseLayout() {
     requestLogout();
   };
 
-  const navItems = [
+  const canScan = canUseMedicationScanner(user);
+
+  const sidebarItems = [
+    { section: 'Main' },
     { path: '/nurse', label: 'Nurse Dashboard', mobileLabel: 'Home', icon: LayoutDashboard, exact: true },
+    { path: '/nurse/schedule', label: 'My Duty Schedule', mobileLabel: 'Duty', icon: CalendarDays },
+
+    { section: 'Ward & Medications' },
     { path: '/nurse/patients', label: 'Ward Patients & Activities', mobileLabel: 'Patients', icon: Users },
     { path: '/nurse/monitoring', label: 'Medication Schedule Monitoring', mobileLabel: 'Meds', icon: Activity },
+    ...(canScan ? [{ path: '/nurse/scanner', label: 'QR Scanner', mobileLabel: 'Scan', icon: ScanLine }] : []),
+
+    { section: 'Handover' },
     { path: '/nurse/endorsement', label: 'Shift Endorsement & Census', mobileLabel: 'Shift', icon: ClipboardCheck },
-    { path: '/nurse/scanner', label: 'QR Scanner', mobileLabel: 'Scan', icon: ScanLine },
   ];
 
+  const navItems = sidebarItems.filter((item) => !item.section);
+
   const getPageTitle = () => {
+    if (location.pathname.startsWith('/nurse/patients/') && location.pathname.endsWith('/logs')) {
+      return 'Patient Activity Logs';
+    }
     const current = navItems.find(item =>
       item.exact ? location.pathname === item.path : location.pathname.startsWith(item.path) && !item.exact
     );
@@ -83,6 +98,8 @@ export default function NurseLayout() {
   const initials = user
     ? `${user.first_name?.[0] || ''}${user.last_name?.[0] || ''}`.toUpperCase()
     : 'N';
+  const isChargeNurse = isChargeNurseUser(user);
+  const positionLabel = getNursePositionLabel(user);
 
   return (
     <div className="admin-layout">
@@ -120,7 +137,10 @@ export default function NurseLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          {navItems.map((item) => {
+          {sidebarItems.map((item, idx) => {
+            if (item.section) {
+              return <div key={`sec-${idx}`} className="sidebar-section-label">{item.section}</div>;
+            }
             const Icon = item.icon;
             return (
               <NavLink
@@ -144,7 +164,9 @@ export default function NurseLayout() {
               <span className="sidebar-user-name">
                 {user?.first_name} {user?.last_name}
               </span>
-              <span className="sidebar-user-role">Nurse</span>
+              <span className="sidebar-user-role" style={isChargeNurse ? { color: '#c084fc', fontWeight: 700 } : undefined}>
+                {positionLabel}
+              </span>
             </div>
           </div>
         </div>
@@ -161,6 +183,20 @@ export default function NurseLayout() {
               <Menu size={20} />
             </button>
             <h2 className="nurse-topbar-title" style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--admin-text)' }}>{getPageTitle()}</h2>
+            {isChargeNurse && (
+              <span style={{
+                marginLeft: 10,
+                padding: '3px 10px',
+                borderRadius: 999,
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                background: 'rgba(139, 92, 246, 0.14)',
+                color: '#7c3aed',
+                border: '1px solid rgba(139, 92, 246, 0.3)',
+              }}>
+                Charge Nurse Mode
+              </span>
+            )}
           </div>
           <div className="admin-topbar-right">
             {deferredPrompt && (

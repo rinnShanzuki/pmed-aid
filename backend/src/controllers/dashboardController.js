@@ -6,8 +6,9 @@ exports.overview = async (req, res, next) => {
   try {
     const { start: today, end: tomorrow } = getManilaDayBounds(new Date(), 0);
 
+    const nurseScopeWhere = { [Op.or]: [{ assigned_nurse_id: req.user.id }, { assigned_nurse_id: null }] };
     const admWhere = { status: 'admitted' };
-    if (req.user.role === 'nurse') admWhere.assigned_nurse_id = req.user.id;
+    if (req.user.role === 'nurse') Object.assign(admWhere, nurseScopeWhere);
     if (req.user.role === 'doctor') admWhere.attending_doctor_id = req.user.id;
 
     // Build the include for MedicationSchedule based on role
@@ -16,7 +17,7 @@ exports.overview = async (req, res, next) => {
       scheduleInclude = [{
         model: Admission,
         as: 'admission',
-        where: { assigned_nurse_id: req.user.id },
+        where: nurseScopeWhere,
         attributes: [],
       }];
     } else if (req.user.role === 'doctor') {
@@ -85,7 +86,7 @@ exports.medicationStatus = async (req, res, next) => {
       scheduleInclude = [{
         model: Admission,
         as: 'admission',
-        where: { assigned_nurse_id: req.user.id },
+        where: { [Op.or]: [{ assigned_nurse_id: req.user.id }, { assigned_nurse_id: null }] },
         attributes: ['id', 'patient_id', 'room_id'],
         include: [
           { model: Patient, as: 'patient', attributes: ['first_name', 'last_name'] },
@@ -167,7 +168,7 @@ exports.alerts = async (req, res, next) => {
         {
           model: Admission, as: 'admission',
           attributes: ['id', 'patient_id', 'room_id'],
-          where: req.user.role === 'nurse' ? { assigned_nurse_id: req.user.id } :
+          where: req.user.role === 'nurse' ? { [Op.or]: [{ assigned_nurse_id: req.user.id }, { assigned_nurse_id: null }] } :
             req.user.role === 'doctor' ? { attending_doctor_id: req.user.id } : undefined,
           include: [{ model: Room, as: 'room', attributes: ['room_number'] }],
         },

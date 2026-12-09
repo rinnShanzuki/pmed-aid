@@ -31,6 +31,9 @@ Consultation.init(
     admitting_diagnosis: { type: DataTypes.TEXT, allowNull: true },
     treatment_plan: { type: DataTypes.TEXT, allowNull: true },
     progress_notes: { type: DataTypes.TEXT, allowNull: true },
+    history_physical_exam: { type: DataTypes.JSON, allowNull: true },
+    review_of_system: { type: DataTypes.JSON, allowNull: true },
+    doctor_orders: { type: DataTypes.JSON, allowNull: true },
     referring_doctor_id: { type: DataTypes.INTEGER, allowNull: true },
   },
   {

@@ -194,14 +194,14 @@ export default function QrManagement() {
         <div className="stat-card">
           <div className="stat-card-top">
             <div className="stat-card-info">
-              <label>Bound to Accounts</label>
+              <label>Bound Passes</label>
               <div className="stat-value" style={{ color: '#22c55e' }}>{boundCount}</div>
             </div>
             <div className="stat-card-icon-box" style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e' }}>
               <ShieldCheck size={22} />
             </div>
           </div>
-          <div className="stat-card-sub">Actively linked to patient portals</div>
+          <div className="stat-card-sub">Linked to admission/Rx or portal</div>
         </div>
 
         <div className="stat-card">
@@ -361,10 +361,10 @@ export default function QrManagement() {
                               fontWeight: 600, background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e',
                               border: '1px solid rgba(34, 197, 94, 0.3)'
                             }}>
-                              <ShieldCheck size={13} /> Bound to Account
+                              <ShieldCheck size={13} /> {qr.boundUser || qr.bound_user_id ? 'Bound to Account' : 'Bound (Admitted & Rx)'}
                             </span>
                             <div style={{ color: '#94a3b8', fontSize: '0.78rem', marginTop: 2 }}>
-                              {qr.boundUser?.email || 'Registered User'}
+                              {qr.boundUser?.email || (qr.admission_id ? `Admission #${qr.admission_id}${qr.prescription_id ? ` • Rx #${qr.prescription_id}` : ''}` : 'Active Inpatient Pass')}
                             </div>
                           </div>
                         ) : (

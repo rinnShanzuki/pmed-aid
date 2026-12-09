@@ -1,8 +1,9 @@
-const { QrCode, MedicationSchedule, Patient, PrescriptionItem, User, Prescription } = require('../models');
+const { QrCode, MedicationSchedule, Patient, PrescriptionItem, User, Prescription, Admission, Room, Bed } = require('../models');
 const { generateQRDataURL } = require('../utils/qrGenerator');
 const { validationResult } = require('express-validator');
 const { Op } = require('sequelize');
 const { getManilaDayBounds } = require('../utils/timezone');
+const { parseNurseRoles } = require('../middlewares/chargeNurseGuard');
 
 exports.generate = async (req, res, next) => {
   try {
@@ -20,6 +21,13 @@ exports.generate = async (req, res, next) => {
 
 exports.scan = async (req, res, next) => {
   try {
+    if (req.user?.role === 'nurse' && !parseNurseRoles(req.user.staff_position).includes('Medication Nurse')) {
+      return res.status(403).json({
+        success: false,
+        message: 'QR scanning is only open when Medication Nurse is selected for your active shift.',
+      });
+    }
+
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(400).json({ success: false, errors: errors.array() });
 
@@ -36,7 +44,30 @@ exports.scan = async (req, res, next) => {
 
     const qrCode = await QrCode.findOne({
       where: { code },
-      include: [{ model: Patient, as: 'patient' }],
+      include: [
+        { model: Patient, as: 'patient' },
+        {
+          model: Admission,
+          as: 'admission',
+          include: [
+            { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+            { model: Bed, as: 'bed', attributes: ['id', 'bed_number'] },
+          ],
+        },
+        {
+          model: Prescription,
+          as: 'prescription',
+          attributes: ['id', 'admission_id', 'type', 'status'],
+          include: [{
+            model: Admission,
+            as: 'admission',
+            include: [
+              { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+              { model: Bed, as: 'bed', attributes: ['id', 'bed_number'] },
+            ],
+          }],
+        },
+      ],
     });
     if (!qrCode) return res.status(404).json({ success: false, message: 'QR code not found.' });
     if (qrCode.status === 'inactive') return res.status(400).json({ success: false, message: 'QR code is no longer active.' });
@@ -62,7 +93,18 @@ exports.scan = async (req, res, next) => {
       order: [['scheduled_time', 'ASC']],
     });
 
-    res.json({ success: true, data: { patient: qrCode.patient, qr_code: qrCode, schedules } });
+    const resolvedAdmission = qrCode.admission
+      || qrCode.prescription?.admission
+      || await Admission.findOne({
+        where: { patient_id: qrCode.patient_id, status: { [Op.in]: ['admitted', 'pending_transfer'] } },
+        include: [
+          { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+          { model: Bed, as: 'bed', attributes: ['id', 'bed_number'] },
+        ],
+        order: [['admission_date', 'DESC']],
+      });
+
+    res.json({ success: true, data: { patient: qrCode.patient, qr_code: qrCode, admission: resolvedAdmission, schedules } });
   } catch (error) { next(error); }
 };
 
@@ -91,8 +133,8 @@ exports.verify = async (req, res, next) => {
         type: qrCode.type,
         patient_id: qrCode.patient_id,
         admission_id: qrCode.admission_id,
-        is_bound: qrCode.status === 'bound',
-        is_active: qrCode.status === 'active',
+        is_bound: Boolean(qrCode.bound_user_id),
+        is_active: qrCode.status !== 'inactive',
         patient_name: `${qrCode.patient?.first_name || ''} ${qrCode.patient?.last_name || ''}`.trim(),
         patient: {
           first_name: qrCode.patient?.first_name || '',
@@ -116,7 +158,27 @@ exports.getByPatient = async (req, res, next) => {
       where: { patient_id: req.params.patientId },
       include: [
         { model: User, as: 'boundUser', attributes: ['id', 'email'] },
-        { model: Prescription, as: 'prescription', attributes: ['id', 'type', 'status'] },
+        {
+          model: Admission,
+          as: 'admission',
+          include: [
+            { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+            { model: Bed, as: 'bed', attributes: ['id', 'bed_number'] },
+          ],
+        },
+        {
+          model: Prescription,
+          as: 'prescription',
+          attributes: ['id', 'admission_id', 'type', 'status'],
+          include: [{
+            model: Admission,
+            as: 'admission',
+            include: [
+              { model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] },
+              { model: Bed, as: 'bed', attributes: ['id', 'bed_number'] },
+            ],
+          }],
+        },
       ],
       order: [['created_at', 'DESC']],
     });

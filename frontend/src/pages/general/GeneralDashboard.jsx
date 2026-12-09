@@ -196,26 +196,26 @@ export default function GeneralDashboard() {
 
         <div className="monitoring-stats-grid">
           <StatCard
-            icon={<BedDouble size={24} />} label="Total Confined" value={s.totalConfined}
-            sub="Currently admitted patients" bg="#eff6ff" color="#3b82f6"
+            icon={<BedDouble size={20} />} label="Total Confined" value={s.totalConfined}
+            sub="Currently admitted patients" bg="rgba(59, 130, 246, 0.14)" color="#3b82f6"
           />
           <StatCard
-            icon={<CheckCircle2 size={24} />} label="Given On Time"
-            value={<>{s.givenOnTime.count} <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#16a34a' }}>({s.givenOnTime.pct}%)</span></>}
-            sub="Doses completed on schedule" bg="#f0fdf4" color="#22c55e"
+            icon={<CheckCircle2 size={20} />} label="Given On Time"
+            value={<>{s.givenOnTime.count} <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#22c55e' }}>({s.givenOnTime.pct}%)</span></>}
+            sub="Doses completed on schedule" bg="rgba(34, 197, 94, 0.14)" color="#22c55e"
           />
           <StatCard
-            icon={<AlertTriangle size={24} />} label="Overdue / Missed"
-            value={<>{s.overdueMissed.count} <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#dc2626' }}>({s.overdueMissed.pct}%)</span></>}
-            sub="Passed scheduled time" bg="#fef2f2" color="#ef4444"
+            icon={<AlertTriangle size={20} />} label="Overdue / Missed"
+            value={<>{s.overdueMissed.count} <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#ef4444' }}>({s.overdueMissed.pct}%)</span></>}
+            sub="Passed scheduled time" bg="rgba(239, 68, 68, 0.14)" color="#ef4444"
           />
           <StatCard
-            icon={<Clock size={24} />} label="Pending / Upcoming" value={s.pendingUpcoming}
-            sub="Due within the next hour" bg="#fffbeb" color="#d97706"
+            icon={<Clock size={20} />} label="Pending / Upcoming" value={s.pendingUpcoming}
+            sub="Due within the next hour" bg="rgba(245, 158, 11, 0.14)" color="#f59e0b"
           />
           <StatCard
-            icon={<Activity size={24} />} label="In Progress" value={s.inProgress}
-            sub="Nurse mid-administration" bg="#f0f9ff" color="#0284c7"
+            icon={<Activity size={20} />} label="In Progress" value={s.inProgress}
+            sub="Nurse mid-administration" bg="rgba(14, 165, 233, 0.14)" color="#38bdf8"
           />
         </div>
 

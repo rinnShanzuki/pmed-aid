@@ -33,6 +33,7 @@ function issueTokenAndRespond(res, user, statusCode = 200, extra = {}) {
         last_name: user.last_name,
         role: user.role,
         department: user.department,
+        staff_position: user.staff_position || null,
       },
       ...extra,
     },
@@ -228,7 +229,7 @@ exports.qrBind = async (req, res, next) => {
     if (qrCode.status === 'inactive') {
       return res.status(400).json({ success: false, message: 'This QR code is no longer active.' });
     }
-    if (qrCode.status === 'bound') {
+    if (qrCode.status === 'bound' && qrCode.bound_user_id) {
       return res.status(400).json({
         success: false,
         message: 'This QR code has already been bound to an account. Each QR code can only be used once.',

@@ -30,7 +30,7 @@ const auth = async (req, res, next) => {
 
     const user = await User.findOne({
       where: { id: decoded.userId },
-      attributes: ['id', 'email', 'first_name', 'last_name', 'role', 'is_active'],
+      attributes: ['id', 'email', 'first_name', 'last_name', 'role', 'staff_position', 'is_active'],
     });
 
     if (!user) {

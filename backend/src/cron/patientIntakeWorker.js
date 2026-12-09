@@ -9,9 +9,12 @@ const {
   Room,
   QrCode,
   AuditLog,
-  Notification
+  Notification,
+  NursingActivity
 } = require('../models');
 const { notifyInfoDesk } = require('../utils/notificationHelper');
+const { getManilaShift, classifyMedicationActivity } = require('../utils/shiftHelper');
+const { checkAndQueuePrescriptionCompletionFollowup } = require('../utils/followupHelper');
 const { getIo } = require('../socket');
 
 function isAutoIntakeEnabled() {
@@ -147,7 +150,7 @@ async function processPatientIntakes() {
       },
       include: [
         { model: Patient, as: 'patient' },
-        { model: PrescriptionItem, as: 'prescriptionItem', attributes: ['id', 'medication_name', 'dosage'] },
+        { model: PrescriptionItem, as: 'prescriptionItem', attributes: ['id', 'medication_name', 'dosage', 'route'] },
         {
           model: Admission,
           as: 'admission',
@@ -216,6 +219,8 @@ async function processPatientIntakes() {
 
         const nurseName = nurse ? `${nurse.first_name} ${nurse.last_name}` : 'Ward Nurse';
         const roomName = schedule.admission.room?.room_number ? `Room ${schedule.admission.room.room_number}` : 'Inpatient Ward';
+        const classified = classifyMedicationActivity(schedule.prescriptionItem);
+        const shift = getManilaShift(takenAt);
 
         await schedule.update({
           status: 'administered',
@@ -229,8 +234,38 @@ async function processPatientIntakes() {
           schedule_id: schedule.id,
           patient_id: patient.id,
           action: 'administered',
+          activity_type: classified,
+          shift,
           performed_by: nurseId,
           notes: `Bedside QR verified. Administered by Nurse ${nurseName} (${roomName})`
+        });
+
+        const routeLower = String(schedule.prescriptionItem?.route || '').trim().toLowerCase();
+        const nursingActivityType = (
+          classified === 'antibiotic_injection'
+          || classified === 'iv_medication'
+          || classified === 'im_sc_injection'
+          || ['iv', 'im', 'sc'].includes(routeLower)
+        )
+          ? 'antibiotic_injection'
+          : 'oral_medication';
+        const medLabel = [schedule.prescriptionItem?.medication_name, schedule.prescriptionItem?.dosage].filter(Boolean).join(' ') || medName;
+
+        await NursingActivity.create({
+          admission_id: schedule.admission_id,
+          patient_id: patient.id,
+          performed_by: nurseId,
+          staff_role_context: 'medication_nurse',
+          shift,
+          activity_type: nursingActivityType,
+          title: medLabel,
+          details: {
+            medication: medLabel,
+            route_or_site: schedule.prescriptionItem?.route ? String(schedule.prescriptionItem.route).replace('_', ' ').toUpperCase() : 'ORAL',
+            verified_via: inHospitalQr.code,
+          },
+          notes: `Bedside QR verified. Administered by Nurse ${nurseName} (${roomName})`,
+          performed_at: takenAt,
         });
 
         if (AuditLog) {
@@ -278,8 +313,16 @@ async function processPatientIntakes() {
               medication_name: medName,
               administered_by_name: `Nurse ${nurseName}`
             });
+            io.emit('nursing_activity:created', {
+              admission_id: schedule.admission_id,
+              timestamp: takenAt,
+            });
           }
         } catch (_) {}
+
+        await checkAndQueuePrescriptionCompletionFollowup(schedule, {
+          performedById: nurseId,
+        });
 
         console.log(`[AutoIntake] 💉 Nurse ${nurseName} administered dose #${schedule.id} (${medName}) to ${patient.first_name} ${patient.last_name} in ${roomName} via QR scan`);
         confirmedCount++;

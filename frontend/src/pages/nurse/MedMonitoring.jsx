@@ -16,11 +16,13 @@ import {
   Activity
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { canUseMedicationScanner } from '../../utils/nurseRole';
 import { usePortalSync } from '../../hooks/usePortalSync';
 import AtRiskPatientsWidget from '../../components/common/AtRiskPatientsWidget';
 
 export default function MedMonitoring() {
   const { user } = useAuth();
+  const canScan = canUseMedicationScanner(user);
   const navigate = useNavigate();
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -170,29 +172,19 @@ export default function MedMonitoring() {
             alignItems: 'center',
             gap: 16,
             cursor: 'pointer',
-            borderColor: activeTab === 'overdue' ? '#ef4444' : '#e2e8f0',
-            background: activeTab === 'overdue' ? '#fff5f5' : '#ffffff'
+            borderColor: activeTab === 'overdue' ? '#ef4444' : 'var(--admin-card-border, #e2e8f0)',
+            background: activeTab === 'overdue' ? 'rgba(239, 68, 68, 0.08)' : undefined
           }}
         >
-          <div style={{
-            width: 48,
-            height: 48,
-            borderRadius: 12,
-            background: '#fee2e2',
-            color: '#dc2626',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0
-          }}>
-            <AlertTriangle size={24} />
+          <div className="stat-card-icon-box" style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' }}>
+            <AlertTriangle size={20} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Overdue Doses</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: overdueList.length > 0 ? '#dc2626' : '#0f172a', lineHeight: 1.2 }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Overdue Doses</div>
+            <div className="stat-card-value" style={{ color: overdueList.length > 0 ? '#ef4444' : 'var(--admin-text, #0f172a)' }}>
               {overdueList.length}
             </div>
-            <div style={{ fontSize: '0.78rem', color: overdueList.length > 0 ? '#ef4444' : '#94a3b8', marginTop: 2 }}>
+            <div style={{ fontSize: '0.78rem', color: overdueList.length > 0 ? '#ef4444' : 'var(--admin-text-muted, #94a3b8)', marginTop: 2 }}>
               {overdueList.length > 0 ? 'Requires attention' : 'All doses on time'}
             </div>
           </div>
@@ -209,29 +201,19 @@ export default function MedMonitoring() {
             alignItems: 'center',
             gap: 16,
             cursor: 'pointer',
-            borderColor: activeTab === 'due_soon' ? '#f59e0b' : '#e2e8f0',
-            background: activeTab === 'due_soon' ? '#fffbeb' : '#ffffff'
+            borderColor: activeTab === 'due_soon' ? '#f59e0b' : 'var(--admin-card-border, #e2e8f0)',
+            background: activeTab === 'due_soon' ? 'rgba(245, 158, 11, 0.08)' : undefined
           }}
         >
-          <div style={{
-            width: 48,
-            height: 48,
-            borderRadius: 12,
-            background: '#fef3c7',
-            color: '#d97706',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0
-          }}>
-            <Clock size={24} />
+          <div className="stat-card-icon-box" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' }}>
+            <Clock size={20} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Due in Next Hour</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: dueSoonList.length > 0 ? '#d97706' : '#0f172a', lineHeight: 1.2 }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Due in Next Hour</div>
+            <div className="stat-card-value" style={{ color: dueSoonList.length > 0 ? '#f59e0b' : 'var(--admin-text, #0f172a)' }}>
               {dueSoonList.length}
             </div>
-            <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 2 }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted, #94a3b8)', marginTop: 2 }}>
               Upcoming medication round
             </div>
           </div>
@@ -248,29 +230,19 @@ export default function MedMonitoring() {
             alignItems: 'center',
             gap: 16,
             cursor: 'pointer',
-            borderColor: activeTab === 'upcoming' ? '#3b82f6' : '#e2e8f0',
-            background: activeTab === 'upcoming' ? '#eff6ff' : '#ffffff'
+            borderColor: activeTab === 'upcoming' ? '#38bdf8' : 'var(--admin-card-border, #e2e8f0)',
+            background: activeTab === 'upcoming' ? 'rgba(56, 189, 248, 0.08)' : undefined
           }}
         >
-          <div style={{
-            width: 48,
-            height: 48,
-            borderRadius: 12,
-            background: '#e0f2fe',
-            color: '#0284c7',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0
-          }}>
-            <Pill size={24} />
+          <div className="stat-card-icon-box" style={{ background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8' }}>
+            <Pill size={20} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Upcoming Doses</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Upcoming Doses</div>
+            <div className="stat-card-value" style={{ color: 'var(--admin-text, #0f172a)' }}>
               {upcomingList.length}
             </div>
-            <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 2 }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted, #94a3b8)', marginTop: 2 }}>
               Nearest dose per patient
             </div>
           </div>
@@ -287,29 +259,19 @@ export default function MedMonitoring() {
             alignItems: 'center',
             gap: 16,
             cursor: 'pointer',
-            borderColor: activeTab === 'completed' ? '#10b981' : '#e2e8f0',
-            background: activeTab === 'completed' ? '#f0fdf4' : '#ffffff'
+            borderColor: activeTab === 'completed' ? '#22c55e' : 'var(--admin-card-border, #e2e8f0)',
+            background: activeTab === 'completed' ? 'rgba(34, 197, 94, 0.08)' : undefined
           }}
         >
-          <div style={{
-            width: 48,
-            height: 48,
-            borderRadius: 12,
-            background: '#dcfce7',
-            color: '#16a34a',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0
-          }}>
-            <CheckCircle size={24} />
+          <div className="stat-card-icon-box" style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e' }}>
+            <CheckCircle size={20} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}>Completed Today</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--admin-text-muted, #64748b)', fontWeight: 600 }}>Completed Today</div>
+            <div className="stat-card-value" style={{ color: 'var(--admin-text, #0f172a)' }}>
               {completedTodayList.length}
             </div>
-            <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 2 }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--admin-text-muted, #94a3b8)', marginTop: 2 }}>
               Successfully administered
             </div>
           </div>
@@ -456,7 +418,7 @@ export default function MedMonitoring() {
                   <th>Medication</th>
                   <th>Route</th>
                   <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Action</th>
+                  <th style={{ textAlign: 'right' }}>{canScan ? 'Action' : 'Administered By'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -561,14 +523,18 @@ export default function MedMonitoring() {
                       {/* Action */}
                       <td style={{ textAlign: 'right' }}>
                         {s.status === 'pending' ? (
-                          <button
-                            className="action-btn primary"
-                            onClick={() => navigate('/nurse/scanner')}
-                            style={{ padding: '6px 12px', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                            title="Scan wristband to administer"
-                          >
-                            <QrCode size={14} /> Scan
-                          </button>
+                          canScan ? (
+                            <button
+                              className="action-btn primary"
+                              onClick={() => navigate('/nurse/scanner')}
+                              style={{ padding: '6px 12px', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                              title="Scan wristband to administer"
+                            >
+                              <QrCode size={14} /> Scan
+                            </button>
+                          ) : (
+                            <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Awaiting Med Nurse</span>
+                          )
                         ) : isCompleted ? (
                           <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
                             {s.administeredBy ? `By ${s.administeredBy.last_name}` : 'Administered'}

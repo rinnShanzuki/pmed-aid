@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { usePortalSync } from '../../hooks/usePortalSync';
+import { useAuth } from '../../hooks/useAuth';
 import {
   Bed, Plus, Pencil, Trash2, X, Search, CheckCircle2,
   AlertCircle, Building2, Sparkles, LayoutGrid, List, Users
@@ -51,6 +52,9 @@ function getTypeMeta(roomType) {
 }
 
 export default function RoomManagement() {
+  const { user } = useAuth();
+  // Room/bed deletion is admin-only on the API; Information Desk can add, edit and manage beds.
+  const canDelete = user?.role === 'admin';
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -553,9 +557,11 @@ export default function RoomManagement() {
                         <button className="admin-action-btn edit" onClick={() => openEditModal(room)} title="Edit Room" style={{ width: 28, height: 28 }}>
                           <Pencil size={13} />
                         </button>
-                        <button className="admin-action-btn delete" onClick={() => openDeleteModal(room)} title="Delete Room" style={{ width: 28, height: 28 }}>
-                          <Trash2 size={13} />
-                        </button>
+                        {canDelete && (
+                          <button className="admin-action-btn delete" onClick={() => openDeleteModal(room)} title="Delete Room" style={{ width: 28, height: 28 }}>
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -758,9 +764,11 @@ export default function RoomManagement() {
                               <button className="admin-action-btn edit" onClick={() => openEditModal(room)} title="Edit Room">
                                 <Pencil size={15} />
                               </button>
-                              <button className="admin-action-btn delete" onClick={() => openDeleteModal(room)} title="Delete Room">
-                                <Trash2 size={15} />
-                              </button>
+                              {canDelete && (
+                                <button className="admin-action-btn delete" onClick={() => openDeleteModal(room)} title="Delete Room">
+                                  <Trash2 size={15} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -960,16 +968,18 @@ export default function RoomManagement() {
                         >
                           {bed.is_occupied ? 'Occupied' : 'Available'}
                         </button>
-                        <button
-                          type="button"
-                          className="admin-action-btn delete"
-                          onClick={() => handleDeleteBed(bed)}
-                          disabled={bed.is_occupied}
-                          title={bed.is_occupied ? 'Free bed before deleting' : 'Delete Bed'}
-                          style={{ width: 28, height: 28, opacity: bed.is_occupied ? 0.4 : 1 }}
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="admin-action-btn delete"
+                            onClick={() => handleDeleteBed(bed)}
+                            disabled={bed.is_occupied}
+                            title={bed.is_occupied ? 'Free bed before deleting' : 'Delete Bed'}
+                            style={{ width: 28, height: 28, opacity: bed.is_occupied ? 0.4 : 1 }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))
