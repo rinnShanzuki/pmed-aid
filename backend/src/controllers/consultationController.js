@@ -65,7 +65,17 @@ exports.create = async (req, res, next) => {
       return res.status(400).json({ success: false, message: errors.array()[0]?.msg || 'Validation failed.', errors: errors.array() });
     }
 
-    const { patient_id, notes, department, chief_complaint, vital_signs, scheduled_time, consultation_type } = req.body;
+    const {
+      patient_id,
+      notes,
+      department,
+      chief_complaint,
+      vital_signs,
+      scheduled_time,
+      consultation_type,
+      admission_id,
+      start_now,
+    } = req.body;
     let doctor_id = req.body.doctor_id;
 
     // Auto-assign whoever the attending physician is scheduled/on-duty for today
@@ -84,9 +94,147 @@ exports.create = async (req, res, next) => {
       ? consultation_type
       : 'inpatient_initial';
 
+    if (start_now === true || start_now === 'true') {
+      const { end: todayEnd } = getManilaDayBounds(new Date(), 0);
+      const outcome = await sequelize.transaction(async (t) => {
+        const existingActive = await Consultation.findOne({
+          where: {
+            patient_id,
+            [Op.or]: [
+              { status: 'in_session' },
+              {
+                status: 'waiting',
+                [Op.or]: [
+                  { scheduled_time: null },
+                  { scheduled_time: { [Op.lte]: todayEnd } },
+                ],
+              },
+            ],
+          },
+          order: [['created_at', 'DESC']],
+          transaction: t,
+        });
+
+        if (existingActive) {
+          return { existing: existingActive, invalidatedIds: [] };
+        }
+
+        const futureScheduled = await Consultation.findAll({
+          where: {
+            patient_id,
+            status: 'waiting',
+            scheduled_time: { [Op.gt]: todayEnd },
+          },
+          order: [['scheduled_time', 'ASC']],
+          transaction: t,
+        });
+
+        const latestScheduled = futureScheduled[0] || null;
+        const activeAdmission = admission_id
+          ? await Admission.findByPk(admission_id, { transaction: t })
+          : await Admission.findOne({
+              where: { patient_id, status: { [Op.in]: ['admitted', 'pending_transfer'] } },
+              order: [['admission_date', 'DESC']],
+              transaction: t,
+            });
+
+        const resolvedAdmissionId = activeAdmission?.id || latestScheduled?.admission_id || admission_id || null;
+        const lastCompleted = !latestScheduled
+          ? await Consultation.findOne({
+              where: { patient_id, status: { [Op.in]: ['completed', 'admitted'] } },
+              order: [['updated_at', 'DESC']],
+              transaction: t,
+            })
+          : null;
+
+        const seed = latestScheduled || lastCompleted;
+        const invalidatedIds = futureScheduled.map((c) => c.id);
+
+        if (invalidatedIds.length > 0) {
+          await Notification.destroy({
+            where: { related_consultation_id: { [Op.in]: invalidatedIds } },
+            transaction: t,
+          });
+          await Consultation.destroy({
+            where: { id: { [Op.in]: invalidatedIds } },
+            transaction: t,
+          });
+        }
+
+        const created = await Consultation.create({
+          patient_id,
+          doctor_id,
+          admission_id: resolvedAdmissionId,
+          referring_doctor_id: seed?.referring_doctor_id || null,
+          status: 'in_session',
+          consultation_type: resolvedAdmissionId ? 'inpatient_followup' : resolvedType,
+          department: resolvedAdmissionId ? 'Ward' : (department || 'ER'),
+          chief_complaint: chief_complaint || seed?.chief_complaint || null,
+          vital_signs: vital_signs || seed?.vital_signs || null,
+          admitting_diagnosis: seed?.admitting_diagnosis || activeAdmission?.diagnosis || seed?.diagnosis || null,
+          diagnosis: seed?.diagnosis || activeAdmission?.diagnosis || null,
+          treatment_plan: seed?.treatment_plan || activeAdmission?.treatment_plan || null,
+          progress_notes: activeAdmission?.progress_notes || seed?.progress_notes || null,
+          scheduled_time: null,
+          notes: notes || (invalidatedIds.length > 0
+            ? 'Consultation started early by attending physician (scheduled round invalidated).'
+            : 'Consultation started by attending physician.'),
+        }, { transaction: t });
+
+        return { created, invalidatedIds };
+      });
+
+      const targetId = outcome.existing ? outcome.existing.id : outcome.created.id;
+      const full = await Consultation.findByPk(targetId, {
+        include: [
+          { model: Patient, as: 'patient' },
+          { model: User, as: 'doctor', attributes: ['id', 'first_name', 'last_name', 'department'] },
+          {
+            model: Admission,
+            as: 'admission',
+            include: [{ model: Room, as: 'room', attributes: ['id', 'room_number', 'room_type'] }],
+          },
+        ],
+      });
+
+      if (!outcome.existing) {
+        await AuditLog.create({
+          user_id: req.user.id,
+          action: outcome.invalidatedIds.length > 0 ? 'consultation_reopened_early' : 'consultation_started',
+          entity_type: 'consultation',
+          entity_id: targetId,
+          details: {
+            patient_id,
+            doctor_id,
+            admission_id: full.admission_id,
+            invalidated_scheduled_ids: outcome.invalidatedIds,
+          },
+          ip_address: req.ip,
+        });
+      }
+
+      const io = getIo();
+      if (io) {
+        if (outcome.invalidatedIds.length > 0) {
+          io.emit('consultation:updated', { invalidated_ids: outcome.invalidatedIds, timestamp: new Date() });
+        }
+        if (!outcome.existing) {
+          io.emit('consultation:created', { consultation: full, timestamp: new Date() });
+        }
+      }
+
+      return res.status(outcome.existing ? 200 : 201).json({
+        success: true,
+        already_active: Boolean(outcome.existing),
+        invalidated_count: outcome.invalidatedIds.length,
+        data: full,
+      });
+    }
+
     const consultation = await Consultation.create({
       patient_id,
       doctor_id,
+      admission_id: admission_id || null,
       status: 'waiting', // Explicitly set to waiting - NEW CONSULTATIONS START HERE
       consultation_type: resolvedType,
       notes,

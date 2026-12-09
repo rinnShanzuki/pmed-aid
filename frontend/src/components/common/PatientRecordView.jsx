@@ -24,6 +24,14 @@ import {
   getVitalMetrics,
   hasPopulatedObjectData,
 } from '../../utils/patientRecordHelpers';
+import {
+  formatContraptionsSummary,
+  computeDaysInHospital,
+  OUT_CLEARANCE_DEPARTMENTS,
+  IN_EQUIPMENT_ITEMS,
+  openAdmissionSlipPrint,
+  openDischargeDocumentsPrint,
+} from '../../utils/hospitalFormPrints';
 import '../../styles/patient-record.css';
 
 const ACTIVITY_LABELS = {
@@ -189,6 +197,8 @@ export default function PatientRecordView({
 
   const [loading, setLoading] = useState(true);
   const [creatingConsult, setCreatingConsult] = useState(false);
+  const [showStartConsultModal, setShowStartConsultModal] = useState(false);
+  const [startConsultNotes, setStartConsultNotes] = useState('');
   const [patient, setPatient] = useState(null);
   const [consultations, setConsultations] = useState([]);
   const [admissions, setAdmissions] = useState([]);
@@ -273,28 +283,49 @@ export default function PatientRecordView({
     { id: 'timeline', label: 'Timeline', icon: <Clock size={17} /> },
   ];
 
-  async function handleNewConsultation() {
+  const upcomingScheduledConsultation = useMemo(
+    () => consultations.find((c) => c.status === 'waiting' && c.scheduled_time && toManilaYmd(c.scheduled_time) > toManilaYmd(new Date())) || null,
+    [consultations]
+  );
+
+  const existingActiveConsultation = useMemo(
+    () => consultations.find((c) =>
+      c.status === 'in_session' ||
+      (c.status === 'waiting' && (!c.scheduled_time || toManilaYmd(c.scheduled_time) <= toManilaYmd(new Date())))
+    ) || null,
+    [consultations]
+  );
+
+  function handleStartConsultationClick() {
+    if (!patient || creatingConsult) return;
+    if (existingActiveConsultation) {
+      navigate(`${basePath}/consultations`);
+      return;
+    }
+    setStartConsultNotes('');
+    setShowStartConsultModal(true);
+  }
+
+  async function confirmStartConsultation(e) {
+    e.preventDefault();
     if (!patient || creatingConsult) return;
     setCreatingConsult(true);
     try {
-      const payload = activeAdmission
-        ? {
-            patient_id: patient.id,
-            doctor_id: user.id,
-            admission_id: activeAdmission.id,
-            consultation_type: 'inpatient_followup',
-            notes: 'Ad-hoc Ward Round Consultation',
-          }
-        : {
-            patient_id: patient.id,
-            doctor_id: user.id,
-            consultation_type: 'inpatient_initial',
-            notes: 'Ad-hoc Consultation',
-          };
+      const payload = {
+        patient_id: patient.id,
+        doctor_id: user.id,
+        admission_id: activeAdmission?.id || null,
+        consultation_type: activeAdmission ? 'inpatient_followup' : 'inpatient_initial',
+        start_now: true,
+        notes: startConsultNotes.trim() || (upcomingScheduledConsultation
+          ? 'Emergency / early consultation started by doctor (scheduled round invalidated).'
+          : 'Consultation started by doctor.'),
+      };
       await api.post('/consultations', payload);
+      setShowStartConsultModal(false);
       navigate(`${basePath}/consultations`);
     } catch (err) {
-      alert('Failed to create consultation: ' + (err.response?.data?.message || err.message));
+      alert('Failed to start consultation: ' + (err.response?.data?.message || err.message));
     } finally {
       setCreatingConsult(false);
     }
@@ -370,9 +401,9 @@ export default function PatientRecordView({
           </div>
           {showNewConsultation && (
             <div className="pr-header-right" style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <button className="action-btn primary" disabled={creatingConsult} onClick={handleNewConsultation}>
+              <button className="action-btn primary" disabled={creatingConsult} onClick={handleStartConsultationClick}>
                 <Stethoscope size={16} />
-                {creatingConsult ? 'Opening...' : activeAdmission ? 'New Ward Round' : 'New Consultation'}
+                {creatingConsult ? 'Starting...' : 'Start Consultation'}
               </button>
             </div>
           )}
@@ -465,6 +496,8 @@ export default function PatientRecordView({
         <ConfinementSummaryModal
           admission={summaryModalAdmission}
           patient={patient}
+          consultations={consultations}
+          prescriptions={prescriptions}
           onClose={() => setSummaryModalAdmission(null)}
         />
       )}
@@ -481,8 +514,69 @@ export default function PatientRecordView({
         <DischargeSummaryModal
           record={summaryModalDischarge}
           patient={patient}
+          prescriptions={prescriptions}
+          qrCodes={qrCodes}
           onClose={() => setSummaryModalDischarge(null)}
         />
+      )}
+
+      {showStartConsultModal && (
+        <div className="pr-modal-overlay" onClick={() => !creatingConsult && setShowStartConsultModal(false)}>
+          <div className="pr-modal-dialog" style={{ maxWidth: 540 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="pr-modal-header">
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.12rem' }}>Start Consultation</h3>
+                <div style={{ fontSize: '0.84rem', color: 'var(--admin-text-muted, #64748b)', marginTop: 4 }}>
+                  <strong>{patient.first_name} {patient.last_name}</strong>{activeLocation ? ` • ${activeLocation}` : ''}
+                </div>
+              </div>
+              <button type="button" className="action-btn outline" disabled={creatingConsult} onClick={() => setShowStartConsultModal(false)} style={{ padding: '6px 10px' }} aria-label="Close Modal">
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={confirmStartConsultation}>
+              <div className="pr-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {upcomingScheduledConsultation ? (
+                  <div style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.35)', color: '#f59e0b', fontSize: '0.88rem', lineHeight: 1.5 }}>
+                    <strong>Scheduled Consultation Notice:</strong> Consultation #{String(upcomingScheduledConsultation.id).padStart(4, '0')} is scheduled for <strong>{formatDateOnly(upcomingScheduledConsultation.scheduled_time)}</strong>. Starting this consultation early (e.g. emergency or urgent reassessment) will <strong>invalidate that scheduled consultation</strong> and record this ongoing session instead.
+                  </div>
+                ) : (
+                  <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--admin-text-muted, #64748b)', lineHeight: 1.5 }}>
+                    Start an active, ongoing consultation session for this patient now? It will open immediately in your Consultation Queue.
+                  </p>
+                )}
+                <div className="pr-ro-field">
+                  <label className="pr-ro-label">Reason / Clinical Note (Optional)</label>
+                  <textarea
+                    rows={3}
+                    value={startConsultNotes}
+                    onChange={(e) => setStartConsultNotes(e.target.value)}
+                    placeholder="e.g. Emergency reassessment, sudden BP elevation, acute complaint..."
+                    style={{
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      border: '1px solid var(--admin-card-border, #334155)',
+                      background: 'var(--search-box-bg, #0f172a)',
+                      color: 'var(--admin-text, #f8fafc)',
+                      fontSize: '0.9rem',
+                      fontFamily: 'inherit',
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="pr-modal-footer">
+                <button type="button" className="action-btn outline" disabled={creatingConsult} onClick={() => setShowStartConsultModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="action-btn primary" disabled={creatingConsult}>
+                  <Stethoscope size={15} /> {creatingConsult ? 'Starting...' : 'Confirm & Start Consultation'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -596,7 +690,7 @@ function ConsultationSummaryModal({ consultation, patient, onClose, onViewFullCh
   );
 }
 
-function ConfinementSummaryModal({ admission, patient, onClose }) {
+function ConfinementSummaryModal({ admission, patient, consultations = [], prescriptions = [], onClose }) {
   useEffect(() => {
     const handleEsc = (e) => {
       if (e.key === 'Escape') onClose();
@@ -611,6 +705,21 @@ function ConfinementSummaryModal({ admission, patient, onClose }) {
   const statusLabel = a.discharge_requested && a.status === 'admitted'
     ? 'AWAITING DISCHARGE'
     : String(a.status || '').replace(/_/g, ' ').toUpperCase();
+
+  const handlePrintSlip = () => {
+    const admConsults = (consultations || []).filter((c) => String(c.admission_id) === String(a.id));
+    const latestWithOrders = [...admConsults].reverse().find((c) => c.doctor_orders) || admConsults[admConsults.length - 1] || null;
+    const activeMeds = (prescriptions || [])
+      .filter((rx) => String(rx.admission_id) === String(a.id) && rx.type === 'in_hospital')
+      .flatMap((rx) => rx.items || [])
+      .filter((item) => item.status === 'active');
+    openAdmissionSlipPrint({
+      admission: { ...a, patient },
+      consultation: latestWithOrders,
+      medications: activeMeds,
+      doctorOrders: latestWithOrders?.doctor_orders || null,
+    });
+  };
 
   return (
     <div className="pr-modal-overlay" onClick={onClose}>
@@ -692,6 +801,22 @@ function ConfinementSummaryModal({ admission, patient, onClose }) {
             </div>
           )}
 
+          {(a.side_drip || a.contraptions || a.special_endorsement) && (
+            <div className="pr-formal-section" style={{ marginTop: 16, marginBottom: 0 }}>
+              <div className="pr-formal-section-header">
+                <FileText size={14} />
+                <span>Admission Slip (Contraptions, Side Drip &amp; Endorsement)</span>
+              </div>
+              <div className="pr-formal-section-body">
+                <div className="pr-form-grid-2">
+                  <ReadOnlyField label="Side Drip" value={a.side_drip || 'None'} />
+                  <ReadOnlyField label="Contraptions Attached" value={formatContraptionsSummary(a.contraptions)} />
+                  <ReadOnlyField label="Special Endorsement" value={a.special_endorsement || '—'} spanFull multiline rows={2} />
+                </div>
+              </div>
+            </div>
+          )}
+
           {a.notes && (
             <div style={{ marginTop: 14 }}>
               <ReadOnlyField label="Admission Notes" value={a.notes} multiline rows={2} />
@@ -700,9 +825,9 @@ function ConfinementSummaryModal({ admission, patient, onClose }) {
         </div>
 
         <div className="pr-modal-footer">
-          <span style={{ fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)' }}>
-            Official confinement archive view — read-only record.
-          </span>
+          <button type="button" className="action-btn outline" onClick={handlePrintSlip} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <FileText size={15} /> Print Admission Slip
+          </button>
           <button type="button" className="action-btn primary" onClick={onClose}>Close</button>
         </div>
       </div>
@@ -1427,7 +1552,7 @@ function TabNursingCareLogs({ nursingActivities }) {
   );
 }
 
-function DischargeSummaryModal({ record, patient, onClose }) {
+function DischargeSummaryModal({ record, patient, prescriptions = [], qrCodes = [], onClose }) {
   useEffect(() => {
     const handleEsc = (e) => {
       if (e.key === 'Escape') onClose();
@@ -1441,10 +1566,22 @@ function DischargeSummaryModal({ record, patient, onClose }) {
   const isTransfer = d.status === 'transferred' || d.status === 'pending_transfer';
   const refDate = d.discharge_date || d.transferred_at || d.transfer_requested_at || d.discharge_requested_at;
   const roomLabel = `${d.room?.room_number || d.source_ward || 'Unassigned'}${d.bed?.bed_number ? ` • ${d.bed.bed_number}` : ''}`;
+  const slip = d.discharge_slip_data || null;
+  const dischargeRx = (prescriptions || []).find((rx) => String(rx.admission_id) === String(d.id) && rx.type === 'discharge') || null;
+  const dischargeQr = (qrCodes || []).find((q) => String(q.admission_id) === String(d.id) && q.type === 'discharge') || null;
+
+  const handlePrintDischargeForms = () => {
+    openDischargeDocumentsPrint({
+      admission: { ...d, patient },
+      prescription: dischargeRx,
+      qrCodeStr: dischargeQr?.code || '',
+      checkedByName: slip?.checked_by || '',
+    });
+  };
 
   return (
     <div className="pr-modal-overlay" onClick={onClose}>
-      <div className="pr-modal-dialog" style={{ maxWidth: 880 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div className="pr-modal-dialog" style={{ maxWidth: 920 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="pr-modal-header">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -1487,10 +1624,17 @@ function DischargeSummaryModal({ record, patient, onClose }) {
               <div className="pr-form-grid-3">
                 <ReadOnlyField label="Confinement Reference" value={`Confinement #${String(d.id).padStart(4, '0')}`} />
                 <ReadOnlyField label="Final Diagnosis" value={d.final_diagnosis || d.diagnosis} />
+                <ReadOnlyField label="Code No. (ICD / RVU)" value={d.icd_code || d.source_icd_rvu_code || '—'} />
                 <ReadOnlyField label="Condition upon Discharge" value={d.condition_at_discharge || d.source_result} />
-                <ReadOnlyField label={isPending ? 'Discharge Requested' : 'Discharge Date'} value={formatDateTime(refDate)} />
+                <ReadOnlyField label="Disposition" value={d.discharge_disposition || d.source_disposition || 'Discharged'} />
+                <ReadOnlyField label="No. of Days in Hospital" value={computeDaysInHospital(d.admission_date, d.discharge_date, d.source_total_days)} />
+                <ReadOnlyField label={isPending ? 'Discharge Requested' : 'Discharge Date & Time'} value={formatDateTime(refDate)} />
                 <ReadOnlyField label="Attending Physician" value={d.doctor ? formatDoctorName(d.doctor) : (d.source_admitting_physician || '—')} />
                 <ReadOnlyField label="Follow-up Date" value={formatDateOnly(d.follow_up_date)} />
+              </div>
+              <div className="pr-form-grid-2" style={{ marginTop: 14 }}>
+                <ReadOnlyField label="Complication" value={d.complication || 'None'} />
+                <ReadOnlyField label="Surgical Procedure / Pathological Reports" value={d.surgical_procedure || 'None'} />
               </div>
               <div style={{ marginTop: 14 }}>
                 <ReadOnlyField label="Summary / Discharge Notes" value={d.discharge_summary || d.discharge_notes} multiline rows={3} />
@@ -1498,14 +1642,44 @@ function DischargeSummaryModal({ record, patient, onClose }) {
               <div style={{ marginTop: 14 }}>
                 <ReadOnlyField label="Follow-up Instructions" value={d.follow_up_instructions} multiline rows={2} />
               </div>
+
+              {slip && (
+                <div className="pr-formal-section" style={{ marginTop: 16, marginBottom: 0 }}>
+                  <div className="pr-formal-section-header">
+                    <ClipboardList size={14} />
+                    <span>Discharge Slip — Clearance &amp; Equipment Checklist</span>
+                  </div>
+                  <div className="pr-formal-section-body">
+                    <div className="pr-form-grid-2">
+                      <ReadOnlyField
+                        label="OUT Clearance"
+                        value={OUT_CLEARANCE_DEPARTMENTS.filter((dept) => slip.out_clearance?.[dept.key]).map((dept) => dept.label).join(', ') || 'None checked'}
+                      />
+                      <ReadOnlyField
+                        label="IN / Returned Equipment"
+                        value={IN_EQUIPMENT_ITEMS.filter((eq) => slip.in_equipment?.[eq.key]).map((eq) => eq.label).join(', ') || 'None checked'}
+                      />
+                    </div>
+                    <div className="pr-form-grid-3" style={{ marginTop: 12 }}>
+                      <ReadOnlyField label="PhilHealth" value={slip.philhealth_status || '—'} />
+                      <ReadOnlyField label="Checked By" value={slip.checked_by || '—'} />
+                      <ReadOnlyField label="Clearance Remarks" value={slip.remarks || '—'} />
+                    </div>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
 
         <div className="pr-modal-footer">
-          <span style={{ fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)' }}>
-            Official discharge &amp; transfer archive view — read-only record.
-          </span>
+          {!isTransfer ? (
+            <button type="button" className="action-btn outline" onClick={handlePrintDischargeForms} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <FileText size={15} /> Print Discharge Forms (Home Med / Slip / Face Sheet)
+            </button>
+          ) : (
+            <span style={{ fontSize: '0.8rem', color: 'var(--admin-text-muted, #64748b)' }}>Transfer record archive</span>
+          )}
           <button type="button" className="action-btn primary" onClick={onClose}>Close</button>
         </div>
       </div>

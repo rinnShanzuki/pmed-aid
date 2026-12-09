@@ -15,6 +15,14 @@ async function ensureSchemaColumns() {
     { table: 'consultations', column: 'history_physical_exam', ddl: 'JSON NULL' },
     { table: 'consultations', column: 'review_of_system', ddl: 'JSON NULL' },
     { table: 'consultations', column: 'doctor_orders', ddl: 'JSON NULL' },
+    { table: 'admissions', column: 'side_drip', ddl: 'VARCHAR(255) NULL' },
+    { table: 'admissions', column: 'contraptions', ddl: 'JSON NULL' },
+    { table: 'admissions', column: 'special_endorsement', ddl: 'TEXT NULL' },
+    { table: 'admissions', column: 'discharge_disposition', ddl: 'VARCHAR(100) NULL' },
+    { table: 'admissions', column: 'complication', ddl: 'TEXT NULL' },
+    { table: 'admissions', column: 'surgical_procedure', ddl: 'TEXT NULL' },
+    { table: 'admissions', column: 'icd_code', ddl: 'VARCHAR(150) NULL' },
+    { table: 'admissions', column: 'discharge_slip_data', ddl: 'JSON NULL' },
   ];
 
   let addedAny = false;

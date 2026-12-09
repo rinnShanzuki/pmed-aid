@@ -4,11 +4,13 @@ import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
 import { Stethoscope, Search, Plus, Save, CheckCircle, LogOut, AlertCircle, Pill, ArrowLeft, ArrowRight, Trash2, User, Clock, FileText, BedDouble, Send, Activity, Ambulance, ArrowRightLeft, ClipboardList, ChevronDown, ChevronUp } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
 import TransferModals from '../../components/common/TransferModals';
+import IcdCodeAutoField from '../../components/common/IcdCodeAutoField';
 import { validateMedicationItem, validateVitalSigns } from '../../utils/validation';
 import { parseMedicationDosage, ALL_DOSAGE_UNITS } from '../../utils/medicationParser';
 import HistoryPhysicalExamForm, { createEmptyHistoryPhysicalExam } from '../../components/doctor/HistoryPhysicalExamForm';
 import ReviewOfSystemForm, { createEmptyReviewOfSystem } from '../../components/doctor/ReviewOfSystemForm';
 import ProgressNotesOrdersForm, { createEmptyDoctorOrders } from '../../components/doctor/ProgressNotesOrdersForm';
+import { CONDITION_ON_DISCHARGE_OPTIONS, DISCHARGE_DISPOSITION_OPTIONS } from '../../utils/hospitalFormPrints';
 
 export default function Consultations() {
   const { on, off } = useRealtimeSync();
@@ -50,6 +52,19 @@ export default function Consultations() {
   const [showAdmissionConfirm, setShowAdmissionConfirm] = useState(false);
   const [submittingAdmission, setSubmittingAdmission] = useState(false);
   const [transferModal, setTransferModal] = useState({ mode: null, admission: null });
+  const [showDischargeModal, setShowDischargeModal] = useState(false);
+  const [submittingDischarge, setSubmittingDischarge] = useState(false);
+  const [dischargeForm, setDischargeForm] = useState({
+    final_diagnosis: '',
+    condition_at_discharge: 'Improved',
+    discharge_disposition: 'Discharged',
+    complication: '',
+    surgical_procedure: '',
+    icd_code: '',
+    follow_up_date: '',
+    discharge_summary: '',
+    follow_up_instructions: 'Follow prescribed take-home medications.',
+  });
 
   useEffect(() => {
     fetchData();
@@ -382,12 +397,39 @@ export default function Consultations() {
     } catch (err) { setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to complete inpatient consultation.'); }
   }
 
-  async function requestDischargeFromSession() {
-    if (!selectedRecord.admission_id) { setError('Patient is not currently admitted.'); return; }
-    if (!window.confirm('Request discharge for this patient?')) return;
+  function openDischargeModalFromSession() {
+    if (!selectedRecord?.admission_id) {
+      setError('Patient is not currently admitted.');
+      return;
+    }
     const dischargeItems = showPrescriptionForm ? resolveItemsBeforeSubmit() : prescriptionItems;
     if (showPrescriptionForm && dischargeItems === null) return;
     setError('');
+    setDischargeForm({
+      final_diagnosis: admittingDiagnosis || diagnosis || selectedRecord.admission?.diagnosis || '',
+      condition_at_discharge: selectedRecord.admission?.condition_at_discharge || 'Improved',
+      discharge_disposition: selectedRecord.admission?.discharge_disposition || 'Discharged',
+      complication: selectedRecord.admission?.complication || '',
+      surgical_procedure: selectedRecord.admission?.surgical_procedure || '',
+      icd_code: selectedRecord.admission?.icd_code || selectedRecord.admission?.source_icd_rvu_code || '',
+      follow_up_date: nextConsultationDate || '',
+      discharge_summary: progressNotes || notes || treatmentPlan || 'Patient stable for discharge.',
+      follow_up_instructions: notes || 'Follow prescribed take-home medications.',
+    });
+    setShowDischargeModal(true);
+  }
+
+  async function submitDischargeFromSession(e) {
+    e.preventDefault();
+    if (!selectedRecord?.admission_id) return;
+    if (!dischargeForm.final_diagnosis.trim()) {
+      setError('Please enter Final Diagnosis for the Clinical Face Sheet.');
+      return;
+    }
+    const dischargeItems = showPrescriptionForm ? resolveItemsBeforeSubmit() : prescriptionItems;
+    if (showPrescriptionForm && dischargeItems === null) return;
+    setError('');
+    setSubmittingDischarge(true);
     try {
       if (dischargeItems.length > 0) {
         await api.post('/prescriptions', {
@@ -395,19 +437,25 @@ export default function Consultations() {
           admission_id: selectedRecord.admission_id,
           patient_id: selectedRecord.patient_id,
           type: 'discharge',
-          notes: notes || 'Take-home discharge medications',
-          items: dischargeItems.map(({ id, ...item }) => item)
+          notes: dischargeForm.follow_up_instructions || notes || 'Take-home discharge medications',
+          items: dischargeItems.map(({ id, ...item }) => item),
         });
       }
       await api.post(`/admissions/${selectedRecord.admission_id}/request-discharge`, {
-        discharge_summary: progressNotes || notes || treatmentPlan || 'Patient stable for discharge.',
-        final_diagnosis: admittingDiagnosis || diagnosis,
-        follow_up_instructions: notes || 'Follow prescribed take-home medications.'
+        ...dischargeForm,
+        follow_up_date: dischargeForm.follow_up_date || null,
+        notes: dischargeForm.follow_up_instructions || notes,
       });
       await completeInpatientConsultation(false, true);
-      setSuccess('Discharge requested and inpatient session finalized!');
-      setModal(null); setTimeout(() => { setSuccess(''); fetchData(); }, 2000);
-    } catch (err) { setError(err.response?.data?.message || 'Failed to request discharge.'); }
+      setShowDischargeModal(false);
+      setSuccess('Discharge & Clinical Face Sheet outcomes submitted to Info Desk!');
+      setModal(null);
+      setTimeout(() => { setSuccess(''); fetchData(); }, 2000);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to request discharge.');
+    } finally {
+      setSubmittingDischarge(false);
+    }
   }
 
   const listToFilter = consultations;
@@ -547,7 +595,7 @@ export default function Consultations() {
                   <CheckCircle size={16} /> {isInitialErAdmission ? 'Save 24-Hr Prescription & Request Admission' : 'Save Prescription & Complete Session'}
                 </button>
                 {selectedRecord?.admission_id && (
-                  <button onClick={requestDischargeFromSession} style={{ ...actionBtn, background: '#f59e0b', color: '#fff', flex: 1, padding: '12px' }}>
+                  <button type="button" onClick={openDischargeModalFromSession} style={{ ...actionBtn, background: '#f59e0b', color: '#fff', flex: 1, padding: '12px' }}>
                     <LogOut size={16} /> Request Discharge
                   </button>
                 )}
@@ -565,6 +613,155 @@ export default function Consultations() {
             setTimeout(() => setSuccess(''), 3500);
           }}
         />
+
+        {renderDischargeModal()}
+      </div>
+    );
+  }
+
+  function renderDischargeModal() {
+    if (!showDischargeModal || !selectedRecord) return null;
+    return (
+      <div className="modal-overlay" onClick={() => !submittingDischarge && setShowDischargeModal(false)}>
+        <div className="modal pmed-form-modal" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-header">
+            <div>
+              <h3>Discharge &amp; Clinical Face Sheet Summary</h3>
+              <p className="modal-subtitle">
+                Complete final clinical outcomes for <strong>{selectedRecord.patient?.first_name} {selectedRecord.patient?.last_name}</strong> before Info Desk clearance.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="modal-close"
+              onClick={() => !submittingDischarge && setShowDischargeModal(false)}
+              aria-label="Close modal"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            </button>
+          </div>
+          <form onSubmit={submitDischargeFromSession} className="modal-form">
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12, alignItems: 'start' }}>
+                <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                  <label>Final Diagnosis *</label>
+                  <input
+                    style={inp}
+                    value={dischargeForm.final_diagnosis}
+                    onChange={(e) => setDischargeForm((prev) => ({ ...prev, final_diagnosis: e.target.value }))}
+                    placeholder="Final clinical diagnosis"
+                    required
+                  />
+                </div>
+                <IcdCodeAutoField
+                  diagnosis={dischargeForm.final_diagnosis}
+                  procedure={dischargeForm.surgical_procedure}
+                  value={dischargeForm.icd_code}
+                  onChange={(code) => setDischargeForm((prev) => ({ ...prev, icd_code: code }))}
+                  inputStyle={inp}
+                  resetKey={`${selectedRecord.admission_id}-${showDischargeModal}`}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                  <label>Condition on Discharge</label>
+                  <select
+                    style={inp}
+                    value={dischargeForm.condition_at_discharge}
+                    onChange={(e) => setDischargeForm((prev) => ({ ...prev, condition_at_discharge: e.target.value }))}
+                  >
+                    {CONDITION_ON_DISCHARGE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                  <label>Disposition</label>
+                  <select
+                    style={inp}
+                    value={dischargeForm.discharge_disposition}
+                    onChange={(e) => setDischargeForm((prev) => ({ ...prev, discharge_disposition: e.target.value }))}
+                  >
+                    {DISCHARGE_DISPOSITION_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                <label>Complication</label>
+                <input
+                  style={inp}
+                  value={dischargeForm.complication}
+                  onChange={(e) => setDischargeForm((prev) => ({ ...prev, complication: e.target.value }))}
+                  placeholder="None / specify complications if any"
+                />
+              </div>
+
+              <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                <label>Surgical Procedure / Pathological Reports</label>
+                <textarea
+                  style={inp}
+                  rows={2}
+                  value={dischargeForm.surgical_procedure}
+                  onChange={(e) => setDischargeForm((prev) => ({ ...prev, surgical_procedure: e.target.value }))}
+                  placeholder="Procedures performed or pathology findings (leave blank if none)..."
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 }}>
+                <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                  <label>Follow-Up Date</label>
+                  <input
+                    type="date"
+                    style={inp}
+                    value={dischargeForm.follow_up_date}
+                    onChange={(e) => setDischargeForm((prev) => ({ ...prev, follow_up_date: e.target.value }))}
+                  />
+                </div>
+                <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                  <label>Home Medication / Follow-up Instructions</label>
+                  <input
+                    style={inp}
+                    value={dischargeForm.follow_up_instructions}
+                    onChange={(e) => setDischargeForm((prev) => ({ ...prev, follow_up_instructions: e.target.value }))}
+                    placeholder="Return for OPD follow-up, diet, meds..."
+                  />
+                </div>
+              </div>
+
+              <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                <label>Discharge Summary</label>
+                <textarea
+                  style={inp}
+                  rows={2}
+                  value={dischargeForm.discharge_summary}
+                  onChange={(e) => setDischargeForm((prev) => ({ ...prev, discharge_summary: e.target.value }))}
+                  placeholder="Clinical course summary upon discharge..."
+                />
+              </div>
+            </div>
+            <div className="modal-footer" style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="admin-btn-secondary"
+                disabled={submittingDischarge}
+                onClick={() => setShowDischargeModal(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingDischarge}
+                style={{ ...actionBtn, background: '#f59e0b', color: '#fff', padding: '10px 18px' }}
+              >
+                <LogOut size={16} /> {submittingDischarge ? 'Submitting...' : 'Submit Discharge Request'}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     );
   }
@@ -1126,7 +1323,7 @@ export default function Consultations() {
                             </button>
                           </>
                         )}
-                        <button onClick={requestDischargeFromSession} style={{ ...actionBtn, background: '#f59e0b', color: '#fff', flex: 1, minWidth: 180, padding: '12px' }}>
+                        <button type="button" onClick={openDischargeModalFromSession} style={{ ...actionBtn, background: '#f59e0b', color: '#fff', flex: 1, minWidth: 180, padding: '12px' }}>
                           <LogOut size={16} /> Request Discharge
                         </button>
                       </div>
@@ -1227,6 +1424,8 @@ export default function Consultations() {
             setTimeout(() => setSuccess(''), 3500);
           }}
         />
+
+        {renderDischargeModal()}
       </div>
     );
   }

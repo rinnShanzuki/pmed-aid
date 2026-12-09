@@ -17,7 +17,8 @@ exports.create = async (req, res, next) => {
       discharge_summary, discharge_assessment, follow_up_date, follow_up_instructions,
       occupation, place_of_birth, religion, nationality, next_of_kin, relationship, emergency_contact_address,
       category_of_patient, admission_entry_type, watcher_count, oxygen_required, consent_signed, philhealth_nbb,
-      refusal_reason, status: requestedStatus
+      refusal_reason, status: requestedStatus,
+      side_drip, contraptions, special_endorsement
     } = req.body;
 
     let attending_doctor_id = req.body.attending_doctor_id;
@@ -92,7 +93,10 @@ exports.create = async (req, res, next) => {
       next_of_kin: next_of_kin || null,
       relationship: relationship || null,
       emergency_contact_address: emergency_contact_address || null,
-      category_of_patient: category_of_patient || null
+      category_of_patient: category_of_patient || null,
+      side_drip: side_drip || null,
+      contraptions: contraptions || null,
+      special_endorsement: special_endorsement || null
     });
 
     if (consultation_id) {
@@ -360,11 +364,33 @@ exports.requestDischarge = async (req, res, next) => {
     if (!admission) return res.status(404).json({ success: false, message: 'Admission not found.' });
     if (admission.status === 'discharged') return res.status(400).json({ success: false, message: 'Patient already discharged.' });
 
+    const {
+      notes,
+      discharge_summary,
+      final_diagnosis,
+      condition_at_discharge,
+      discharge_disposition,
+      follow_up_date,
+      follow_up_instructions,
+      complication,
+      surgical_procedure,
+      icd_code,
+    } = req.body || {};
+
     await admission.update({
       discharge_requested: true,
       discharge_requested_by: req.user.id,
       discharge_requested_at: new Date(),
-      discharge_notes: req.body.notes || admission.discharge_notes,
+      discharge_notes: notes || admission.discharge_notes,
+      ...(discharge_summary !== undefined && { discharge_summary }),
+      ...(final_diagnosis !== undefined && { final_diagnosis }),
+      ...(condition_at_discharge !== undefined && { condition_at_discharge }),
+      ...(discharge_disposition !== undefined && { discharge_disposition }),
+      ...(follow_up_date !== undefined && { follow_up_date: follow_up_date || null }),
+      ...(follow_up_instructions !== undefined && { follow_up_instructions }),
+      ...(complication !== undefined && { complication }),
+      ...(surgical_procedure !== undefined && { surgical_procedure }),
+      ...(icd_code !== undefined && { icd_code }),
       consultation_status: 'completed',
     });
 
@@ -482,7 +508,37 @@ exports.discharge = async (req, res, next) => {
     if (!admission) return res.status(404).json({ success: false, message: 'Admission not found.' });
     if (admission.status === 'discharged') return res.status(400).json({ success: false, message: 'Patient already discharged.' });
 
-    await admission.update({ status: 'discharged', discharge_requested: false, discharge_date: new Date() });
+    const {
+      condition_at_discharge,
+      discharge_disposition,
+      final_diagnosis,
+      discharge_summary,
+      follow_up_date,
+      follow_up_instructions,
+      complication,
+      surgical_procedure,
+      icd_code,
+      discharge_slip_data,
+    } = req.body || {};
+
+    const finalDisposition = discharge_disposition || admission.discharge_disposition || 'Discharged';
+    const nextStatus = finalDisposition === 'Transferred' ? 'transferred' : 'discharged';
+
+    await admission.update({
+      status: nextStatus,
+      discharge_requested: false,
+      discharge_date: new Date(),
+      ...(condition_at_discharge !== undefined && { condition_at_discharge }),
+      ...(finalDisposition && { discharge_disposition: finalDisposition }),
+      ...(final_diagnosis !== undefined && { final_diagnosis }),
+      ...(discharge_summary !== undefined && { discharge_summary }),
+      ...(follow_up_date !== undefined && { follow_up_date: follow_up_date || null }),
+      ...(follow_up_instructions !== undefined && { follow_up_instructions }),
+      ...(complication !== undefined && { complication }),
+      ...(surgical_procedure !== undefined && { surgical_procedure }),
+      ...(icd_code !== undefined && { icd_code }),
+      ...(discharge_slip_data !== undefined && { discharge_slip_data }),
+    });
 
     // Free the bed and sync room occupancy
     if (admission.bed_id) {

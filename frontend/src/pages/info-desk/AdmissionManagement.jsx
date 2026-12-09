@@ -5,7 +5,19 @@ import { useRealtimeSync } from '../../contexts/RealtimeSyncContext';
 import { Search, Plus, X, BedDouble, LogOut as DischargeIcon, FileText, CalendarDays, UserCheck, AlertTriangle, ArrowRightLeft, Ambulance } from 'lucide-react';
 import Pagination from '../../components/common/Pagination';
 import TransferModals from '../../components/common/TransferModals';
+import IcdCodeAutoField from '../../components/common/IcdCodeAutoField';
+import { useAuth } from '../../hooks/useAuth';
 import { validatePersonName, validateDateOfBirth, validateAge, validatePhoneNumber } from '../../utils/validation';
+import {
+  CONTRAPTION_OPTIONS,
+  OUT_CLEARANCE_DEPARTMENTS,
+  IN_EQUIPMENT_ITEMS,
+  CONDITION_ON_DISCHARGE_OPTIONS,
+  DISCHARGE_DISPOSITION_OPTIONS,
+  computeDaysInHospital,
+  openAdmissionSlipPrint,
+  openDischargeDocumentsPrint,
+} from '../../utils/hospitalFormPrints';
 
 const sectionLabel = { fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 16 };
 const lbl = { display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--label-color, #334155)', marginBottom: 8 };
@@ -109,6 +121,7 @@ function readStoredPatientDraft() {
 }
 
 export default function AdmissionManagement() {
+  const { user } = useAuth();
   const { on, off } = useRealtimeSync();
   const [admissions, setAdmissions] = useState([]);
   const [consultations, setConsultations] = useState([]);
@@ -149,6 +162,22 @@ export default function AdmissionManagement() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [dischargeData, setDischargeData] = useState(null);
+  const [dischargeForm, setDischargeForm] = useState({
+    final_diagnosis: '',
+    condition_at_discharge: 'Improved',
+    discharge_disposition: 'Discharged',
+    icd_code: '',
+    complication: '',
+    surgical_procedure: '',
+    follow_up_date: '',
+    follow_up_instructions: '',
+    discharge_summary: '',
+    out_clearance: { nurse_station: false, radiology: false, laboratory: false, cashier: false, records: false },
+    in_equipment: { bedpan_urinal: false, kidney_basin: false, basin: false, bed_sheet: false, ice_cap: false, patient_cap: false },
+    philhealth_status: '',
+    checked_by: '',
+    remarks: '',
+  });
   const [transferModal, setTransferModal] = useState({ mode: null, admission: null });
 
   // Direct Admission / ER Intake Form State
@@ -196,7 +225,10 @@ export default function AdmissionManagement() {
     philhealth_nbb: false,
     refusal_reason: '',
     notes: '',
-    admitting_diagnosis: ''
+    admitting_diagnosis: '',
+    side_drip: '',
+    contraptions: { items: [], o2_lpm: '', others: '' },
+    special_endorsement: '',
   });
 
   async function fetchData(overrideTab) {
@@ -441,6 +473,9 @@ export default function AdmissionManagement() {
       refusal_reason: '',
       notes,
       admitting_diagnosis: diagnosis,
+      side_drip: '',
+      contraptions: { items: [], o2_lpm: '', others: '' },
+      special_endorsement: '',
     };
   }
 
@@ -612,6 +647,9 @@ export default function AdmissionManagement() {
         philhealth_nbb: Boolean(admissionForm.philhealth_nbb),
         refusal_reason: admissionForm.status === 'refused' ? admissionForm.refusal_reason : null,
         notes: admissionForm.notes || admissionForm.admitting_diagnosis || null,
+        side_drip: admissionForm.side_drip || null,
+        contraptions: admissionForm.contraptions || null,
+        special_endorsement: admissionForm.special_endorsement || null,
         category_of_patient: patientForm.category_of_patient,
         occupation: patientForm.occupation || null,
         place_of_birth: patientForm.place_of_birth || null,
@@ -715,6 +753,9 @@ export default function AdmissionManagement() {
         consent_signed: Boolean(admissionForm.consent_signed),
         philhealth_nbb: Boolean(admissionForm.philhealth_nbb),
         notes: admissionForm.notes,
+        side_drip: admissionForm.side_drip || null,
+        contraptions: admissionForm.contraptions || null,
+        special_endorsement: admissionForm.special_endorsement || null,
         consultation_id: selectedConsultation.id,
         category_of_patient: patientForm.category_of_patient,
         occupation: patientForm.occupation || null,
@@ -741,11 +782,64 @@ export default function AdmissionManagement() {
     }
   }
 
+  // ── ADMISSION SLIP PRINT ──
+  async function handlePrintAdmissionSlip(adm) {
+    try {
+      const [consRes, rxRes] = await Promise.all([
+        api.get('/consultations', { params: { admission_id: adm.id, include_opd: 'true' } }),
+        api.get('/prescriptions', { params: { admission_id: adm.id, type: 'in_hospital' } }),
+      ]);
+      const consults = consRes.data?.data || [];
+      const latestWithOrders = [...consults].reverse().find((c) => c.doctor_orders) || consults[consults.length - 1] || null;
+      const meds = (rxRes.data?.data || []).flatMap((rx) => rx.items || []).filter((i) => i.status === 'active');
+      openAdmissionSlipPrint({
+        admission: adm,
+        consultation: latestWithOrders,
+        medications: meds,
+        doctorOrders: latestWithOrders?.doctor_orders || null,
+      });
+    } catch (err) {
+      setError('Failed to prepare Admission Slip printout.');
+    }
+  }
+
   // ── DISCHARGE PROCESS ──
   async function openDischargeProcess(adm) {
     try {
       const { data } = await api.get('/prescriptions', { params: { admission_id: adm.id, type: 'discharge' } });
       const dischargePrescription = data.data && data.data.length > 0 ? data.data[0] : null;
+      const existingSlip = adm.discharge_slip_data || {};
+      const staffName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : 'Information Desk';
+
+      setDischargeForm({
+        final_diagnosis: adm.final_diagnosis || adm.diagnosis || '',
+        condition_at_discharge: adm.condition_at_discharge || 'Improved',
+        discharge_disposition: adm.discharge_disposition || 'Discharged',
+        icd_code: adm.icd_code || adm.source_icd_rvu_code || '',
+        complication: adm.complication || '',
+        surgical_procedure: adm.surgical_procedure || '',
+        follow_up_date: adm.follow_up_date ? new Date(adm.follow_up_date).toISOString().split('T')[0] : '',
+        follow_up_instructions: adm.follow_up_instructions || '',
+        discharge_summary: adm.discharge_summary || adm.discharge_notes || '',
+        out_clearance: {
+          nurse_station: Boolean(existingSlip.out_clearance?.nurse_station),
+          radiology: Boolean(existingSlip.out_clearance?.radiology),
+          laboratory: Boolean(existingSlip.out_clearance?.laboratory),
+          cashier: Boolean(existingSlip.out_clearance?.cashier),
+          records: Boolean(existingSlip.out_clearance?.records),
+        },
+        in_equipment: {
+          bedpan_urinal: Boolean(existingSlip.in_equipment?.bedpan_urinal),
+          kidney_basin: Boolean(existingSlip.in_equipment?.kidney_basin),
+          basin: Boolean(existingSlip.in_equipment?.basin),
+          bed_sheet: Boolean(existingSlip.in_equipment?.bed_sheet),
+          ice_cap: Boolean(existingSlip.in_equipment?.ice_cap),
+          patient_cap: Boolean(existingSlip.in_equipment?.patient_cap),
+        },
+        philhealth_status: existingSlip.philhealth_status || (adm.philhealth_nbb ? 'PhilHealth NBB' : 'Non-NBB / Self-Pay'),
+        checked_by: existingSlip.checked_by || staffName,
+        remarks: existingSlip.remarks || '',
+      });
       setDischargeData({ admission: adm, prescription: dischargePrescription });
       setModal('discharge-process');
     } catch (err) {
@@ -756,110 +850,63 @@ export default function AdmissionManagement() {
   async function confirmAndPrintDischarge() {
     setIsSubmitting(true);
     try {
-      const dischargeRes = await api.post(`/admissions/${dischargeData.admission.id}/discharge`);
-      let qrCodeStr = dischargeRes.data?.data?.discharge_qr_code || '';
-      if (!qrCodeStr) {
-        const qrRes = await api.get(`/qr-codes/patient/${dischargeData.admission.patient_id}`);
-        const qr = qrRes.data.data.find(q => q.admission_id === dischargeData.admission.id && q.type === 'discharge');
+      const adm = dischargeData.admission;
+      const isAlreadyDischarged = adm.status === 'discharged' || adm.status === 'transferred';
+      const slipPayload = {
+        out_clearance: dischargeForm.out_clearance,
+        in_equipment: dischargeForm.in_equipment,
+        philhealth_status: dischargeForm.philhealth_status,
+        checked_by: dischargeForm.checked_by,
+        remarks: dischargeForm.remarks,
+      };
+      const dischargeBody = {
+        final_diagnosis: dischargeForm.final_diagnosis,
+        condition_at_discharge: dischargeForm.condition_at_discharge,
+        discharge_disposition: dischargeForm.discharge_disposition,
+        icd_code: dischargeForm.icd_code,
+        complication: dischargeForm.complication,
+        surgical_procedure: dischargeForm.surgical_procedure,
+        follow_up_date: dischargeForm.follow_up_date || null,
+        follow_up_instructions: dischargeForm.follow_up_instructions,
+        discharge_summary: dischargeForm.discharge_summary,
+        discharge_slip_data: slipPayload,
+      };
+
+      let updatedAdm = { ...adm, ...dischargeBody };
+      let qrCodeStr = '';
+
+      if (isAlreadyDischarged) {
+        await api.put(`/admissions/${adm.id}`, dischargeBody);
+        const qrRes = await api.get(`/qr-codes/patient/${adm.patient_id}`);
+        const qr = (qrRes.data?.data || []).find((q) => q.admission_id === adm.id && q.type === 'discharge');
         qrCodeStr = qr?.code || '';
+      } else {
+        const dischargeRes = await api.post(`/admissions/${adm.id}/discharge`, dischargeBody);
+        updatedAdm = { ...adm, ...(dischargeRes.data?.data?.admission || {}), ...dischargeBody };
+        qrCodeStr = dischargeRes.data?.data?.discharge_qr_code || '';
+        if (!qrCodeStr) {
+          const qrRes = await api.get(`/qr-codes/patient/${adm.patient_id}`);
+          const qr = (qrRes.data?.data || []).find((q) => q.admission_id === adm.id && q.type === 'discharge');
+          qrCodeStr = qr?.code || '';
+        }
       }
 
-      const printWindow = window.open('', '', 'width=800,height=800');
-      if (printWindow) {
-        printWindow.document.write(`
-        <html>
-          <head>
-            <title></title>
-            <style>${PRESCRIPTION_CSS}</style>
-          </head>
-          <body>
-            <div class="rx-doc-wrapper">
-              <div class="rx-doc-page" id="prescription-print-area">
-                <header class="rx-doc-header">
-                  <div class="rx-doc-hospital-name">RUR Hospital of Bongabong</div>
-                  <div class="rx-doc-hospital-meta">pmed.rvrnn.online</div>
-                  <div class="rx-doc-hospital-address">QF88+FJM, Strong Republic Nautical Hwy, Bongabong, Oriental Mindoro</div>
-                  <div class="rx-doc-title-badge-wrapper">
-                    <div class="rx-doc-type-badge">DISCHARGE SUMMARY &amp; QR</div>
-                  </div>
-                </header>
+      openDischargeDocumentsPrint({
+        admission: updatedAdm,
+        prescription: dischargeData.prescription,
+        qrCodeStr,
+        checkedByName: dischargeForm.checked_by,
+      });
 
-                <section class="rx-doc-patient-info">
-                  <div>
-                    <span class="rx-doc-label">Patient</span>
-                    <span class="rx-doc-value">${dischargeData.admission.patient?.first_name} ${dischargeData.admission.patient?.last_name}</span>
-                  </div>
-                  <div>
-                    <span class="rx-doc-label">MRN</span>
-                    <span class="rx-doc-value">MRN-${dischargeData.admission.patient_id.toString().padStart(5, '0')}</span>
-                  </div>
-                  <div>
-                    <span class="rx-doc-label">Room</span>
-                    <span class="rx-doc-value">${dischargeData.admission.room?.room_number || 'N/A'}</span>
-                  </div>
-                  <div>
-                    <span class="rx-doc-label">Discharge Date</span>
-                    <span class="rx-doc-value">
-                      ${new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}
-                    </span>
-                  </div>
-                </section>
-
-                <section class="rx-doc-rx-section">
-                  <h2 class="rx-doc-section-title">Take-Home Medications</h2>
-                  ${dischargeData.prescription && dischargeData.prescription.items && dischargeData.prescription.items.length > 0 ? `
-                    <table class="rx-doc-table">
-                      <thead>
-                        <tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Instructions</th></tr>
-                      </thead>
-                      <tbody>
-                        ${dischargeData.prescription.items.map(item => `
-                          <tr>
-                            <td class="rx-doc-med-name">${item.medication_name}</td>
-                            <td>${item.dosage}</td>
-                            <td>${item.frequency}x ${item.frequency_unit}</td>
-                            <td>${item.instructions || '-'}</td>
-                          </tr>
-                        `).join('')}
-                      </tbody>
-                    </table>
-                  ` : '<p style="text-align: center; color: #5a6478; margin-bottom: 30px;">No take-home medications prescribed.</p>'}
-                </section>
-
-                <section class="rx-doc-qr-section">
-                  ${qrCodeStr ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`${window.location.origin}/register?code=${qrCodeStr}`)}" class="rx-doc-qr-img" />` : '<p>No QR Code generated</p>'}
-                  <p class="rx-doc-qr-caption">
-                    Scan this code to set up medication reminders and track your intake in the patient app. Linking is permanent to this account for your security.
-                  </p>
-                  <p style="font-family: monospace; font-size: 10px; margin-top: 5px;">${qrCodeStr}</p>
-                </section>
-
-                <footer class="rx-doc-footer">
-                  <div class="rx-doc-signature-line">
-                    <span>Authorized Signature</span>
-                    <span class="rx-doc-signature-label">Hospital Administrator</span>
-                  </div>
-                </footer>
-              </div>
-            </div>
-          </body>
-        </html>
-      `);
-        printWindow.document.close();
-        printWindow.focus();
-        setTimeout(() => {
-          printWindow.print();
-          printWindow.close();
-        }, 500);
-      }
-
-      setSuccess('Discharge finalized, room released, and Discharge QR generated!');
+      setSuccess(isAlreadyDischarged
+        ? 'Updated discharge forms & reprinted Discharge Package!'
+        : 'Discharge finalized, room released, and Home Med / Discharge / Face Sheet printed!');
       setModal(null);
       fetchData();
       fetchDropdowns();
       setTimeout(() => setSuccess(''), 3500);
     } catch (err) {
-      setError('Failed to process discharge.');
+      setError(err.response?.data?.message || 'Failed to process discharge.');
     } finally {
       setIsSubmitting(false);
     }
@@ -1246,6 +1293,14 @@ export default function AdmissionManagement() {
 
                         {activeTab === 'admitted' && (
                           <>
+                            <button
+                              className="action-btn outline"
+                              onClick={() => handlePrintAdmissionSlip(item)}
+                              style={{ fontSize: '0.78rem', padding: '4px 8px' }}
+                              title="Print Admission Slip"
+                            >
+                              <FileText size={13} /> Slip
+                            </button>
                             <button
                               className="action-btn outline"
                               onClick={() => setTransferModal({ mode: 'room_transfer', admission: item })}
@@ -1791,6 +1846,86 @@ export default function AdmissionManagement() {
                 PhilHealth NBB
               </label>
             </div>
+
+            {/* Admission Slip Details: Side Drip, Contraptions & Special Endorsement */}
+            <div style={{ padding: '12px 14px', borderRadius: 10, border: '1px solid var(--admin-card-border, rgba(148,163,184,0.28))', background: 'var(--search-box-bg, rgba(148, 163, 184, 0.06))', marginBottom: 14 }}>
+              <div style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#38bdf8', marginBottom: 10 }}>
+                Ward Admission Slip (Contraptions, Side Drip &amp; Special Endorsement)
+              </div>
+              <div className="modal-form-group" style={{ marginBottom: 10 }}>
+                <label>Side Drip</label>
+                <input
+                  value={admissionForm.side_drip}
+                  onChange={(e) => setAdmissionForm({ ...admissionForm, side_drip: e.target.value })}
+                  placeholder="e.g. D5W + MgSO4 / None"
+                />
+              </div>
+              <div className="modal-form-group" style={{ marginBottom: 10 }}>
+                <label>Contraptions Attached</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: '0.82rem', marginTop: 4 }}>
+                  {CONTRAPTION_OPTIONS.map((opt) => {
+                    const checkedItems = admissionForm.contraptions?.items || [];
+                    const isChecked = checkedItems.includes(opt.key);
+                    return (
+                      <label key={opt.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', marginBottom: 0 }}>
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            let nextItems;
+                            if (opt.key === 'None') {
+                              nextItems = e.target.checked ? ['None'] : [];
+                            } else {
+                              const cleaned = checkedItems.filter((k) => k !== 'None');
+                              nextItems = e.target.checked
+                                ? [...cleaned, opt.key]
+                                : cleaned.filter((k) => k !== opt.key);
+                            }
+                            setAdmissionForm({
+                              ...admissionForm,
+                              oxygen_required: nextItems.includes('O2') ? true : admissionForm.oxygen_required,
+                              contraptions: { ...admissionForm.contraptions, items: nextItems },
+                            });
+                          }}
+                        />
+                        {opt.key === 'O2' ? 'O2' : opt.label}
+                      </label>
+                    );
+                  })}
+                </div>
+                {(admissionForm.contraptions?.items || []).includes('O2') && (
+                  <input
+                    style={{ marginTop: 8 }}
+                    value={admissionForm.contraptions?.o2_lpm || ''}
+                    onChange={(e) => setAdmissionForm({
+                      ...admissionForm,
+                      contraptions: { ...admissionForm.contraptions, o2_lpm: e.target.value },
+                    })}
+                    placeholder="O2 flow rate (LPM), e.g. 2 LPM"
+                  />
+                )}
+                {(admissionForm.contraptions?.items || []).includes('Others') && (
+                  <input
+                    style={{ marginTop: 8 }}
+                    value={admissionForm.contraptions?.others || ''}
+                    onChange={(e) => setAdmissionForm({
+                      ...admissionForm,
+                      contraptions: { ...admissionForm.contraptions, others: e.target.value },
+                    })}
+                    placeholder="Specify other contraption..."
+                  />
+                )}
+              </div>
+              <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                <label>Special Endorsement</label>
+                <textarea
+                  rows={2}
+                  value={admissionForm.special_endorsement}
+                  onChange={(e) => setAdmissionForm({ ...admissionForm, special_endorsement: e.target.value })}
+                  placeholder="Special precautions, isolation, fall risk, allergies, or ward endorsement notes..."
+                />
+              </div>
+            </div>
           </>
         );
 
@@ -1879,54 +2014,206 @@ export default function AdmissionManagement() {
         );
       })()}
 
-      {/* ── MODAL 5: DISCHARGE PROCESS MODAL ── */}
-      {modal === 'discharge-process' && dischargeData && (
-        <div className="modal-overlay" onClick={() => setModal(null)}>
-          <div className="modal pmed-form-modal" style={{ maxWidth: 580 }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h3>Process Discharge</h3>
-                <p className="modal-subtitle">
-                  Patient: <strong>{dischargeData.admission.patient?.first_name} {dischargeData.admission.patient?.last_name}</strong>
-                </p>
+      {/* ── MODAL 5: DISCHARGE PROCESS MODAL (Discharge Slip + Clinical Face Sheet + Home Meds) ── */}
+      {modal === 'discharge-process' && dischargeData && (() => {
+        const adm = dischargeData.admission;
+        const isAlreadyDone = adm.status === 'discharged' || adm.status === 'transferred';
+        return (
+          <div className="modal-overlay" onClick={() => setModal(null)}>
+            <div className="modal pmed-form-modal" style={{ maxWidth: 780 }} onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <div>
+                  <h3>{isAlreadyDone ? 'Discharge Package & Forms' : 'Process Discharge, Clearance Slip & Face Sheet'}</h3>
+                  <p className="modal-subtitle">
+                    Patient: <strong>{adm.patient?.first_name} {adm.patient?.last_name}</strong> • Room: <strong>{adm.room?.room_number || 'Unassigned'}</strong> • Stay: <strong>{computeDaysInHospital(adm.admission_date, adm.discharge_date, adm.source_total_days)}</strong>
+                  </p>
+                </div>
+                <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
+                  <X size={20} />
+                </button>
               </div>
-              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="Close modal">
-                <X size={20} />
-              </button>
-            </div>
 
-            <div className="modal-body">
-              <div className="modal-subcard">
-                <h4 style={{ margin: '0 0 10px 0', fontSize: '0.95rem' }}>Take-Home Medications</h4>
-                {dischargeData.prescription && dischargeData.prescription.items && dischargeData.prescription.items.length > 0 ? (
-                  <ul style={{ margin: 0, paddingLeft: 20, opacity: 0.9 }}>
-                    {dischargeData.prescription.items.map((item) => (
-                      <li key={item.id} style={{ marginBottom: 4 }}>
-                        <strong>{item.medication_name}</strong> — {item.dosage} ({item.frequency}x {item.frequency_unit})
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p style={{ margin: 0, opacity: 0.65, fontSize: '0.88rem' }}>No take-home medications found.</p>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* 1. DISCHARGE SLIP CLEARANCE */}
+                <div className="modal-subcard">
+                  <h4 style={{ margin: '0 0 10px 0', fontSize: '0.92rem', color: '#38bdf8' }}>
+                    1. Discharge Slip — Department Clearance &amp; Equipment Checklist
+                  </h4>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 12 }}>
+                    <div>
+                      <div style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', marginBottom: 6, opacity: 0.75 }}>OUT Clearance</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.84rem' }}>
+                        {OUT_CLEARANCE_DEPARTMENTS.map((dept) => (
+                          <label key={dept.key} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(dischargeForm.out_clearance[dept.key])}
+                              onChange={(e) => setDischargeForm({
+                                ...dischargeForm,
+                                out_clearance: { ...dischargeForm.out_clearance, [dept.key]: e.target.checked },
+                              })}
+                            />
+                            {dept.label}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', marginBottom: 6, opacity: 0.75 }}>IN / Returned Equipment Checklist</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.84rem' }}>
+                        {IN_EQUIPMENT_ITEMS.map((eq) => (
+                          <label key={eq.key} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(dischargeForm.in_equipment[eq.key])}
+                              onChange={(e) => setDischargeForm({
+                                ...dischargeForm,
+                                in_equipment: { ...dischargeForm.in_equipment, [eq.key]: e.target.checked },
+                              })}
+                            />
+                            {eq.label}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="modal-form-row">
+                    <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                      <label>PhilHealth Status</label>
+                      <input
+                        value={dischargeForm.philhealth_status}
+                        onChange={(e) => setDischargeForm({ ...dischargeForm, philhealth_status: e.target.value })}
+                        placeholder="e.g. PhilHealth NBB / Member"
+                      />
+                    </div>
+                    <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                      <label>Checked By</label>
+                      <input
+                        value={dischargeForm.checked_by}
+                        onChange={(e) => setDischargeForm({ ...dischargeForm, checked_by: e.target.value })}
+                        placeholder="Clearing staff name"
+                      />
+                    </div>
+                  </div>
+                  <div className="modal-form-group" style={{ marginTop: 10, marginBottom: 0 }}>
+                    <label>Clearance Remarks</label>
+                    <input
+                      value={dischargeForm.remarks}
+                      onChange={(e) => setDischargeForm({ ...dischargeForm, remarks: e.target.value })}
+                      placeholder="Clearance notes, missing items, or billing remarks..."
+                    />
+                  </div>
+                </div>
+
+                {/* 2. CLINICAL FACE SHEET OUTCOMES */}
+                <div className="modal-subcard">
+                  <h4 style={{ margin: '0 0 10px 0', fontSize: '0.92rem', color: '#38bdf8' }}>
+                    2. Clinical Face Sheet — Outcome &amp; Disposition
+                  </h4>
+                  <div className="modal-form-row" style={{ alignItems: 'start' }}>
+                    <div className="modal-form-group">
+                      <label>Final Diagnosis</label>
+                      <input
+                        value={dischargeForm.final_diagnosis}
+                        onChange={(e) => setDischargeForm((prev) => ({ ...prev, final_diagnosis: e.target.value }))}
+                        placeholder="Final clinical diagnosis"
+                      />
+                    </div>
+                    <IcdCodeAutoField
+                      diagnosis={dischargeForm.final_diagnosis}
+                      procedure={dischargeForm.surgical_procedure}
+                      value={dischargeForm.icd_code}
+                      onChange={(code) => setDischargeForm((prev) => ({ ...prev, icd_code: code }))}
+                      resetKey={`${dischargeData?.admission?.id}-${modal}`}
+                    />
+                  </div>
+                  <div className="modal-form-row">
+                    <div className="modal-form-group">
+                      <label>Condition on Discharge</label>
+                      <select
+                        value={dischargeForm.condition_at_discharge}
+                        onChange={(e) => setDischargeForm({ ...dischargeForm, condition_at_discharge: e.target.value })}
+                      >
+                        {CONDITION_ON_DISCHARGE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="modal-form-group">
+                      <label>Disposition</label>
+                      <select
+                        value={dischargeForm.discharge_disposition}
+                        onChange={(e) => setDischargeForm({ ...dischargeForm, discharge_disposition: e.target.value })}
+                      >
+                        {DISCHARGE_DISPOSITION_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="modal-form-row">
+                    <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                      <label>Complication</label>
+                      <input
+                        value={dischargeForm.complication}
+                        onChange={(e) => setDischargeForm({ ...dischargeForm, complication: e.target.value })}
+                        placeholder="None / specify if any"
+                      />
+                    </div>
+                    <div className="modal-form-group" style={{ marginBottom: 0 }}>
+                      <label>Follow-Up Date</label>
+                      <input
+                        type="date"
+                        value={dischargeForm.follow_up_date}
+                        onChange={(e) => setDischargeForm({ ...dischargeForm, follow_up_date: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="modal-form-group" style={{ marginTop: 10, marginBottom: 0 }}>
+                    <label>Surgical Procedure / Pathological Reports</label>
+                    <input
+                      value={dischargeForm.surgical_procedure}
+                      onChange={(e) => setDischargeForm({ ...dischargeForm, surgical_procedure: e.target.value })}
+                      placeholder="None / specify procedures or reports"
+                    />
+                  </div>
+                </div>
+
+                {/* 3. HOME MEDICATIONS PREVIEW */}
+                <div className="modal-subcard">
+                  <h4 style={{ margin: '0 0 8px 0', fontSize: '0.92rem' }}>3. Home Medication Sheet ({dischargeData.prescription?.items?.length || 0} item(s))</h4>
+                  {dischargeData.prescription && dischargeData.prescription.items && dischargeData.prescription.items.length > 0 ? (
+                    <ul style={{ margin: 0, paddingLeft: 20, opacity: 0.9, fontSize: '0.85rem' }}>
+                      {dischargeData.prescription.items.map((item) => (
+                        <li key={item.id} style={{ marginBottom: 4 }}>
+                          <strong>{item.medication_name}</strong> — {item.dosage} ({item.frequency}x {item.frequency_unit}) {item.instructions ? `• ${item.instructions}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p style={{ margin: 0, opacity: 0.65, fontSize: '0.86rem' }}>No take-home medications prescribed.</p>
+                  )}
+                </div>
+
+                {!isAlreadyDone && (
+                  <p style={{ margin: 0, opacity: 0.78, fontSize: '0.86rem', lineHeight: '1.45' }}>
+                    Confirming will finalize discharge, release <strong>{adm.room?.room_number}</strong>, save the Discharge Slip &amp; Clinical Face Sheet, and print the Home Medication Sheet + Discharge QR, Discharge Slip, and Clinical Face Sheet.
+                  </p>
                 )}
               </div>
 
-              <p style={{ margin: 0, opacity: 0.78, fontSize: '0.9rem', lineHeight: '1.5' }}>
-                Completing discharge will officially release this patient, mark Room <strong>{dischargeData.admission.room?.room_number}</strong> as clean/available, and print their official Discharge Document with QR code.
-              </p>
-            </div>
-
-            <div className="modal-footer">
-              <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>
-                Cancel
-              </button>
-              <button type="button" className="admin-btn-primary" onClick={confirmAndPrintDischarge} disabled={isSubmitting}>
-                <FileText size={16} /> Confirm &amp; Print Discharge
-              </button>
+              <div className="modal-footer">
+                <button type="button" className="admin-btn-secondary" onClick={() => setModal(null)}>
+                  Cancel
+                </button>
+                <button type="button" className="admin-btn-primary" onClick={confirmAndPrintDischarge} disabled={isSubmitting}>
+                  <FileText size={16} /> {isAlreadyDone ? 'Save & Print Discharge Forms' : 'Confirm & Print Discharge Package'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
       {/* ── MODAL 6: ROOM & EXTERNAL TRANSFER MODALS ── */}
       <TransferModals
         mode={transferModal.mode}
