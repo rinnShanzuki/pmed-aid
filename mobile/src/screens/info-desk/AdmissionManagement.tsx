@@ -150,7 +150,8 @@ export default function AdmissionManagement() {
   });
 
   // Modal and forms (continued)
-  const [modal, setModal] = useState<'search-patient' | 'new-patient' | 'assign-doctor' | 'assign-room' | 'gender-picker' | null>(null);
+  const [modal, setModal] = useState<'search-patient' | 'new-patient' | 'assign-doctor' | 'assign-room' | 'discharge-slip' | 'gender-picker' | null>(null);
+  const [selectedAdmission, setSelectedAdmission] = useState<Admission | null>(null);
   const [genderDropdownOpen, setGenderDropdownOpen] = useState(false);
   const [bloodTypeDropdownOpen, setBloodTypeDropdownOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
@@ -184,7 +185,6 @@ export default function AdmissionManagement() {
   const [admissionForm, setAdmissionForm] = useState({
     room_id: '',
     attending_doctor_id: '',
-    assigned_nurse_id: '',
     notes: '',
     occupation: '',
     place_of_birth: '',
@@ -193,6 +193,34 @@ export default function AdmissionManagement() {
     next_of_kin: '',
     relationship: '',
     emergency_contact_address: '',
+    side_drip: '',
+    contraptions: [] as string[],
+    special_endorsement: '',
+  });
+
+  const [dischargeForm, setDischargeForm] = useState({
+    condition_at_discharge: 'Improved',
+    discharge_disposition: 'Discharged',
+    final_diagnosis: '',
+    icd_code: '',
+    philhealth_status: 'PhilHealth Member',
+    checked_by: '',
+    remarks: '',
+    out_clearance: {
+      nurse_station: true,
+      radiology: false,
+      laboratory: false,
+      cashier: true,
+      records: false,
+    },
+    in_equipment: {
+      bedpan_urinal: false,
+      kidney_basin: false,
+      basin: false,
+      bed_sheet: false,
+      ice_cap: false,
+      patient_cap: false,
+    },
   });
 
   // Store all data
@@ -378,7 +406,6 @@ export default function AdmissionManagement() {
     setAdmissionForm({
       room_id: '',
       attending_doctor_id: consultation.doctor_id ? consultation.doctor_id.toString() : '',
-      assigned_nurse_id: '',
       notes: consultation.notes || '',
       occupation: p.occupation || '',
       place_of_birth: p.place_of_birth || '',
@@ -387,6 +414,9 @@ export default function AdmissionManagement() {
       next_of_kin: p.next_of_kin || '',
       relationship: p.relationship || '',
       emergency_contact_address: p.emergency_contact_address || '',
+      side_drip: '',
+      contraptions: [],
+      special_endorsement: '',
     });
     setModal('assign-room');
   };
@@ -401,7 +431,6 @@ export default function AdmissionManagement() {
         patient_id: selectedConsultation.patient_id,
         room_id: admissionForm.room_id,
         attending_doctor_id: admissionForm.attending_doctor_id,
-        assigned_nurse_id: admissionForm.assigned_nurse_id || null,
         notes: admissionForm.notes,
         consultation_id: selectedConsultation.id,
         occupation: admissionForm.occupation || null,
@@ -411,6 +440,9 @@ export default function AdmissionManagement() {
         next_of_kin: admissionForm.next_of_kin || null,
         relationship: admissionForm.relationship || null,
         emergency_contact_address: admissionForm.emergency_contact_address || null,
+        side_drip: admissionForm.side_drip || null,
+        contraptions: admissionForm.contraptions,
+        special_endorsement: admissionForm.special_endorsement || null,
       });
 
       setSuccess('Patient admitted successfully!');
@@ -425,23 +457,64 @@ export default function AdmissionManagement() {
     }
   };
 
-  const handleDischarge = (id: number) => {
-    Alert.alert('Discharge Patient?', 'Are you sure you want to discharge this patient?', [
-      { text: 'Cancel' },
-      {
-        text: 'Discharge',
-        onPress: async () => {
-          try {
-            await api.post(`/admissions/${id}/discharge`);
-            setSuccess('Patient discharged successfully!');
-            await fetchAllData();
-            setTimeout(() => setSuccess(''), 3000);
-          } catch (err: any) {
-            setError(err.response?.data?.message || 'Discharge failed');
-          }
-        },
+  const handleDischarge = (admission: Admission) => {
+    const admAny = admission as any;
+    setSelectedAdmission(admission);
+    setDischargeForm({
+      condition_at_discharge: admAny.condition_at_discharge || 'Improved',
+      discharge_disposition: admAny.discharge_disposition || 'Discharged',
+      final_diagnosis: admAny.final_diagnosis || admAny.diagnosis || '',
+      icd_code: admAny.icd_code || '',
+      philhealth_status: 'PhilHealth Member',
+      checked_by: '',
+      remarks: '',
+      out_clearance: {
+        nurse_station: true,
+        radiology: false,
+        laboratory: false,
+        cashier: true,
+        records: false,
       },
-    ]);
+      in_equipment: {
+        bedpan_urinal: false,
+        kidney_basin: false,
+        basin: false,
+        bed_sheet: false,
+        ice_cap: false,
+        patient_cap: false,
+      },
+    });
+    setModal('discharge-slip');
+  };
+
+  const handleSubmitDischarge = async () => {
+    if (!selectedAdmission) return;
+    setIsSubmitting(true);
+    setError('');
+    try {
+      await api.post(`/admissions/${selectedAdmission.id}/discharge`, {
+        condition_at_discharge: dischargeForm.condition_at_discharge,
+        discharge_disposition: dischargeForm.discharge_disposition,
+        final_diagnosis: dischargeForm.final_diagnosis,
+        icd_code: dischargeForm.icd_code || null,
+        discharge_slip_data: {
+          out_clearance: dischargeForm.out_clearance,
+          in_equipment: dischargeForm.in_equipment,
+          philhealth_status: dischargeForm.philhealth_status,
+          checked_by: dischargeForm.checked_by,
+          remarks: dischargeForm.remarks,
+        },
+      });
+      setSuccess('Patient discharged successfully!');
+      setModal(null);
+      setSelectedAdmission(null);
+      await fetchAllData();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Discharge failed');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Filter and sort data
@@ -691,7 +764,7 @@ export default function AdmissionManagement() {
                       <View style={[styles.td, { width: responsiveColWidth, justifyContent: 'center' }]}>
                         <TouchableOpacity 
                           style={[styles.actionBtn, styles.actionBtnDanger]}
-                          onPress={() => handleDischarge((item as Admission).id)}
+                          onPress={() => handleDischarge(item as Admission)}
                         >
                           <Text style={styles.actionBtnText}>Disch.</Text>
                         </TouchableOpacity>
@@ -1072,26 +1145,44 @@ export default function AdmissionManagement() {
                 ))}
               </View>
 
-              <Text style={styles.modalLabel}>Assigned Nurse (Optional)</Text>
+              <Text style={styles.modalLabel}>Ward Admission Slip (Contraptions & Side Drip)</Text>
               <View style={styles.optionsList}>
-                {nurses.map(nurse => (
-                  <TouchableOpacity
-                    key={nurse.id}
-                    style={[
-                      styles.optionItem,
-                      admissionForm.assigned_nurse_id === nurse.id.toString() && styles.optionItemSelected,
-                    ]}
-                    onPress={() => setAdmissionForm({ 
-                      ...admissionForm, 
-                      assigned_nurse_id: admissionForm.assigned_nurse_id === nurse.id.toString() ? '' : nurse.id.toString() 
-                    })}
-                  >
-                    <Text style={styles.optionItemText}>
-                      {nurse.first_name} {nurse.last_name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {['O2', 'NGT', 'Foley Cath', 'Pulse Ox', 'None'].map((item) => {
+                  const selected = admissionForm.contraptions.includes(item);
+                  return (
+                    <TouchableOpacity
+                      key={item}
+                      style={[styles.optionItem, selected && styles.optionItemSelected]}
+                      onPress={() => {
+                        const next = selected
+                          ? admissionForm.contraptions.filter((c) => c !== item)
+                          : [...admissionForm.contraptions, item];
+                        setAdmissionForm({ ...admissionForm, contraptions: next });
+                      }}
+                    >
+                      <Text style={styles.optionItemText}>{selected ? `✓ ${item}` : item}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
+
+              <Text style={styles.formLabel}>Side Drip</Text>
+              <TextInput
+                style={styles.formInput}
+                placeholder="e.g. D5LR 1L x 8 hrs"
+                value={admissionForm.side_drip}
+                onChangeText={v => setAdmissionForm({ ...admissionForm, side_drip: v })}
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>Special Endorsement</Text>
+              <TextInput
+                style={styles.formInput}
+                placeholder="Special endorsement notes..."
+                value={admissionForm.special_endorsement}
+                onChangeText={v => setAdmissionForm({ ...admissionForm, special_endorsement: v })}
+                placeholderTextColor={theme.colors.textTertiary}
+              />
 
               <Text style={[styles.modalLabel, { marginTop: 12 }]}>Inpatient Admission Details</Text>
               
@@ -1183,6 +1274,134 @@ export default function AdmissionManagement() {
                 disabled={!admissionForm.room_id}
               >
                 Admit Patient
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Discharge Clearance & Clinical Face Sheet Modal */}
+      <Modal visible={modal === 'discharge-slip'} transparent animationType="fade" onRequestClose={() => setModal(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Discharge Clearance Slip</Text>
+              <TouchableOpacity onPress={() => setModal(null)}>
+                <Text style={styles.modalClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.modalBody}>
+              <Text style={styles.modalLabel}>OUT Clearance</Text>
+              <View style={styles.optionsList}>
+                {(
+                  [
+                    ['nurse_station', 'Nurse Station'],
+                    ['radiology', 'Radiology'],
+                    ['laboratory', 'Laboratory'],
+                    ['cashier', 'Cashier'],
+                    ['records', 'Records'],
+                  ] as const
+                ).map(([key, label]) => {
+                  const checked = dischargeForm.out_clearance[key];
+                  return (
+                    <TouchableOpacity
+                      key={key}
+                      style={[styles.optionItem, checked && styles.optionItemSelected]}
+                      onPress={() =>
+                        setDischargeForm({
+                          ...dischargeForm,
+                          out_clearance: { ...dischargeForm.out_clearance, [key]: !checked },
+                        })
+                      }
+                    >
+                      <Text style={styles.optionItemText}>{checked ? `✓ ${label}` : label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.modalLabel, { marginTop: 12 }]}>IN / Returned Equipment</Text>
+              <View style={styles.optionsList}>
+                {(
+                  [
+                    ['bedpan_urinal', 'Bedpan/Urinal'],
+                    ['kidney_basin', 'Kidney Basin'],
+                    ['basin', 'Basin'],
+                    ['bed_sheet', 'Bed Sheet'],
+                    ['ice_cap', 'Ice Cap'],
+                    ['patient_cap', 'Patient Cap'],
+                  ] as const
+                ).map(([key, label]) => {
+                  const checked = dischargeForm.in_equipment[key];
+                  return (
+                    <TouchableOpacity
+                      key={key}
+                      style={[styles.optionItem, checked && styles.optionItemSelected]}
+                      onPress={() =>
+                        setDischargeForm({
+                          ...dischargeForm,
+                          in_equipment: { ...dischargeForm.in_equipment, [key]: !checked },
+                        })
+                      }
+                    >
+                      <Text style={styles.optionItemText}>{checked ? `✓ ${label}` : label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.formLabel}>Final Diagnosis</Text>
+              <TextInput
+                style={styles.formInput}
+                value={dischargeForm.final_diagnosis}
+                onChangeText={(v) => setDischargeForm({ ...dischargeForm, final_diagnosis: v })}
+                placeholder="Final diagnosis"
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>ICD-10 Code</Text>
+              <TextInput
+                style={styles.formInput}
+                value={dischargeForm.icd_code}
+                onChangeText={(v) => setDischargeForm({ ...dischargeForm, icd_code: v })}
+                placeholder="e.g. I10"
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>PhilHealth Status</Text>
+              <TextInput
+                style={styles.formInput}
+                value={dischargeForm.philhealth_status}
+                onChangeText={(v) => setDischargeForm({ ...dischargeForm, philhealth_status: v })}
+                placeholder="PhilHealth Member / Non-Member"
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>Checked By</Text>
+              <TextInput
+                style={styles.formInput}
+                value={dischargeForm.checked_by}
+                onChangeText={(v) => setDischargeForm({ ...dischargeForm, checked_by: v })}
+                placeholder="Staff name"
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+
+              <Text style={styles.formLabel}>Remarks</Text>
+              <TextInput
+                style={[styles.formInput, { minHeight: 60 }]}
+                value={dischargeForm.remarks}
+                onChangeText={(v) => setDischargeForm({ ...dischargeForm, remarks: v })}
+                multiline
+                placeholder="Discharge remarks..."
+                placeholderTextColor={theme.colors.textTertiary}
+              />
+            </ScrollView>
+            <View style={styles.modalActions}>
+              <Button variant="outline" onPress={() => setModal(null)}>
+                Cancel
+              </Button>
+              <Button variant="primary" onPress={handleSubmitDischarge} loading={isSubmitting}>
+                Finalize Discharge
               </Button>
             </View>
           </View>

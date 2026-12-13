@@ -145,7 +145,7 @@ export const ResponsiveGrid: React.FC<ResponsiveGridProps> = ({
 
   // Calculate item flex basis for responsive wrapping
   const itemPercentage = 100 / effectiveColumns;
-  const itemWidth = `${itemPercentage}%`;
+  const itemWidth = `${itemPercentage}%` as `${number}%`;
 
   return (
     <View style={[containerStyle, style]}>

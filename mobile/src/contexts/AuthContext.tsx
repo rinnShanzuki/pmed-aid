@@ -9,6 +9,7 @@ interface User {
   role: string;
   first_name?: string;
   last_name?: string;
+  staff_position?: string | null;
 }
 
 interface AuthContextType {
@@ -19,6 +20,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   qrBind: (payload: any) => Promise<any>;
   checkAuth: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType | null>(null);
@@ -139,8 +141,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data.data;
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const { data } = await api.get('/auth/me');
+      if (data?.data?.user) {
+        await AsyncStorage.setItem('user', JSON.stringify(data.data.user));
+        setUser(data.data.user);
+      }
+    } catch {
+      // ignore refresh failures
+    }
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout, qrBind, checkAuth }}>
+    <AuthContext.Provider value={{ user, token, loading, login, logout, qrBind, checkAuth, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

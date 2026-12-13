@@ -1,44 +1,80 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ScrollView, ActivityIndicator } from 'react-native';
 import { useAuth } from '../../hooks/useAuth';
+import api from '../../services/api';
+import { canUseMedicationScanner, getNursePositionLabel, parseNurseRoles } from '../../utils/nurseRole';
 
-export default function QrScanner() {
+export default function QrScanner({ navigation }: any) {
   const { user } = useAuth();
   const [wristbandCode, setWristbandCode] = useState('');
-  const [cameraPermission, setCameraPermission] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanResult, setScanResult] = useState<any>(null);
+  const [administeringId, setAdministeringId] = useState<number | null>(null);
 
-  const requestCameraPermission = async () => {
-    // In a real app, you would request camera permissions here
-    Alert.alert(
-      'Camera Permission',
-      'Camera permission would be requested here. For now, you can use manual input.',
-      [{ text: 'OK', onPress: () => setCameraPermission(true) }]
+  const canScan = canUseMedicationScanner(user);
+  const activeRoles = parseNurseRoles(user?.staff_position);
+
+  if (!canScan) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', padding: 20 }]}>
+        <View style={styles.contentCard}>
+          <Text style={styles.title}>QR Scanner Is for Medication Nurse Only</Text>
+          <Text style={styles.subtitle}>
+            Current role: {activeRoles.length > 0 ? activeRoles.join(' + ') : 'Off Duty'}. Medication wristband scanning is only open when Medication Nurse is selected in My Duty Schedule.
+          </Text>
+          <TouchableOpacity
+            style={[styles.verifyButton, { width: '100%', alignItems: 'center', marginBottom: 10 }]}
+            onPress={() => navigation?.navigate('NurseSchedule')}
+          >
+            <Text style={styles.verifyButtonText}>Go to My Duty Schedule</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.verifyButton, { width: '100%', alignItems: 'center', backgroundColor: '#475569' }]}
+            onPress={() => navigation?.navigate('PatientMonitoring')}
+          >
+            <Text style={styles.verifyButtonText}>Go to Ward Patients</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     );
-  };
+  }
 
-  const handleVerify = () => {
-    if (!wristbandCode.trim()) {
-      Alert.alert('Error', 'Please enter a wristband code');
+  const handleVerify = async () => {
+    const code = wristbandCode.trim();
+    if (!code) {
+      Alert.alert('Error', 'Please enter or scan a wristband QR code.');
       return;
     }
-    
-    Alert.alert(
-      'Verification',
-      `Verifying wristband code: ${wristbandCode}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Confirm', onPress: () => {
-          // Handle verification logic here
-          console.log('Verifying:', wristbandCode);
-          setWristbandCode('');
-        }}
-      ]
-    );
+    setScanning(true);
+    try {
+      const { data } = await api.post('/qr-codes/scan', { code });
+      setScanResult(data.data);
+    } catch (err: any) {
+      Alert.alert('Scan Failed', err.response?.data?.message || 'QR code not found or inactive.');
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleAdminister = async (scheduleId: number) => {
+    setAdministeringId(scheduleId);
+    try {
+      await api.post(`/schedules/${scheduleId}/administer`, {
+        qr_code_reference: scanResult?.qr_code?.code || wristbandCode.trim(),
+      });
+      Alert.alert('Administered', 'Dose logged via wristband QR verification.');
+      const { data } = await api.post('/qr-codes/scan', { code: scanResult?.qr_code?.code || wristbandCode.trim() });
+      setScanResult(data.data);
+    } catch (err: any) {
+      Alert.alert('Error', err.response?.data?.message || 'Failed to administer dose.');
+    } finally {
+      setAdministeringId(null);
+    }
   };
 
   return (
     <View style={styles.container}>
-      <ScrollView 
+      <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
@@ -51,69 +87,76 @@ export default function QrScanner() {
           </View>
           <View style={styles.nurseInfo}>
             <Text style={styles.nurseName}>{user?.first_name} {user?.last_name}</Text>
-            <Text style={styles.nurseRole}>Nurse</Text>
+            <Text style={styles.nurseRole}>{getNursePositionLabel(user)}</Text>
           </View>
         </View>
 
         {/* Main Content Card */}
         <View style={styles.contentCard}>
-        {/* Camera Icon */}
-        <View style={styles.iconContainer}>
-          <View style={styles.cameraIconCircle}>
-            <Text style={styles.cameraIcon}>📷</Text>
+          <View style={styles.iconContainer}>
+            <View style={styles.cameraIconCircle}>
+              <Text style={styles.cameraIcon}>📷</Text>
+            </View>
           </View>
-        </View>
 
-        {/* Title */}
-        <Text style={styles.title}>Scan Patient Wristband</Text>
-        
-        {/* Subtitle */}
-        <Text style={styles.subtitle}>
-          Point device camera at the patient's wristband QR code to verify pending medications.
-        </Text>
+          <Text style={styles.title}>Scan QR Code</Text>
+          <Text style={styles.subtitle}>
+            Point camera at the patient&apos;s wristband QR code.
+          </Text>
 
-        {/* QR Scanner Box */}
-        <View style={styles.scannerBox}>
-          <View style={styles.scannerContent}>
-            <Text style={styles.phoneIcon}>📱</Text>
-            <TouchableOpacity 
-              style={styles.permissionButton}
-              onPress={requestCameraPermission}
+          <View style={styles.manualInputContainer}>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter wristband QR code (PMED-...)..."
+              value={wristbandCode}
+              onChangeText={setWristbandCode}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity
+              style={styles.verifyButton}
+              onPress={handleVerify}
+              disabled={scanning}
             >
-              <Text style={styles.permissionButtonText}>Request Camera Permissions</Text>
+              {scanning ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.verifyButtonText}>Verify</Text>}
             </TouchableOpacity>
           </View>
-          
-          {/* Info Icon */}
-          <View style={styles.infoIcon}>
-            <Text style={styles.infoText}>ⓘ</Text>
-          </View>
-        </View>
 
-        {/* Divider */}
-        <View style={styles.dividerContainer}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>OR MANUAL INPUT</Text>
-          <View style={styles.dividerLine} />
+          {scanResult && (
+            <View style={{ width: '100%', marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#e2e8f0' }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: '#0f172a', marginBottom: 4 }}>
+                {scanResult.patient?.first_name} {scanResult.patient?.last_name}
+              </Text>
+              <Text style={{ fontSize: 12, color: '#64748b', marginBottom: 12 }}>
+                {scanResult.admission?.room?.room_number || 'Ward'}{scanResult.admission?.bed?.bed_number ? ` • ${scanResult.admission.bed.bed_number}` : ''}
+              </Text>
+              {(scanResult.schedules || []).length === 0 ? (
+                <Text style={{ color: '#64748b', fontSize: 13 }}>No scheduled doses found for today.</Text>
+              ) : (
+                scanResult.schedules.map((s: any) => (
+                  <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontWeight: '700', color: '#0f172a', fontSize: 13 }}>
+                        {s.prescriptionItem?.medication_name} {s.prescriptionItem?.dosage}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: '#64748b' }}>
+                        {new Date(s.scheduled_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {s.status}
+                      </Text>
+                    </View>
+                    {s.status === 'pending' && (
+                      <TouchableOpacity
+                        style={[styles.verifyButton, { paddingHorizontal: 12, paddingVertical: 8 }]}
+                        onPress={() => handleAdminister(s.id)}
+                        disabled={administeringId === s.id}
+                      >
+                        <Text style={styles.verifyButtonText}>{administeringId === s.id ? '...' : 'Administer'}</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ))
+              )}
+            </View>
+          )}
         </View>
-
-        {/* Manual Input */}
-        <View style={styles.manualInputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter wristband code..."
-            value={wristbandCode}
-            onChangeText={setWristbandCode}
-            autoCapitalize="none"
-          />
-          <TouchableOpacity 
-            style={styles.verifyButton}
-            onPress={handleVerify}
-          >
-            <Text style={styles.verifyButtonText}>Verify</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
       </ScrollView>
     </View>
   );

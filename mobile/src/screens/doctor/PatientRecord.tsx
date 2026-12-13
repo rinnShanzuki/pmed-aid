@@ -35,14 +35,13 @@ export default function PatientRecord() {
     async function fetchAllData() {
       try {
         setLoading(true);
-        const [patRes, consRes, admRes, presRes, schedRes, qrRes] =
+        const [patRes, consRes, admRes, presRes, schedRes] =
           await Promise.all([
             api.get(`/patients/${id}`),
             api.get(`/consultations?patient_id=${id}`),
             api.get(`/admissions?patient_id=${id}`),
             api.get(`/prescriptions?patient_id=${id}`),
             api.get(`/schedules/patient/${id}`),
-            api.get(`/qr-codes/patient/${id}`),
           ]);
 
         setPatient(patRes.data.data);
@@ -50,7 +49,6 @@ export default function PatientRecord() {
         setAdmissions(admRes.data.data || []);
         setPrescriptions(presRes.data.data || []);
         setSchedules(schedRes.data.data || []);
-        setQrCodes(qrRes.data.data || []);
       } catch (err) {
         console.error('Failed to fetch patient record data:', err);
       } finally {
@@ -68,7 +66,6 @@ export default function PatientRecord() {
     { id: 'medications', label: 'Medications', icon: '💊' },
     { id: 'administrations', label: 'Administrations', icon: '💉' },
     { id: 'discharges', label: 'Discharges', icon: '📤' },
-    { id: 'qrcodes', label: 'QR Bindings', icon: '🔗' },
     { id: 'timeline', label: 'Timeline', icon: '🕐' },
   ];
 

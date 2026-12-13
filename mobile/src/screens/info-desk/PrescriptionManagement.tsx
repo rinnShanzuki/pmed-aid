@@ -4,8 +4,10 @@ import { useAuth } from '../../hooks/useAuth';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useOrientation } from '../../hooks/useOrientation';
 import api from '../../services/api';
+import PatientPrescriptionModal from '../../components/PatientPrescriptionModal';
+import { formatRxDateTime, groupPrescriptionsByPatient } from '../../utils/prescriptionGrouping';
 
-type TabType = 'all' | 'outpatient' | 'admitted';
+type TabType = 'all' | 'inpatient' | 'discharge';
 type SortOption = 'recent-old' | 'old-recent' | 'a-z' | 'z-a';
 
 export default function PrescriptionManagement() {
@@ -20,6 +22,7 @@ export default function PrescriptionManagement() {
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [sortOption, setSortOption] = useState<SortOption>('recent-old');
   const [handoverCount, setHandoverCount] = useState(0);
+  const [selectedPatientGroup, setSelectedPatientGroup] = useState<any | null>(null);
 
   useEffect(() => {
     fetchPrescriptions();
@@ -52,53 +55,48 @@ export default function PrescriptionManagement() {
     }
   };
 
-  // Visibility check matching web app
+  // Visibility check matching web app (In-Hospital & Discharge admissions only)
   const isVisible = (rx: any) => {
-    if (rx.type === 'outpatient') return true;
+    if (rx.type === 'outpatient') return false;
     return rx.admission_id != null;
   };
 
-  // Counts for each tab
-  const allCount = useMemo(() => {
-    return prescriptions.filter((rx: any) => rx.status !== 'pending_encoding' && isVisible(rx)).length;
+  // Unique patient counts for each tab
+  const baseEncoded = useMemo(() => {
+    return prescriptions.filter((rx: any) => rx.status !== 'pending_encoding' && isVisible(rx));
   }, [prescriptions]);
 
-  const outpatientCount = useMemo(() => {
-    return prescriptions.filter((rx: any) => rx.status === 'active' && rx.type === 'outpatient' && isVisible(rx)).length;
-  }, [prescriptions]);
+  const allCount = useMemo(() => groupPrescriptionsByPatient(baseEncoded).length, [baseEncoded]);
+  const inpatientCount = useMemo(
+    () => groupPrescriptionsByPatient(baseEncoded.filter((rx: any) => rx.type === 'in_hospital')).length,
+    [baseEncoded]
+  );
+  const dischargeCount = useMemo(
+    () => groupPrescriptionsByPatient(baseEncoded.filter((rx: any) => rx.type === 'discharge')).length,
+    [baseEncoded]
+  );
 
-  const inpatientCount = useMemo(() => {
-    return prescriptions.filter((rx: any) => rx.status === 'active' && rx.type !== 'outpatient' && isVisible(rx)).length;
-  }, [prescriptions]);
+  // Filtered and grouped by patient
+  const groupedPatients = useMemo(() => {
+    const filtered = baseEncoded.filter((rx: any) => {
+      if (activeTab === 'inpatient' && rx.type !== 'in_hospital') return false;
+      if (activeTab === 'discharge' && rx.type !== 'discharge') return false;
 
-  // Filtered and sorted prescriptions
-  const filteredAndSortedPrescriptions = useMemo(() => {
-    const filtered = prescriptions.filter((rx: any) => {
-      if (!isVisible(rx)) return false;
-
-      // Pending encoding prescriptions should only be in Handovers
-      if (rx.status === 'pending_encoding') return false;
-
-      // In specific tabs, show only active. In 'all', show all visible prescriptions
-      if (activeTab !== 'all' && rx.status !== 'active') return false;
-      if (activeTab === 'outpatient' && rx.type !== 'outpatient') return false;
-      if (activeTab === 'admitted' && rx.type === 'outpatient') return false;
-
-      // Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const patientName = `${rx.patient?.first_name || ''} ${rx.patient?.last_name || ''}`.toLowerCase();
-        const doctorName = `${rx.doctor?.first_name || ''} ${rx.doctor?.last_name || ''}`.toLowerCase();
-        return patientName.includes(query) || doctorName.includes(query);
+        const meds = (rx.items || []).map((it: any) => it.medication_name || '').join(' ').toLowerCase();
+        return patientName.includes(query) || meds.includes(query);
       }
       return true;
     });
 
-    return [...filtered].sort((a: any, b: any) => {
-      const dateA = new Date(a.created_at || a.createdAt || 0).getTime();
-      const dateB = new Date(b.created_at || b.createdAt || 0).getTime();
-      const nameA = `${a.patient?.first_name || ''} ${a.patient?.last_name || ''}`.toLowerCase();
-      const nameB = `${b.patient?.first_name || ''} ${b.patient?.last_name || ''}`.toLowerCase();
+    const groups = groupPrescriptionsByPatient(filtered);
+    return [...groups].sort((a: any, b: any) => {
+      const dateA = a.latestTimestamp || 0;
+      const dateB = b.latestTimestamp || 0;
+      const nameA = (a.patientName || '').toLowerCase();
+      const nameB = (b.patientName || '').toLowerCase();
 
       switch (sortOption) {
         case 'old-recent':
@@ -112,7 +110,7 @@ export default function PrescriptionManagement() {
           return dateB - dateA;
       }
     });
-  }, [prescriptions, activeTab, searchQuery, sortOption]);
+  }, [baseEncoded, activeTab, searchQuery, sortOption]);
 
   if (loading) {
     return (
@@ -169,19 +167,19 @@ export default function PrescriptionManagement() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity 
-              style={[styles.tab, activeTab === 'outpatient' && styles.tabActive]}
-              onPress={() => setActiveTab('outpatient')}
+              style={[styles.tab, activeTab === 'inpatient' && styles.tabActive]}
+              onPress={() => setActiveTab('inpatient')}
             >
-              <Text style={[styles.tabText, activeTab === 'outpatient' && styles.tabTextActive]}>
-                Outpatient ({outpatientCount})
+              <Text style={[styles.tabText, activeTab === 'inpatient' && styles.tabTextActive]}>
+                In-Hospital ({inpatientCount})
               </Text>
             </TouchableOpacity>
             <TouchableOpacity 
-              style={[styles.tab, activeTab === 'admitted' && styles.tabActive]}
-              onPress={() => setActiveTab('admitted')}
+              style={[styles.tab, activeTab === 'discharge' && styles.tabActive]}
+              onPress={() => setActiveTab('discharge')}
             >
-              <Text style={[styles.tabText, activeTab === 'admitted' && styles.tabTextActive]}>
-                Admitted ({inpatientCount})
+              <Text style={[styles.tabText, activeTab === 'discharge' && styles.tabTextActive]}>
+                Discharge ({dischargeCount})
               </Text>
             </TouchableOpacity>
           </View>
@@ -228,82 +226,74 @@ export default function PrescriptionManagement() {
               {/* Table Header */}
               <View style={styles.tableHeader}>
                 <Text style={[styles.th, { width: colWidth }]}>PATIENT</Text>
-                <Text style={[styles.th, { width: colWidth }]}>DOCTOR</Text>
-                <Text style={[styles.th, { width: colWidth }]}>ITEMS</Text>
+                <Text style={[styles.th, { width: colWidth }]}>ORDERS</Text>
+                <Text style={[styles.th, { width: colWidth }]}>MEDICATIONS</Text>
                 <Text style={[styles.th, { width: colWidth }]}>STATUS</Text>
-                <Text style={[styles.th, { width: colWidth }]}>DATE</Text>
+                <Text style={[styles.th, { width: colWidth }]}>LAST PRESCRIBED</Text>
                 <Text style={[styles.th, { width: colWidth }]}>ACTIONS</Text>
               </View>
 
-              {/* Table Rows */}
-              {filteredAndSortedPrescriptions.length === 0 ? (
+              {/* Grouped Patient Rows (1 row per patient) */}
+              {groupedPatients.length === 0 ? (
                 <Text style={styles.emptyState}>No prescriptions found</Text>
               ) : (
-                filteredAndSortedPrescriptions.map((prescription: any) => {
-                  const patientName = `${prescription.patient?.first_name || ''} ${prescription.patient?.last_name || ''}`;
-                  const doctorName = prescription.doctor?.last_name ? `Dr. ${prescription.doctor.last_name}` : 'N/A';
-                  const isCompleted = prescription.status === 'completed';
-                  const isPending = prescription.status === 'pending_encoding';
-
-                  return (
-                    <View key={`rx-${prescription.id}`} style={styles.tableRow}>
+                groupedPatients.map((grp: any) => (
+                    <View key={`pat-${grp.patientId}`} style={styles.tableRow}>
                       <Text 
                         style={[styles.td, styles.tdBold, { width: colWidth }]} 
                         numberOfLines={2}
                       >
-                        {patientName}
+                        {grp.patientName}
                       </Text>
                       <Text 
                         style={[styles.td, { width: colWidth }]} 
-                        numberOfLines={1}
+                        numberOfLines={2}
                       >
-                        {doctorName}
+                        {grp.inHospitalCount} In-Hosp • {grp.dischargeCount} Disch
                       </Text>
-                      <Text style={[styles.td, { width: colWidth }]}>
-                        {prescription.items?.length || 0} items
+                      <Text style={[styles.td, { width: colWidth }]} numberOfLines={2}>
+                        {grp.medPreview}
                       </Text>
                       <View style={[styles.td, { width: colWidth, justifyContent: 'center' }]}>
                         <View style={[
                           styles.statusBadge,
-                          prescription.status === 'active' && styles.statusActive,
-                          isCompleted && styles.statusCompleted,
-                          isPending && styles.statusPending,
+                          grp.activeCount > 0 ? styles.statusActive : styles.statusCompleted,
                         ]}>
                           <Text style={[
                             styles.statusText,
-                            prescription.status === 'active' && styles.statusActiveText,
-                            isCompleted && styles.statusCompletedText,
-                            isPending && styles.statusPendingText,
+                            grp.activeCount > 0 ? styles.statusActiveText : styles.statusCompletedText,
                           ]} numberOfLines={1}>
-                            {isPending ? 'Pending' : prescription.status === 'active' ? 'Active' : 'Completed'}
+                            {grp.activeCount > 0 ? `${grp.activeCount} Active` : 'Completed'}
                           </Text>
                         </View>
                       </View>
-                      <Text style={[styles.td, styles.tdDate, { width: colWidth }]}>
-                        {new Date(prescription.created_at || prescription.createdAt || 0).toLocaleDateString('en-US', {
-                          month: '2-digit',
-                          day: '2-digit',
-                          year: 'numeric'
-                        })}
+                      <Text style={[styles.td, styles.tdDate, { width: colWidth }]} numberOfLines={2}>
+                        {formatRxDateTime(grp.latestOrder)}
                       </Text>
                       <View style={[styles.td, { width: colWidth, justifyContent: 'center' }]}>
                         <TouchableOpacity 
                           style={styles.viewButton}
-                          onPress={() => {
-                            navigation.navigate('PrescriptionDetail', { prescriptionId: prescription.id });
-                          }}
+                          onPress={() => setSelectedPatientGroup(grp)}
                         >
-                          <Text style={styles.viewButtonText}>View Record</Text>
+                          <Text style={styles.viewButtonText}>View ({grp.totalOrders})</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
-                  );
-                })
+                  ))
               )}
             </View>
           </ScrollView>
         </View>
       </ScrollView>
+      <PatientPrescriptionModal
+        visible={!!selectedPatientGroup}
+        group={selectedPatientGroup}
+        onClose={() => setSelectedPatientGroup(null)}
+        onViewOrder={(id) => {
+          setSelectedPatientGroup(null);
+          navigation.navigate('PrescriptionDetail', { prescriptionId: id });
+        }}
+      />
     </View>
   );
 }

@@ -5,11 +5,17 @@ import { useAuth } from '../hooks/useAuth';
 import { useOrientation } from '../hooks/useOrientation';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
-// Nurse Screens
+// Nurse & Shared Screens
 import NurseDashboard from '../screens/nurse/NurseDashboard';
 import QrScanner from '../screens/nurse/QrScanner';
 import AssignedPatients from '../screens/nurse/AssignedPatients';
+import PatientActivityLogsScreen from '../screens/nurse/PatientActivityLogsScreen';
+import MedAdministration from '../screens/nurse/MedAdministration';
 import MedMonitoring from '../screens/nurse/MedMonitoring';
+import AlertCenter from '../screens/nurse/AlertCenter';
+import NurseScheduleScreen from '../screens/common/NurseScheduleScreen';
+import ShiftEndorsementScreen from '../screens/common/ShiftEndorsementScreen';
+import { canUseMedicationScanner, getNursePositionLabel } from '../utils/nurseRole';
 
 const Drawer = createDrawerNavigator();
 
@@ -26,7 +32,12 @@ function CustomDrawerContent(props: any) {
       {/* Brand Header */}
       <View style={styles.brandSection}>
         <Text style={styles.brandIcon}>+</Text>
-        <Text style={styles.brandName}>PMed-Aid</Text>
+        <View>
+          <Text style={styles.brandName}>PMed-Aid</Text>
+          {props.roleLabel ? (
+            <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '600' }}>{props.roleLabel}</Text>
+          ) : null}
+        </View>
       </View>
 
       {/* Drawer Menu Items - Scrollable */}
@@ -49,14 +60,19 @@ function CustomDrawerContent(props: any) {
 }
 
 export default function NurseDrawerNavigator() {
-  const { width, height, isLandscape } = useOrientation();
-  
+  const { user } = useAuth();
+  const { width, isLandscape } = useOrientation();
+  const showScanner = canUseMedicationScanner(user);
+  const roleLabel = getNursePositionLabel(user);
+
   // Responsive drawer width
   const drawerWidth = isLandscape ? Math.min(280, width * 0.35) : 260;
 
   return (
     <Drawer.Navigator
-      drawerContent={(props) => <CustomDrawerContent {...props} />}
+      drawerContent={(props) => (
+        <CustomDrawerContent {...props} roleLabel={roleLabel} />
+      )}
       screenOptions={{
         headerStyle: {
           backgroundColor: '#2c3e50',
@@ -82,36 +98,78 @@ export default function NurseDrawerNavigator() {
         },
       }}
     >
-      <Drawer.Screen 
-        name="Dashboard" 
+      <Drawer.Screen
+        name="Dashboard"
         component={NurseDashboard}
         options={{
           title: 'Nurse Dashboard',
           drawerIcon: ({ color }) => <MaterialCommunityIcons name="view-dashboard" size={20} color={color} />,
         }}
       />
-      <Drawer.Screen 
-        name="QrScanner" 
-        component={QrScanner}
+      <Drawer.Screen
+        name="NurseSchedule"
+        component={NurseScheduleScreen}
         options={{
-          title: 'QR Scanner',
-          drawerIcon: ({ color }) => <MaterialCommunityIcons name="qrcode-scan" size={20} color={color} />,
+          title: 'My Duty Schedule',
+          drawerIcon: ({ color }) => <MaterialCommunityIcons name="calendar-clock" size={20} color={color} />,
         }}
       />
-      <Drawer.Screen 
-        name="PatientMonitoring" 
+      <Drawer.Screen
+        name="PatientMonitoring"
         component={AssignedPatients}
         options={{
-          title: 'Patient Monitoring',
+          title: 'Ward Patients & Activities',
           drawerIcon: ({ color }) => <MaterialCommunityIcons name="heart-pulse" size={20} color={color} />,
         }}
       />
-      <Drawer.Screen 
-        name="MedicationSchedule" 
+      <Drawer.Screen
+        name="MedAdministration"
+        component={MedAdministration}
+        options={{
+          title: 'Med Administration (MAR)',
+          drawerIcon: ({ color }) => <MaterialCommunityIcons name="pill" size={20} color={color} />,
+        }}
+      />
+      {showScanner && (
+        <Drawer.Screen
+          name="QrScanner"
+          component={QrScanner}
+          options={{
+            title: 'Scan QR Code',
+            drawerIcon: ({ color }) => <MaterialCommunityIcons name="qrcode-scan" size={20} color={color} />,
+          }}
+        />
+      )}
+      <Drawer.Screen
+        name="MedicationSchedule"
         component={MedMonitoring}
         options={{
-          title: 'Medication Schedule Monitoring',
+          title: 'Medication Monitoring',
           drawerIcon: ({ color }) => <MaterialCommunityIcons name="chart-bar" size={20} color={color} />,
+        }}
+      />
+      <Drawer.Screen
+        name="ShiftEndorsement"
+        component={ShiftEndorsementScreen}
+        options={{
+          title: 'Shift Endorsement & Census',
+          drawerIcon: ({ color }) => <MaterialCommunityIcons name="clipboard-check" size={20} color={color} />,
+        }}
+      />
+      <Drawer.Screen
+        name="AlertCenter"
+        component={AlertCenter}
+        options={{
+          title: 'Alert Center',
+          drawerIcon: ({ color }) => <MaterialCommunityIcons name="bell-alert" size={20} color={color} />,
+        }}
+      />
+      <Drawer.Screen
+        name="PatientActivityLogs"
+        component={PatientActivityLogsScreen}
+        options={{
+          title: 'Patient Activity Logs',
+          drawerItemStyle: { display: 'none' },
         }}
       />
     </Drawer.Navigator>

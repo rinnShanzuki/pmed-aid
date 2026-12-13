@@ -1,11 +1,11 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, ViewStyle } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ViewStyle, DimensionValue } from 'react-native';
 import theme from '../styles/theme';
 
 interface Column {
   header: string;
   key: string;
-  width?: number | string;
+  width?: DimensionValue;
   render?: (value: any, row: any) => React.ReactNode;
 }
 

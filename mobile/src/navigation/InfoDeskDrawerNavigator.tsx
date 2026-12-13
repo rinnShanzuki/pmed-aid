@@ -14,6 +14,8 @@ import PatientRecords from '../screens/info-desk/PatientRecords';
 import PatientDetail from '../screens/info-desk/PatientDetail';
 import PrescriptionManagement from '../screens/info-desk/PrescriptionManagement';
 import PrescriptionDetail from '../screens/info-desk/PrescriptionDetail';
+import DoctorScheduleScreen from '../screens/common/DoctorScheduleScreen';
+import NurseScheduleScreen from '../screens/common/NurseScheduleScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -170,6 +172,24 @@ export default function InfoDeskDrawerNavigator() {
         options={{
           title: 'Patient Monitoring',
           drawerIcon: ({ color, size }) => <MaterialCommunityIcons name="heart-pulse" size={size} color={color} />,
+        }}
+      />
+      <Drawer.Screen 
+        name="DoctorSchedule" 
+        component={DoctorScheduleScreen}
+        initialParams={{ readOnly: true }}
+        options={{
+          title: 'Doctor Duty Roster',
+          drawerIcon: ({ color, size }) => <MaterialCommunityIcons name="calendar-account" size={size} color={color} />,
+        }}
+      />
+      <Drawer.Screen 
+        name="NurseSchedule" 
+        component={NurseScheduleScreen}
+        initialParams={{ readOnly: true }}
+        options={{
+          title: 'Nurse Duty Roster',
+          drawerIcon: ({ color, size }) => <MaterialCommunityIcons name="calendar-clock" size={size} color={color} />,
         }}
       />
     </Drawer.Navigator>

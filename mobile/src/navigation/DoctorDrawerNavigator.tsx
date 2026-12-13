@@ -5,11 +5,13 @@ import { useAuth } from '../hooks/useAuth';
 import { useOrientation } from '../hooks/useOrientation';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
-// Doctor Screens
+// Doctor & Shared Screens
 import DoctorDashboard from '../screens/doctor/DoctorDashboard';
 import Consultations from '../screens/doctor/Consultations';
 import MyPatients from '../screens/doctor/MyPatients';
 import Prescriptions from '../screens/doctor/Prescriptions';
+import DoctorScheduleScreen from '../screens/common/DoctorScheduleScreen';
+import ShiftEndorsementScreen from '../screens/common/ShiftEndorsementScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -112,6 +114,22 @@ export default function DoctorDrawerNavigator() {
         options={{
           title: 'Prescriptions',
           drawerIcon: ({ color }) => <MaterialCommunityIcons name="clipboard-list" size={20} color={color} />,
+        }}
+      />
+      <Drawer.Screen
+        name="DoctorSchedule"
+        component={DoctorScheduleScreen}
+        options={{
+          title: 'My Duty Schedule',
+          drawerIcon: ({ color }) => <MaterialCommunityIcons name="calendar-clock" size={20} color={color} />,
+        }}
+      />
+      <Drawer.Screen
+        name="ShiftEndorsement"
+        component={ShiftEndorsementScreen}
+        options={{
+          title: 'Shift Endorsement & Census',
+          drawerIcon: ({ color }) => <MaterialCommunityIcons name="clipboard-check" size={20} color={color} />,
         }}
       />
     </Drawer.Navigator>

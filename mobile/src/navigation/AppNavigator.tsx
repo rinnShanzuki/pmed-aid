@@ -20,9 +20,6 @@ import DoctorDrawerNavigator from './DoctorDrawerNavigator';
 // Nurse Drawer Navigator
 import NurseDrawerNavigator from './NurseDrawerNavigator';
 
-// Patient Drawer Navigator
-import PatientDrawerNavigator from './PatientDrawerNavigator';
-
 // Pharmacy Drawer Navigator
 import PharmacyDrawerNavigator from './PharmacyDrawerNavigator';
 
@@ -38,7 +35,7 @@ const linking: LinkingOptions<any> = {
   },
 };
 
-const VALID_ROLES = ['admin', 'info_desk', 'doctor', 'nurse', 'patient', 'pharmacy'];
+const VALID_ROLES = ['admin', 'info_desk', 'doctor', 'nurse', 'pharmacy'];
 
 export default function AppNavigator() {
   const { user, loading, logout } = useAuth();
@@ -103,9 +100,6 @@ export default function AppNavigator() {
             )}
             {user.role === 'nurse' && (
               <Stack.Screen name="NurseMain" component={NurseDrawerNavigator} />
-            )}
-            {user.role === 'patient' && (
-              <Stack.Screen name="PatientMain" component={PatientDrawerNavigator} />
             )}
             {user.role === 'pharmacy' && (
               <Stack.Screen name="PharmacyMain" component={PharmacyDrawerNavigator} />

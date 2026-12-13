@@ -15,7 +15,7 @@ export default function StatCard({ label, value, icon, iconBg, iconColor, style 
   return (
     <View style={[styles.card, style]}>
       <View style={[styles.iconContainer, { backgroundColor: iconBg || theme.colors.statBlue }]}>
-        {icon && <View style={{ color: iconColor || theme.colors.statBlueIcon }}>{icon}</View>}
+        {icon && <View>{icon}</View>}
       </View>
       <View style={styles.content}>
         <Text style={styles.value}>{value}</Text>

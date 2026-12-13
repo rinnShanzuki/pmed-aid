@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
 import { StatCard, Card, Table, Badge } from '../../components';
 import theme from '../../styles/theme';
+import { getNursePositionLabel } from '../../utils/nurseRole';
 
 export default function NurseDashboard() {
   const { user } = useAuth();
@@ -21,7 +22,7 @@ export default function NurseDashboard() {
       setLoading(true);
       const [overviewRes, admissionsRes, medStatusRes] = await Promise.all([
         api.get('/dashboard/overview'),
-        api.get('/admissions', { params: { status: 'admitted' } }),
+        api.get('/admissions', { params: { status: 'admitted', all_ward: 'true' } }),
         api.get('/dashboard/medication-status'),
       ]);
       
@@ -64,7 +65,7 @@ export default function NurseDashboard() {
 
   const statCards = [
     {
-      label: 'Assigned Patients',
+      label: 'Active Ward Patients',
       value: myPatients.length,
       iconBg: theme.colors.statCyan,
       iconColor: theme.colors.statCyanIcon,
@@ -111,7 +112,7 @@ export default function NurseDashboard() {
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.greeting}>Welcome, {user?.first_name}</Text>
-          <Text style={styles.subtitle}>Here's your nursing overview for today.</Text>
+          <Text style={styles.subtitle}>Duty Position: {getNursePositionLabel(user)}</Text>
         </View>
 
         {/* Stats Grid - Matching Web Layout */}
@@ -129,13 +130,13 @@ export default function NurseDashboard() {
           ))}
         </View>
 
-        {/* Assigned Patients - Full Width */}
+        {/* Active Ward Patients */}
         <Card>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Assigned Patients</Text>
+            <Text style={styles.sectionTitle}>Active Ward Patients</Text>
           </View>
           {myPatients.length === 0 ? (
-            <Text style={styles.emptyText}>No assigned patients currently.</Text>
+            <Text style={styles.emptyText}>No active ward patients currently.</Text>
           ) : (
             <Table
               columns={[

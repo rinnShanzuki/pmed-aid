@@ -73,17 +73,17 @@ export const ORIENTATION_CONFIGS: Record<string, OrientationConfig> = {
  */
 export const getExpoOrientation = (
   lock: OrientationLock
-): ScreenOrientation.Orientation => {
-  const orientationMap: Record<OrientationLock, ScreenOrientation.Orientation> =
+): ScreenOrientation.OrientationLock => {
+  const orientationMap: Record<OrientationLock, ScreenOrientation.OrientationLock> =
     {
-      PORTRAIT: ScreenOrientation.Orientation.PORTRAIT,
-      PORTRAIT_UP: ScreenOrientation.Orientation.PORTRAIT_UP,
-      PORTRAIT_DOWN: ScreenOrientation.Orientation.PORTRAIT_DOWN,
-      LANDSCAPE: ScreenOrientation.Orientation.LANDSCAPE,
-      LANDSCAPE_LEFT: ScreenOrientation.Orientation.LANDSCAPE_LEFT,
-      LANDSCAPE_RIGHT: ScreenOrientation.Orientation.LANDSCAPE_RIGHT,
-      ALL: ScreenOrientation.Orientation.ALL,
-      ALL_BUT_UPSIDE_DOWN: ScreenOrientation.Orientation.ALL_BUT_UPSIDE_DOWN,
+      PORTRAIT: ScreenOrientation.OrientationLock.PORTRAIT,
+      PORTRAIT_UP: ScreenOrientation.OrientationLock.PORTRAIT_UP,
+      PORTRAIT_DOWN: ScreenOrientation.OrientationLock.PORTRAIT_DOWN,
+      LANDSCAPE: ScreenOrientation.OrientationLock.LANDSCAPE,
+      LANDSCAPE_LEFT: ScreenOrientation.OrientationLock.LANDSCAPE_LEFT,
+      LANDSCAPE_RIGHT: ScreenOrientation.OrientationLock.LANDSCAPE_RIGHT,
+      ALL: ScreenOrientation.OrientationLock.ALL,
+      ALL_BUT_UPSIDE_DOWN: ScreenOrientation.OrientationLock.DEFAULT,
     };
 
   return orientationMap[lock];

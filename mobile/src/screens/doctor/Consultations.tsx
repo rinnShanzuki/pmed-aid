@@ -18,6 +18,7 @@ import { useOrientation } from '../../hooks/useOrientation';
 import ScreenTemplate from '../../components/ScreenTemplate';
 import api from '../../services/api';
 import { useSocket } from '../../contexts/SocketContext';
+import { matchIcdCode } from '../../utils/icdRvuCatalog';
 
 interface Consultation {
   id: number;
@@ -85,7 +86,7 @@ export default function Consultations() {
   const [medications, setMedications] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'queue' | 'completed'>('queue');
+  const [activeTab, setActiveTab] = useState<'queue' | 'upcoming'>('queue');
 
   // Modal
   const [modalVisible, setModalVisible] = useState(false);
@@ -99,6 +100,12 @@ export default function Consultations() {
   const [progressNotes, setProgressNotes] = useState('');
   const [nextConsultationDate, setNextConsultationDate] = useState('');
   const [chiefComplaint, setChiefComplaint] = useState('');
+  const [historyPhysicalExam, setHistoryPhysicalExam] = useState('');
+  const [reviewOfSystem, setReviewOfSystem] = useState('');
+  const [doctorOrders, setDoctorOrders] = useState('');
+  const [icdCode, setIcdCode] = useState('');
+  const [conditionAtDischarge, setConditionAtDischarge] = useState('Improved');
+  const [dischargeDisposition, setDischargeDisposition] = useState('Discharged');
   const [vitals, setVitals] = useState({
     bp: '',
     rr: '',
@@ -178,11 +185,19 @@ export default function Consultations() {
     setLoading(true);
     try {
       const statusParam =
-        activeTab === 'queue' ? 'waiting,in_session' : 'completed,admitted';
+        activeTab === 'queue' ? 'waiting,in_session' : 'scheduled';
       const { data } = await api.get('/consultations', {
         params: { status: statusParam },
       });
-      setConsultations(data.data || []);
+      let rows: Consultation[] = data.data || [];
+      if (activeTab === 'upcoming') {
+        const todayStr = new Date().toISOString().split('T')[0];
+        rows = rows.filter((c) => {
+          const dt = c.next_consultation_date || c.created_at;
+          return dt ? new Date(dt).toISOString().split('T')[0] === todayStr : false;
+        });
+      }
+      setConsultations(rows);
     } catch (err) {
       console.error(err);
       setError('Failed to load records.');
@@ -207,6 +222,12 @@ export default function Consultations() {
     setProgressNotes(consultation.progress_notes || consultation.admission?.progress_notes || '');
     setNextConsultationDate(consultation.next_consultation_date ? new Date(consultation.next_consultation_date).toISOString().split('T')[0] : '');
     setChiefComplaint(consultation.chief_complaint || '');
+    const cAny = consultation as any;
+    setHistoryPhysicalExam(cAny.history_physical_exam || '');
+    setReviewOfSystem(cAny.review_of_system || '');
+    setDoctorOrders(cAny.doctor_orders || '');
+    const dx = cAny.admitting_diagnosis || cAny.diagnosis || '';
+    setIcdCode(cAny.icd_code || matchIcdCode(dx)?.code || '');
     const v = consultation.vital_signs || {};
     setVitals({
       bp: v.bp || '',
@@ -421,10 +442,15 @@ export default function Consultations() {
         });
       }
       await api.post(`/consultations/${selectedRecord!.id}/complete-inpatient`, {
+        diagnosis: admittingDiagnosis || diagnosis,
         admitting_diagnosis: admittingDiagnosis || diagnosis,
         progress_notes: progressNotes,
         treatment_plan: treatmentPlan,
         doctor_notes: notes || '',
+        history_physical_exam: historyPhysicalExam,
+        review_of_system: reviewOfSystem,
+        doctor_orders: doctorOrders,
+        icd_code: icdCode || matchIcdCode(admittingDiagnosis || diagnosis)?.code || null,
         next_consultation_date: nextConsultationDate || null,
         vital_signs: vitals,
         chief_complaint: chiefComplaint,
@@ -460,8 +486,13 @@ export default function Consultations() {
               }
               const admissionId = selectedRecord!.admission_id || selectedRecord!.admission?.id;
               if (admissionId) {
+                const finalDx = admittingDiagnosis || diagnosis || '';
                 await api.post(`/admissions/${admissionId}/request-discharge`, {
-                  discharge_notes: progressNotes || notes || 'Doctor requested discharge via rounds'
+                  discharge_notes: progressNotes || notes || 'Doctor requested discharge via rounds',
+                  condition_at_discharge: conditionAtDischarge,
+                  discharge_disposition: dischargeDisposition,
+                  final_diagnosis: finalDx,
+                  icd_code: icdCode || matchIcdCode(finalDx)?.code || null,
                 });
               }
               await api.put(`/consultations/${selectedRecord!.id}`, { status: 'completed' });
@@ -779,9 +810,59 @@ export default function Consultations() {
                     <TextInput
                       style={[styles.input, { borderColor: '#3b82f6', backgroundColor: '#eff6ff' }]}
                       value={admittingDiagnosis}
-                      onChangeText={setAdmittingDiagnosis}
+                      onChangeText={(v) => {
+                        setAdmittingDiagnosis(v);
+                        const matched = matchIcdCode(v);
+                        if (matched && !icdCode) setIcdCode(matched.code);
+                      }}
                       editable={sessionStatus !== 'completed'}
                       placeholder="e.g. Acute Appendicitis with localized peritonitis"
+                    />
+
+                    {/* ICD-10 Code */}
+                    <Text style={styles.label}>ICD-10 Code (Auto-suggested)</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={icdCode}
+                      onChangeText={setIcdCode}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="e.g. I10, J18.9, K35.8"
+                    />
+
+                    {/* Step 1: History & Physical Exam */}
+                    <Text style={styles.label}>1. History & Physical Examination (H&PE)</Text>
+                    <TextInput
+                      style={[styles.input, { minHeight: 70, textAlignVertical: 'top' }]}
+                      value={historyPhysicalExam}
+                      onChangeText={setHistoryPhysicalExam}
+                      multiline
+                      numberOfLines={3}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="Pertinent HPI, physical exam findings..."
+                    />
+
+                    {/* Step 2: Review of Systems */}
+                    <Text style={styles.label}>2. Review of Systems (ROS)</Text>
+                    <TextInput
+                      style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]}
+                      value={reviewOfSystem}
+                      onChangeText={setReviewOfSystem}
+                      multiline
+                      numberOfLines={2}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="HEENT, cardiopulmonary, GI, GU, neuro..."
+                    />
+
+                    {/* Step 3: Doctor Orders */}
+                    <Text style={styles.label}>3. Doctor Orders (Diet, IVF, Labs, Meds)</Text>
+                    <TextInput
+                      style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]}
+                      value={doctorOrders}
+                      onChangeText={setDoctorOrders}
+                      multiline
+                      numberOfLines={3}
+                      editable={sessionStatus !== 'completed'}
+                      placeholder="Diet, IV fluids, lab/imaging requests, monitoring..."
                     />
 
                     {/* Daily Progress Notes */}
@@ -1280,16 +1361,16 @@ export default function Consultations() {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.tab, activeTab === 'completed' && styles.tabActive]}
-            onPress={() => setActiveTab('completed')}
+            style={[styles.tab, activeTab === 'upcoming' && styles.tabActive]}
+            onPress={() => setActiveTab('upcoming')}
           >
             <Text
               style={[
                 styles.tabText,
-                activeTab === 'completed' && styles.tabTextActive,
+                activeTab === 'upcoming' && styles.tabTextActive,
               ]}
             >
-              Completed Sessions
+              Upcoming Today
             </Text>
           </TouchableOpacity>
         </View>

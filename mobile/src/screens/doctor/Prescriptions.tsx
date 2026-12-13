@@ -17,6 +17,8 @@ import { useOrientation } from '../../hooks/useOrientation';
 import ScreenTemplate from '../../components/ScreenTemplate';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import PatientPrescriptionModal from '../../components/PatientPrescriptionModal';
+import { formatRxDateTime, groupPrescriptionsByPatient } from '../../utils/prescriptionGrouping';
 
 interface PrescriptionItem {
   id: number;
@@ -57,6 +59,7 @@ export default function Prescriptions() {
   // View modal
   const [viewData, setViewData] = useState<Prescription | null>(null);
   const [viewVisible, setViewVisible] = useState(false);
+  const [selectedPatientGroup, setSelectedPatientGroup] = useState<any | null>(null);
 
   // Adherence
   const [adherenceStats, setAdherenceStats] = useState<any>(null);
@@ -511,7 +514,7 @@ export default function Prescriptions() {
             color="#3b82f6"
             style={{ marginTop: 40 }}
           />
-        ) : filtered.length === 0 ? (
+        ) : groupPrescriptionsByPatient(filtered).length === 0 ? (
           <Text style={styles.emptyText}>No prescriptions found.</Text>
         ) : (
           <ScrollView
@@ -523,17 +526,17 @@ export default function Prescriptions() {
               {/* Header row */}
               <View style={styles.tableHeader}>
                 <Text style={[styles.th, { width: COL_PATIENT }]}>Patient</Text>
-                <Text style={[styles.th, { width: COL_TYPE }]}>Type</Text>
-                <Text style={[styles.th, { width: COL_ITEMS }]}>Items</Text>
+                <Text style={[styles.th, { width: COL_TYPE }]}>Orders</Text>
+                <Text style={[styles.th, { width: COL_ITEMS + 60 }]}>Medications</Text>
                 <Text style={[styles.th, { width: COL_STATUS }]}>Status</Text>
-                <Text style={[styles.th, { width: COL_DATE }]}>Date</Text>
+                <Text style={[styles.th, { width: COL_DATE }]}>Last Prescribed</Text>
                 <Text style={[styles.th, { width: COL_ACTIONS }]}>Actions</Text>
               </View>
 
-              {/* Rows */}
-              {filtered.map((rx, idx) => (
+              {/* Grouped Patient Rows (1 row per patient) */}
+              {groupPrescriptionsByPatient(filtered).map((grp, idx) => (
                 <View
-                  key={rx.id}
+                  key={grp.patientId}
                   style={[
                     styles.tableRow,
                     idx % 2 === 0 && styles.tableRowEven,
@@ -541,51 +544,41 @@ export default function Prescriptions() {
                 >
                   <Text
                     style={[styles.td, styles.tdName, { width: COL_PATIENT }]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
-                    {rx.patient?.first_name} {rx.patient?.last_name}
+                    {grp.patientName}
                   </Text>
                   <View style={{ width: COL_TYPE }}>
-                    <View
-                      style={[
-                        styles.badge,
-                        rx.type === 'discharge'
-                          ? styles.badgeDischarged
-                          : styles.badgeActive,
-                      ]}
-                    >
+                    <View style={[styles.badge, styles.badgeActive]}>
                       <Text style={styles.badgeText}>
-                        {rx.type?.replace('_', ' ')}
+                        {grp.inHospitalCount} In-Hosp • {grp.dischargeCount} Disch
                       </Text>
                     </View>
                   </View>
-                  <Text style={[styles.td, { width: COL_ITEMS }]}>
-                    {rx.items?.length || 0} items
+                  <Text style={[styles.td, { width: COL_ITEMS + 60 }]} numberOfLines={2}>
+                    {grp.medPreview}
                   </Text>
                   <View style={{ width: COL_STATUS }}>
                     <View
                       style={[
                         styles.badge,
-                        rx.status === 'active' && styles.badgeActive,
-                        rx.status === 'completed' && styles.badgeCompleted,
+                        grp.activeCount > 0 ? styles.badgeActive : styles.badgeCompleted,
                       ]}
                     >
-                      <Text style={styles.badgeText}>{rx.status}</Text>
+                      <Text style={styles.badgeText}>
+                        {grp.activeCount > 0 ? `${grp.activeCount} Active` : 'Completed'}
+                      </Text>
                     </View>
                   </View>
-                  <Text
-                    style={[styles.td, styles.tdMuted, { width: COL_DATE }]}
-                  >
-                    {new Date(
-                      rx.created_at || rx.createdAt || ''
-                    ).toLocaleDateString()}
+                  <Text style={[styles.td, styles.tdMuted, { width: COL_DATE }]} numberOfLines={2}>
+                    {formatRxDateTime(grp.latestOrder)}
                   </Text>
                   <View style={{ width: COL_ACTIONS }}>
                     <TouchableOpacity
                       style={styles.viewBtn}
-                      onPress={() => openView(rx.id)}
+                      onPress={() => setSelectedPatientGroup(grp)}
                     >
-                      <Text style={styles.viewBtnText}>👁 View</Text>
+                      <Text style={styles.viewBtnText}>👁 View ({grp.totalOrders})</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -599,6 +592,12 @@ export default function Prescriptions() {
         ) : null}
       </View>
 
+      <PatientPrescriptionModal
+        visible={!!selectedPatientGroup && !viewVisible}
+        group={selectedPatientGroup}
+        onClose={() => setSelectedPatientGroup(null)}
+        onViewOrder={(id) => openView(id)}
+      />
       {renderViewModal()}
     </ScreenTemplate>
   );

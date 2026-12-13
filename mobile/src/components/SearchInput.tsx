@@ -22,7 +22,7 @@ export default function SearchInput({
     <View style={[styles.container, style]}>
       {icon && <View style={styles.icon}>{icon}</View>}
       <TextInput
-        style={[styles.input, icon && styles.inputWithIcon]}
+        style={[styles.input, Boolean(icon) && styles.inputWithIcon]}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}

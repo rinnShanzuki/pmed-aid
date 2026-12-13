@@ -13,6 +13,8 @@ import PatientRecord from '../screens/admin/PatientRecord';
 import MedicationManagement from '../screens/admin/MedicationManagement';
 import ReportsAnalytics from '../screens/admin/ReportsAnalytics';
 import SystemSettings from '../screens/admin/SystemSettings';
+import DoctorScheduleScreen from '../screens/common/DoctorScheduleScreen';
+import NurseScheduleScreen from '../screens/common/NurseScheduleScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -39,7 +41,10 @@ function CustomDrawerContent({ navigation }: any) {
       label: 'MANAGEMENT',
       items: [
         { name: 'UserManagement', label: 'User Management', icon: 'account-multiple' },
-        { name: 'PatientManagement', label: 'Patient Management', icon: 'hospital-box' }
+        { name: 'PatientManagement', label: 'Patient Management', icon: 'hospital-box' },
+        { name: 'DoctorSchedule', label: 'Doctor Duty Roster', icon: 'calendar-account' },
+        { name: 'NurseSchedule', label: 'Nurse Duty Roster', icon: 'calendar-clock' },
+        { name: 'MedicationManagement', label: 'Pharmacy Inventory', icon: 'pill' }
       ]
     },
     {
@@ -162,7 +167,19 @@ export default function AdminDrawerNavigator() {
       <Drawer.Screen 
         name="MedicationManagement" 
         component={MedicationManagement}
-        options={{ title: 'Medication Management' }}
+        options={{ title: 'Pharmacy Inventory' }}
+      />
+      <Drawer.Screen 
+        name="DoctorSchedule" 
+        component={DoctorScheduleScreen}
+        initialParams={{ readOnly: true }}
+        options={{ title: 'Doctor Duty Roster' }}
+      />
+      <Drawer.Screen 
+        name="NurseSchedule" 
+        component={NurseScheduleScreen}
+        initialParams={{ readOnly: true }}
+        options={{ title: 'Nurse Duty Roster' }}
       />
       <Drawer.Screen 
         name="ReportsAnalytics" 

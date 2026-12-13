@@ -5,6 +5,7 @@ import {
   StyleSheet,
   FlatList,
   TextInput,
+  TouchableOpacity,
   RefreshControl,
   SafeAreaView,
   StatusBar,
@@ -75,7 +76,7 @@ function formatDate(isoString: string) {
 }
 
 // ─── Main Component ─────────────────────────────────────────────
-export default function AssignedPatients() {
+export default function AssignedPatients({ navigation }: any) {
   const { user } = useAuth();
   const [admissions, setAdmissions] = useState<Admission[]>([]);
   const [search, setSearch] = useState('');
@@ -92,8 +93,8 @@ export default function AssignedPatients() {
       const { data } = await api.get('/admissions', {
         params: {
           status: 'admitted',
+          all_ward: 'true',
           search,
-          assigned_nurse_id: user?.id,
         },
       });
       setAdmissions(data.data || []);
@@ -170,8 +171,16 @@ export default function AssignedPatients() {
           <Text style={styles.admissionDate}>
             Admitted: {formatDate(item.admission_date)}
           </Text>
-          <View style={styles.statusBadge}>
-            <Text style={styles.statusText}>{item.status}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity
+              onPress={() => navigation?.navigate('PatientActivityLogs', { admission: item })}
+              style={{ backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}
+            >
+              <Text style={{ color: '#1d4ed8', fontWeight: '700', fontSize: 11 }}>Care &amp; Logs</Text>
+            </TouchableOpacity>
+            <View style={styles.statusBadge}>
+              <Text style={styles.statusText}>{item.status}</Text>
+            </View>
           </View>
         </View>
       </View>
